@@ -63,7 +63,10 @@ tickets:
         And carries the generation banner and format marker
     flows: [flow-adopter-onboarding]
     certainty: assumed
-    status: planned
+    deviations:
+      - files: [crates/gpui-admin-cli/src/snapshot/snapshots]
+        justification: "cargo-insta stores the emitter goldens the ticket requires beside the emitter module (src/snapshot/snapshots/*.snap); the scope listed only the .rs files."
+    status: done
   - id: GA-E002
     title: CLI skeleton and exit-code discipline
     type: Feature
@@ -92,7 +95,7 @@ tickets:
         Then it refuses with exit code 4 and touches nothing
     flows: [flow-adopter-onboarding]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-E003
     title: Showcase backend compose fixture
     type: Chore
@@ -126,7 +129,7 @@ tickets:
       recipe: showcase-stack
     flows: [flow-adopter-onboarding]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-E004
     title: Database catalog frontend
     type: Feature
@@ -153,7 +156,10 @@ tickets:
         And captures both enum types and all three FK relations
     flows: [flow-adopter-onboarding, flow-drift-detection-at-build]
     certainty: assumed
-    status: planned
+    deviations:
+      - files: [crates/gpui-admin-cli/src/introspect/postgres.rs]
+        justification: "The catalog frontend is one module file rather than the scoped introspect/postgres directory; same module path (introspect::postgres), no other file."
+    status: done
   - id: GA-E005
     title: API-description frontend
     type: Feature
@@ -183,7 +189,7 @@ tickets:
         Then all three resources emit with types matching the catalog frontend's reading
     flows: [flow-adopter-onboarding, flow-drift-detection-at-build]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-E006
     title: Shared fixture corpus and frontend equivalence
     type: Feature
@@ -210,4 +216,50 @@ tickets:
         Or differ only in documented weak-truth markers listed by the test report
     flows: [flow-adopter-onboarding]
     certainty: assumed
-    status: planned
+    status: done
+closeout:
+  tickets_completed: [GA-E001, GA-E002, GA-E003, GA-E004, GA-E005, GA-E006]
+  tickets_deferred: []
+  points_completed: 22
+  spec_patches: []
+  changelog_entries:
+    - directory: tasks
+      type: added
+      text: "gpui-admin CLI (GA-E001..GA-E006): format-2 Snapshot emitter with goldens, the cli.md command tree with exit codes 0-4, the showcase compose backend behind showcase up|down|seed, introspect postgres and introspect openapi frontends, and the paired equivalence corpus."
+  candidate_terms:
+    - term: weak-truth marker
+      where: "crates/gpui-admin-cli/src/snapshot/model.rs (Aspect, emitted as the INFERRED table)"
+  routed_upstream:
+    - stage: tech-spec
+      item: "ADR-008 names MinIO without an image source; Docker Hub minio/minio is not pullable from the build hosts, so compose.yaml pins cgr.dev/chainguard/minio by digest. Record the image source in ADR-008 or showcase-backend.meta.yaml."
+    - stage: tech-spec
+      item: "PostgREST 13 serves a Swagger 2.0 description, not OpenAPI 3.x; introspect openapi accepts swagger 2.0 definitions for it. cli.md and schema-snapshot.md say OpenAPI 3.0/3.1 only; state the PostgREST form."
+  follow_ups:
+    - "introspect openapi reads http:// URLs only (no TLS client in the CLI manifest); an https:// spec URL is a usage error (exit 1). Add TLS when a manifest-owning epic adds a client dependency."
+    - "The equivalence and live postgres tests skip with a message when the showcase database is unreachable; the Linux CI lane starts the stack best-effort (continue-on-error), so macOS CI exercises only the API halves."
+  code_decisions:
+    - summary: "Snapshot equivalence convention: both frontends emit through one emitter; API-side uncertainty is recorded per Field as Aspect markers (Nullable, Unique, Relation, Kind) in an INFERRED table instead of guessed; the equivalence test compares Snapshots byte-for-byte except the source banner line and lines of marker-carrying Fields."
+      kind: contract_shape
+      paths:
+        - crates/gpui-admin-cli/src/snapshot
+        - crates/gpui-admin-cli/tests/equivalence.rs
+      commit: "7307160"
+    - summary: "OpenAPI documents are parsed with a small order-preserving JSON reader (serde_json without preserve_order would reorder properties) and fetched with a minimal std-only HTTP/1.1 GET, because the CLI manifest is out of scope."
+      kind: pattern
+      paths:
+        - crates/gpui-admin-cli/src/introspect/openapi/json.rs
+        - crates/gpui-admin-cli/src/introspect/openapi/http.rs
+      commit: "7307160"
+    - summary: "Showcase compose pins postgres:17.7, postgrest/postgrest:v13.0.7, and cgr.dev/chainguard/minio by digest; showcase seed re-applies init/*.sql in filename order (normative DDL, then showcase-seed.sql) and reloads the PostgREST schema cache."
+      kind: dependency
+      paths:
+        - backends/showcase/compose.yaml
+        - backends/showcase/init/showcase-seed.sql
+        - crates/gpui-admin-cli/src/cmd/showcase.rs
+      commit: "abfcc24"
+    - summary: "CLI exit discipline: human diagnostics on stderr, clap usage errors mapped to exit 1, unfinished verbs (scaffold generation, check) print 'not yet implemented' and exit 1 while scaffold's overwrite refusal (exit 4) is already enforced."
+      kind: convention
+      paths:
+        - crates/gpui-admin-cli/src/cmd
+      commit: "56e91fe"
+  settled: []
