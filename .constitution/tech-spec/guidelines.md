@@ -201,7 +201,6 @@ layout:
     exists: false
   - path: crates/gpui-admin-core/tests
     purpose: "Headless gpui::test state-machine suites."
-    exists: false
   - path: crates/gpui-admin-macros
     purpose: B4 derivation proc-macros. They consume the committed schema.rs.
   - path: crates/gpui-admin-cli
