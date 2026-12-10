@@ -1,0 +1,54 @@
+=== LAUNCH 1 (fresh) ===
+• Validating lock
+✓ Validating lock in 9.48ms
+  evaluating file '«nix-internal»/derivation-internal.nix'
+• Configuring shell
+• Configuring cachix
+✓ Configuring cachix in 2.94ms
+• Evaluating shell
+✓ Evaluating shell in 30.8ms (cached)
+✓ Configuring shell in 37.9ms
+• Loading tasks
+• Evaluating devenv.config.task.config
+✓ Evaluating devenv.config.task.config in 514µs (cached)
+✓ Loading tasks in 4.88ms
+• Running tasks
+• Running devenv:files:cleanup
+✓ Running devenv:files:cleanup in 28.1ms
+• Running devenv:enterShell
+✓ Running devenv:enterShell in 49.7ms
+• Running devenv:enterTest
+✓ Running devenv:enterTest in 2.30µs (no command)
+✓ Running tasks in 78.0ms
+✨ devenv 2.4.0 is newer than devenv input (2.1.2) in devenv.lock. Run 'devenv update' to sync.
+gpui-admin devenv — rustc 1.100.0 (0ef1bc386 2026-11-09)
+tracer_probe event=dock_mounted restored_from_disk=false layout_path=/tmp/tracer-probe-workspaces.json
+tracer_probe event=scroll_unloaded row=50000 before_settle=placeholder
+tracer_probe event=scroll_settled row=50000 after_settle=value(User 050000) tickets=1
+=== LAUNCH 2 (relaunch / restore) ===
+• Validating lock
+✓ Validating lock in 9.49ms
+  evaluating file '«nix-internal»/derivation-internal.nix'
+• Configuring shell
+• Configuring cachix
+✓ Configuring cachix in 3.57ms
+• Evaluating shell
+✓ Evaluating shell in 38.0ms (cached)
+✓ Configuring shell in 45.6ms
+• Loading tasks
+• Evaluating devenv.config.task.config
+✓ Evaluating devenv.config.task.config in 451µs (cached)
+✓ Loading tasks in 1.55ms
+• Running tasks
+• Running devenv:files:cleanup
+✓ Running devenv:files:cleanup in 14.0ms
+• Running devenv:enterShell
+✓ Running devenv:enterShell in 18.0ms
+• Running devenv:enterTest
+✓ Running devenv:enterTest in 1.28µs (no command)
+✓ Running tasks in 32.3ms
+✨ devenv 2.4.0 is newer than devenv input (2.1.2) in devenv.lock. Run 'devenv update' to sync.
+gpui-admin devenv — rustc 1.100.0 (0ef1bc386 2026-11-09)
+tracer_probe event=dock_mounted restored_from_disk=true layout_path=/tmp/tracer-probe-workspaces.json
+tracer_probe event=scroll_unloaded row=75000 before_settle=placeholder
+tracer_probe event=scroll_settled row=75000 after_settle=value(User 075000) tickets=1

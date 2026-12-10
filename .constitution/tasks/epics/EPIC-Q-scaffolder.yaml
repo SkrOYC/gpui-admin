@@ -49,4 +49,26 @@ tickets:
         Then nothing is written and exit code 4 is returned
     flows: [flow-adopter-onboarding]
     certainty: assumed
-    status: planned
+    status: done
+closeout:
+  tickets_completed: [GA-Q001]
+  tickets_deferred: []
+  points_completed: 5
+  spec_patches: []
+  changelog_entries:
+    - directory: tasks
+      type: added
+      text: "EPIC-Q delivered the offline Snapshot-to-builder Scaffolder (gpui-admin scaffold) parsing format-2 schema.rs via syn, emitting prettyplease-formatted gpui_admin_core::resource declarations with explicit inferred defaults (CAP-103) and REVIEW comments for weak-truth markers, preserving exit 4 overwrite refusal without --force, golden-tested with insta and compile-tested in scaffold_compiles."
+  candidate_terms: []
+  routed_upstream: []
+  follow_ups: []
+  code_decisions:
+    - summary: "Scaffolder parses format-2 schema.rs via syn, emits prettyplease-formatted gpui_admin_core::resource builder code materializing every inferred default explicitly (CAP-103), and wires cmd::scaffold::run to scaffold::run with all-or-nothing exit 4 overwrite refusal."
+      kind: pattern
+      paths:
+        - crates/gpui-admin-cli/src/scaffold/mod.rs
+        - crates/gpui-admin-cli/src/scaffold/parse.rs
+        - crates/gpui-admin-cli/src/scaffold/emit.rs
+        - crates/gpui-admin-cli/src/cmd/scaffold.rs
+      commit: "74c9b99"
+  settled: []

@@ -1,0 +1,15 @@
+owner: GA-C002
+mode: live_probe
+produced:
+  date: 2026-12-10
+  commit: "1c65227"
+  command: "GPUI_ADMIN_LAYOUT_PATH=/tmp/tracer-probe-workspaces.json GPUI_ADMIN_PROBE_SCROLL=50000 cargo run -q -p showcase --features tracer --locked && GPUI_ADMIN_LAYOUT_PATH=/tmp/tracer-probe-workspaces.json GPUI_ADMIN_PROBE_SCROLL=75000 cargo run -q -p showcase --features tracer --locked"
+  host: "Ubuntu VM, rustc 1.100.0 (devenv)"
+result: pass
+pass_criteria: "Launch 1 mounts the dock fresh (restored_from_disk=false), renders placeholder before settle and real row User 050000 after settle; Launch 2 restores the persisted dock layout (restored_from_disk=true), renders placeholder before settle and real row User 075000 after settle."
+files:
+  - path: tracer-probe.log
+    bytes: 2300
+    role: transcript
+  - path: summary.md
+    role: summary

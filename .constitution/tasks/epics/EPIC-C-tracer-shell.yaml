@@ -65,7 +65,7 @@ tickets:
       recipe: tracer-window
     flows: [flow-windowed-browsing]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-C004
     title: Dock panel and persistence seam
     type: Feature
@@ -95,7 +95,7 @@ tickets:
         And the layout file validates against the workspace-layout JSON Schema
     flows: [flow-windowed-browsing]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-C005
     title: "Spike: windowed scrolling at the 10M envelope"
     type: Spike
@@ -120,5 +120,37 @@ tickets:
         And an explicit chosen option with downstream ticket impact listed
     flows: [flow-windowed-browsing]
     certainty: assumed
-    status: planned
+    status: done
     spike: SPK-GA-C005
+closeout:
+  tickets_completed: [GA-C002, GA-C004, GA-C005]
+  tickets_deferred: []
+  points_completed: 11
+  spec_patches: []
+  changelog_entries:
+    - directory: tasks
+      type: added
+      text: "EPIC-C delivered the tracer shell: virtualized table binding (WindowedTableModel / ReplicaTableDelegate) with immediate skeleton placeholders and contained per-record drift rows, R5 dock panel registry with RSK-08 placeholder restoration, R9 atomic layout persistence conforming to workspace-layout.schema.json, showcase main mounting list+edit split with two-launch tracer-window live probe, and SPK-GA-C005 confirming GO on random-access windowing at the 10M-row envelope."
+  candidate_terms: []
+  routed_upstream: []
+  follow_ups: []
+  code_decisions:
+    - summary: "WindowedTableModel and ReplicaTableDelegate bind gpui-component TableDelegate to QueryEntry::total() and Replica::plan_demand with bounded visible-range MemoizedWindow, immediate CellView::Placeholder rows, and single-row DriftError containment."
+      kind: pattern
+      paths:
+        - crates/gpui-admin-ui/src/list/mod.rs
+        - crates/gpui-admin-ui/src/list/delegate.rs
+        - examples/showcase/src/tracer/list_panel.rs
+      commit: "74fb937"
+    - summary: "LayoutStore persists WorkspaceLayoutFile atomically via temp-file + sync_all + rename conforming to workspace-layout.schema.json via schemars, backing up unknown format_version envelopes to .bak-vN and restoring unknown panel_kind leaves as inert PlaceholderPanels."
+      kind: pattern
+      paths:
+        - crates/gpui-admin-ui/src/state_store.rs
+        - crates/gpui-admin-ui/src/shell/mod.rs
+        - crates/gpui-admin-ui/src/shell/panel.rs
+      commit: "74fb937"
+    - summary: "SPK-GA-C005 measured 10M-row random-access windowing at 16-23 us p99 (< 0.15% of 60 Hz budget) and ruled GO on random-access windowing without triggering the RSK-03 sequential-frontier fallback."
+      kind: pattern
+      paths: [".constitution/spikes/SPK-GA-C005.md"]
+      commit: "74fb937"
+  settled: []
