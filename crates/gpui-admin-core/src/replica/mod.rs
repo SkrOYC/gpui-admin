@@ -10,11 +10,14 @@ use std::sync::Arc;
 use crate::provider::{DataError, DataProvider, GetListResult, Resource, Window};
 
 pub mod entry;
+pub mod range_set;
+pub mod store;
 
 pub use entry::{
-    DriftError, EntryObserver, FetchTicket, InstallItem, ObserverId, QueryEntry, QueryKey,
-    RecordSlot, RecordStore,
+    DriftError, EntryObserver, FetchTicket, Generation, InstallItem, InstallOutcome, MemoizedView,
+    ObserverId, QueryEntry, QueryKey, RecordSlot, RecordStore,
 };
+pub use range_set::RangeSet;
 
 /// Minimal Resource Replica for a single [`Resource`] (ADR-005).
 ///
@@ -83,8 +86,76 @@ impl<R: Resource> Replica<R> {
         self.entry_or_insert(key).demand_window(window)
     }
 
-    /// Completes a planned fetch ticket: installs records into the store before
-    /// updating the entry and notifying observers.
+    /// Extracts the record identity using the replica's configured extractor.
+    #[must_use]
+    pub fn id_of(&self, record: &R::Record) -> R::Id {
+        (self.id_of)(record)
+    }
+
+    /// Mutable lookup of an existing query entry by key.
+    #[must_use]
+    pub fn entry_mut(&mut self, key: &QueryKey<R>) -> Option<&mut QueryEntry<R>> {
+        self.entries.get_mut(key)
+    }
+
+    /// Iterates over all query entries in this replica.
+    pub fn entries(&self) -> impl Iterator<Item = (&QueryKey<R>, &QueryEntry<R>)> {
+        self.entries.iter()
+    }
+
+    /// Mutable iterator over all query entries in this replica.
+    pub fn entries_mut(&mut self) -> impl Iterator<Item = (&QueryKey<R>, &mut QueryEntry<R>)> {
+        self.entries.iter_mut()
+    }
+
+    /// Removes a query entry by key (used by eviction sweeps).
+    ///
+    /// Leaves the normalized [`RecordStore`] untouched.
+    pub fn remove_entry(&mut self, key: &QueryKey<R>) -> Option<QueryEntry<R>> {
+        self.entries.remove(key)
+    }
+
+    /// Marks the query entry for `key` stale, bumps its generation, and drops
+    /// its in-flight task handles.
+    pub fn invalidate_entry(&mut self, key: &QueryKey<R>) -> Option<Generation> {
+        self.entries.get_mut(key).map(QueryEntry::invalidate)
+    }
+
+    /// Marks every query entry in this replica stale, bumping each entry's
+    /// generation and dropping its in-flight task handles.
+    pub fn invalidate_all(&mut self) {
+        for entry in self.entries.values_mut() {
+            entry.invalidate();
+        }
+    }
+
+    /// Enables or disables per-frame notification coalescing on every current
+    /// query entry.
+    pub fn set_coalesce_notifications(&mut self, enabled: bool) {
+        for entry in self.entries.values_mut() {
+            entry.set_coalesce_notifications(enabled);
+        }
+    }
+
+    /// Flushes coalesced per-frame notifications across all query entries,
+    /// returning the number of entries that notified observers.
+    pub fn flush_frame_notifications(&mut self) -> usize {
+        let store = &self.store;
+        let mut flushed = 0;
+        for entry in self.entries.values_mut() {
+            if entry.flush_notifications(store) {
+                flushed += 1;
+            }
+        }
+        flushed
+    }
+
+    /// Completes a planned fetch ticket: checks generation, installs records
+    /// into the store before updating the entry, and notifies observers.
+    ///
+    /// If the ticket carries a stale generation (the entry was invalidated
+    /// while the fetch was in flight), the response is discarded and `Ok(0)`
+    /// is returned.
     pub fn complete_fetch(
         &mut self,
         ticket: &FetchTicket<R>,
@@ -93,7 +164,6 @@ impl<R: Resource> Replica<R> {
         let id_of = self.id_of;
         match result {
             Ok(list) => {
-                let count = list.items.len();
                 let items = list
                     .items
                     .into_iter()
@@ -103,18 +173,21 @@ impl<R: Resource> Replica<R> {
                     .entries
                     .entry(ticket.key().clone())
                     .or_insert_with(|| QueryEntry::new(ticket.key().clone()));
-                entry.install_window(
+                match entry.install_window_for_generation(
                     &mut self.store,
+                    ticket.generation(),
                     ticket.window(),
                     items,
-                    list.total,
+                    list.total.map(|t| t as u64),
                     list.next,
-                );
-                Ok(count)
+                ) {
+                    InstallOutcome::Installed { count, .. } => Ok(count),
+                    InstallOutcome::StaleDiscarded { .. } => Ok(0),
+                }
             }
             Err(err) => {
                 if let Some(entry) = self.entries.get_mut(ticket.key()) {
-                    entry.cancel_in_flight(ticket.window());
+                    entry.cancel_in_flight_for_generation(ticket.generation(), ticket.window());
                 }
                 Err(err)
             }
@@ -134,7 +207,14 @@ impl<R: Resource> Replica<R> {
             .entries
             .entry(ticket.key().clone())
             .or_insert_with(|| QueryEntry::new(ticket.key().clone()));
-        entry.install_window(&mut self.store, ticket.window(), items, total, next);
+        let _ = entry.install_window_for_generation(
+            &mut self.store,
+            ticket.generation(),
+            ticket.window(),
+            items,
+            total.map(|t| t as u64),
+            next,
+        );
     }
 
     /// Demands `window` for `key`, fetches any missing slices through
@@ -195,9 +275,37 @@ impl<R: Resource> Replica<R> {
         arc
     }
 
-    fn notify_all_entries(&self) {
-        for entry in self.entries.values() {
-            entry.notify(&self.store);
+    /// Stages an optimistic delete overlay for `id` (hides record on read)
+    /// without mutating canonical server truth.
+    pub fn stage_delete_overlay(&mut self, id: R::Id) -> bool {
+        let staged = self.store.stage_delete_overlay(id);
+        self.notify_all_entries();
+        staged
+    }
+
+    /// Clears a staged delete overlay for `id` (subtraction rollback / undo),
+    /// restoring server truth visibly.
+    pub fn clear_delete_overlay(&mut self, id: &R::Id) -> bool {
+        let cleared = self.store.clear_delete_overlay(id);
+        self.notify_all_entries();
+        cleared
+    }
+
+    /// Confirms a deletion for `id`: clears any overlays, removes canonical
+    /// truth, invalidates all query entries (membership changed), and notifies.
+    pub fn confirm_delete(&mut self, id: &R::Id) -> Option<RecordSlot<R>> {
+        self.store.clear_overlay(id);
+        self.store.clear_delete_overlay(id);
+        let removed = self.store.remove_truth(id);
+        self.invalidate_all();
+        self.notify_all_entries();
+        removed
+    }
+
+    fn notify_all_entries(&mut self) {
+        let store = &self.store;
+        for entry in self.entries.values_mut() {
+            entry.emit_or_queue_notification(store);
         }
     }
 }
