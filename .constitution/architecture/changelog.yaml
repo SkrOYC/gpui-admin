@@ -1,4 +1,21 @@
 entries:
+  - version: v0.2.3
+    date: 2026-12-10
+    changed:
+      - "Closing patch over prd v0.2.2 (ruling: ../reports/2026-12-09-interview-realign.md, Theme C and plan step 5). No product scope and no boundary change. Flows stay assumed."
+      - "Twelve chapter flow files are removed. Every capability id, boundary, and failure section from those files is already a named section of its survivor. Survivor prose no longer says those files remain on disk."
+      - "Three chapter files stay, because something outside this directory still names them and this stage cannot edit that citation. flow-conformance-validation is named in the GA-B005 description. flow-object-upload-lifecycle is named in tech-spec/contracts/object_store.md. flow-mid-edit-drift-warning is named by OD-02 blocks and applied_by. Deleting the last of those would warn OD-004. ARC-003 still warns on these three until those citations move."
+    fixed:
+      - The master-detail chapter line for CAP-038 said Edit observes selection. The absorbed chapter says Edit never Follows. The diagram and the failure path already said that. The line now matches them.
+    removed:
+      - flow-schema-capture-and-scaffold (absorbed by flow-adopter-onboarding).
+      - flow-schema-migration-reconcile (absorbed by flow-drift-detection-at-build).
+      - "flow-degraded-connectivity, flow-filter-sort-search, flow-relations, flow-master-detail-follow, flow-workspace-persistence, and flow-deep-link (absorbed by flow-windowed-browsing)."
+      - flow-multi-backend-binding and flow-unauthenticated-and-session (absorbed by flow-provider-contract-and-capabilities).
+      - "flow-form-rendering-and-validation and flow-draft-persistence (absorbed by flow-mutation-lifecycle; draft persistence stays a chapter outside the lifecycle)."
+    by: stage
+    upstream:
+      prd: v0.2.2
   - version: v0.2.2
     date: 2026-12-09
     changed:

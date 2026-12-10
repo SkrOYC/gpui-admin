@@ -4,13 +4,13 @@ capabilities: [CAP-006, CAP-007, CAP-008, CAP-009, CAP-010, CAP-012, CAP-013, CA
 boundaries: [BND-06, BND-08, BND-10, BND-11, BND-12, BND-15]
 view: sequence
 certainty: assumed
-assumption: "Not yet exercised through a real interface. Realign ruling 2026-12-09 (reports/2026-12-09-interview-realign.md, Theme C) makes this the whole JOB-03 story. Absorbed chapters, still on disk until the closing Stage 2 patch: flow-degraded-connectivity, flow-filter-sort-search, flow-relations, flow-master-detail-follow, flow-workspace-persistence, and flow-deep-link. CAP-021 (legacy CAP-304) stays in the degraded chapter and is also on flow-mutation-lifecycle. CAP-031 (legacy CAP-402) stays cited here; its jobs list is JOB-02. CAP-038 also serves JOB-05; edit protection is a beat of the master-detail chapter."
+assumption: "Not yet exercised through a real interface. Realign ruling 2026-12-09 (reports/2026-12-09-interview-realign.md, Theme C) makes this the whole JOB-03 story. Chapter files removed in this patch, with each capability, boundary, and failure path kept as a named section: flow-degraded-connectivity, flow-filter-sort-search, flow-relations, flow-master-detail-follow, flow-workspace-persistence, and flow-deep-link. CAP-021 (legacy CAP-304) stays in the degraded chapter and is also on flow-mutation-lifecycle. CAP-031 (legacy CAP-402) stays cited here; its jobs list is JOB-02. CAP-038 also serves JOB-05; edit protection is a beat of the master-detail chapter."
 ---
 # Flow: Windowed Browsing (List & Show)
 
 **Job:** JOB-03. The Operator spends the day in the admin: multi-panel work, live master-detail, and fluid browsing of large collections.
 
-**This file is the whole job.** Six chapter files stay on disk until the closing Stage 2 patch: `flow-filter-sort-search`, `flow-relations`, `flow-master-detail-follow`, `flow-workspace-persistence`, `flow-deep-link`, and `flow-degraded-connectivity`. Each capability, boundary, and failure path from those files is a named section below.
+**This file is the whole job.** Six chapter files are removed in this patch: `flow-filter-sort-search`, `flow-relations`, `flow-master-detail-follow`, `flow-workspace-persistence`, `flow-deep-link`, and `flow-degraded-connectivity`. Each capability, boundary, and failure path from those files is a named section below.
 
 The consumer is the Operator, in one process, one OS window per Workspace, with Replicas shared and kept warm. The day is one mechanism repeated. Opening a List observes a query entry on a Resource Replica and demands only the visible window. Narrowing that List with a filter, a sort, or a search observes a different query entry in the same Replica. A related List is a query entry on the target Resource's Replica, filtered by the relation Field. A detail panel follows the list selection. An Edit panel is keyed by Resource and Record and does not observe selection, so a moving selection cannot discard unsaved edits. Panels are arranged, and the arrangement comes back through the same string-resolution airlock a Deep Link uses. When the Backend stops answering, warm rows stay browsable and a save fails fast. The mutation lifecycle itself is `flow-mutation-lifecycle`.
 
@@ -175,7 +175,7 @@ A declared Relation whose target is not registered fails at startup with a clear
 
 ## Chapter: Master-detail follow and edit protection
 
-**Capabilities:** CAP-037 (legacy CAP-503, detail Follows list selection live; closing the source freezes the follower), CAP-038 (legacy CAP-504, Edit observes selection; focus an existing Edit instead of duplicating it). CAP-038 also serves JOB-05. The data-loss protection is a beat of this chapter.
+**Capabilities:** CAP-037 (legacy CAP-503, detail Follows list selection live; closing the source freezes the follower), CAP-038 (legacy CAP-504, Edit never Follows selection; focus an existing Edit instead of duplicating it). CAP-038 also serves JOB-05. The data-loss protection is a beat of this chapter.
 
 **Boundaries:** BND-11, BND-12, BND-08.
 

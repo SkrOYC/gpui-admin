@@ -4,13 +4,13 @@ capabilities: [CAP-001, CAP-002, CAP-003, CAP-059, CAP-060]
 boundaries: [BND-01, BND-02, BND-03, BND-04, BND-05, BND-06, BND-07, BND-08, BND-09, BND-10, BND-11, BND-12, BND-13, BND-14, BND-15]
 view: sequence
 certainty: assumed
-assumption: "Not yet exercised through a real interface. Realign ruling 2026-12-09 (reports/2026-12-09-interview-realign.md, Theme C) makes this the whole JOB-01 story: schema capture and scaffold are the first chapter of the stand-up journey, beside the public showcase (CAP-059, legacy CAP-1001) and the 30-minute path (CAP-060, legacy CAP-1002). Chapter file flow-schema-capture-and-scaffold stays until the closing Stage 2 patch. The boundary list includes every runtime container because the showcase composes them; the journey sequence labels that composition R1–R9."
+assumption: "Not yet exercised through a real interface. Realign ruling 2026-12-09 (reports/2026-12-09-interview-realign.md, Theme C) makes this the whole JOB-01 story: schema capture and scaffold are the first chapter of the stand-up journey, beside the public showcase (CAP-059, legacy CAP-1001) and the 30-minute path (CAP-060, legacy CAP-1002). The schema-capture chapter file is removed in this patch; its capabilities, boundaries, and failure path are the first chapter. The boundary list includes every runtime container because the showcase composes them; the journey sequence labels that composition R1–R9."
 ---
 # Flow: Adopter Onboarding & Showcase
 
 **Job:** JOB-01. The Adopter stands an admin up from a schema that already exists.
 
-**This file is the whole job.** Capture and scaffold used to be `flow-schema-capture-and-scaffold`. That chapter file stays on disk until the closing Stage 2 patch. Nothing in it is dropped here.
+**This file is the whole job.** Capture and scaffold were `flow-schema-capture-and-scaffold`. That file is removed in this patch. Nothing in it is dropped here.
 
 The consumer is the Adopter on a fresh machine, on a clock. The one online act is introspection. Scaffold writes declarations the Adopter owns and the scaffolder never overwrites. The build is offline. A clean build yields a binary that reads the Adopter's own Backend through the gateway. The public showcase is that same journey, already walked, against a conformance-verified Provider. The 30-minute budget (CAP-060, legacy CAP-1002) is why each step is a short container interaction rather than a debugging maze: a declaration inconsistency names the exact line.
 

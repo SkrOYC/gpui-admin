@@ -4,13 +4,13 @@ capabilities: [CAP-004]
 boundaries: [BND-01, BND-02, BND-04]
 view: sequence
 certainty: assumed
-assumption: "Not yet exercised through a real interface. Realign ruling 2026-12-09 (reports/2026-12-09-interview-realign.md, Theme C) makes this the whole JOB-02 story: drift fails the build, then the Adopter reconciles owned declarations by hand. Chapter file flow-schema-migration-reconcile stays until the closing Stage 2 patch. CAP-031 (legacy CAP-402) is a JOB-02 capability whose startup failure stays cited on the relations chapter of flow-windowed-browsing."
+assumption: "Not yet exercised through a real interface. Realign ruling 2026-12-09 (reports/2026-12-09-interview-realign.md, Theme C) makes this the whole JOB-02 story: drift fails the build, then the Adopter reconciles owned declarations by hand. The reconcile chapter file is removed in this patch; its capabilities, boundaries, and failure path are the second chapter. CAP-031 (legacy CAP-402) is a JOB-02 capability whose startup failure stays cited on the relations chapter of flow-windowed-browsing."
 ---
 # Flow: Drift Detection at Build
 
 **Job:** JOB-02. The Adopter's schema evolves, and the admin refuses to build until declarations agree with the new truth.
 
-**This file is the whole job.** The adopted reconcile workflow used to be `flow-schema-migration-reconcile`. That chapter file stays on disk until the closing Stage 2 patch. Nothing in it is dropped here.
+**This file is the whole job.** The adopted reconcile workflow was `flow-schema-migration-reconcile`. That file is removed in this patch. Nothing in it is dropped here.
 
 The consumer is the Adopter at the build, and the CI job that runs the same verdict. A Backend schema change is recaptured into the Snapshot. Derivation unifies owned declarations with that Snapshot. Agreement ships statically specialized artifacts. Disagreement is a build failure that names the stale declaration and its location. The Adopter then reconciles each item by hand. Scaffold is a one-time seed and is not re-run over owned files. The loop is build-time only: Operator data is untouched.
 
