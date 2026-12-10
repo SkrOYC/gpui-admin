@@ -1,6 +1,15 @@
-# Typed builder surface — planned shape
+# Typed builder surface
 
-Normative signatures for `crates/gpui-admin-core/src/resource/mod.rs` (GA-R001). The block below is that planned shape, verbatim. It is not built yet.
+Normative surface of `crates/gpui-admin-core/src/resource/` (module root `mod.rs`; `builder.rs`, `view.rs`, `value.rs`, `relation.rs`, `registration.rs`). EPIC-R built it (GA-R001), and `resource::` tests plus the Scaffolder goldens and `scaffold_compiles` exercise it. The code is the authority for exact signatures; the Rust block below is the shape the code implements, kept for the doc comments it carries. Built details the block abbreviates: the default Provider Binding key is `DEFAULT_PROVIDER_BINDING` (`"default"`) when `provider()` is omitted; `FieldValue` mirrors every scalar variant of `provider::FilterValue` except `List`, with a lossless `From<FieldValue> for FilterValue` and a fallible `TryFrom<FilterValue>`; Relation targets and their key Fields are stored as `ErasedField`, constructible only from a `FieldIdent`, and `RegistrationSet::validate` verifies them, accepts cross-binding relations with the `UNVERIFIED` marker, and rejects swapped many-to-many junction keys.
+
+## Additive changes decided 2026-12-10
+
+Each is additive under Compatibility Policy section 3 and ships with its paired test change and a migration note. None exists in the code yet.
+
+- **Projection zone override (ADR-013).** `Projection<R>::in_zone(self, zone: DisplayZone) -> Self` and `Projection<R>::zone(&self) -> DisplayZone`, default `DisplayZone::Machine`. The override applies to every aware Field in that Projection, in List, Show, and form Projections; `show()` keeps its signature. `field_set()` stays the fetch identity, so two Projections over the same Fields share Replica data. An unknown named zone is a boot issue. The Scaffolder emits nothing for zones.
+- **Draft opt-out (ADR-015).** `FieldBuilder::no_draft(self) -> Self` excludes a Field from Drafts; Password-widget Fields are excluded without it.
+- **Undo Window inheritance (X4, ADR-016).** `ResourceBuilder::inherit_undo_window(self) -> Self` states explicitly that the Resource takes the application default. The Scaffolder emits it instead of `.undo_window(Duration::from_secs(5))`; an explicit `undo_window(d)` keeps its meaning.
+- **Namespace (ADR-016).** `DerivedResource` gains the Snapshot namespace marker as an associated type, emitted by the derivation macros, so the composition API can bind a Resource only inside its own namespace. The `provider("...")` string stays and is verified against the namespace at boot.
 
 ```rust
 //! NORMATIVE CONTRACT — Typed builder authoring surface (ADR-002).

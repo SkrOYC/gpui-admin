@@ -6,6 +6,13 @@ flows:
 boundaries:
   - BND-08
 companion: replica-entry.md
-certainty: assumed
-assumption: "Pinned query-entry surface under ADR-005 (reports/2026-12-09-interview-realign.md, D-Q1, corrected by that record's Addendum). The query key is (filter, sort, search). search is Provider Query.search, Option<String>, distinct from filters. D-Q1 listed (filter, sort); omitting search was an oversight, not a decision. The file is not in the tree, so no consumer has used the pin. GA-M001 creates it: scope.in names crates/gpui-admin-core/src/replica/entry.rs, so this sidecar sets no owner. Epic D may extend the file and may not break the entities in the companion. Not yet exercised."
+validate_with: "cargo test --locked -p gpui-admin-core replica::"
+certainty: settled
+evidence:
+  kind: repository
+  ref: crates/gpui-admin-core/src/replica/entry.rs
+  version: 507bf7eb370a4a7d84b9adfe6b1f4eb0fded3f84
+  date: 2026-12-10
+  note: "cargo test --locked -p gpui-admin-core passed at this revision, including replica::minimal (missing range issues one fetch and notifies after install; distinct search terms are distinct entries; in-flight demand is deduplicated; per-record drift is contained while siblings stay usable) and replica::entry (range dedup, cursor continuation, memoized view rebuild, generation discard, per-frame coalescing)."
+assumption: "Pinned query-entry surface under ADR-005 (reports/2026-12-09-interview-realign.md, D-Q1, corrected by that record's Addendum). The query key is (filter, sort, search)."
 settles_when: "cargo test -p gpui-admin-core replica::minimal shows one window fetch for a missing range, a second entry when only Query.search differs, observers notified once those rows install, and one drifted record contained while sibling rows stay usable. Epic D's cargo test -p gpui-admin-core replica::entry may extend the file and must keep those observations."

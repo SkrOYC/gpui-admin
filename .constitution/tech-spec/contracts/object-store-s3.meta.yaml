@@ -1,0 +1,12 @@
+artifact_path: crates/gpui-admin-object-store-s3/src/lib.rs
+surface: library
+flows:
+  - flow-mutation-lifecycle
+  - flow-provider-contract-and-capabilities
+boundaries:
+  - BND-07
+validate_with: "cargo test --locked -p gpui-admin-object-store-s3"
+companion: object-store-s3.md
+certainty: assumed
+assumption: "Public surface of the first-party S3-compatible Object Store implementation decided by ADR-014 (reports/2026-12-10-interview-techspec.md, ruling T2, A3 synthesis). The crate does not exist. It implements the unchanged ObjectStore port (object_store.md)."
+settles_when: "AWS's published SigV4 header examples reproduce byte for byte, and the generic Object Store port suite in gpui-admin-conformance passes against compose MinIO on the Linux lane with skips forbidden: single-part and multipart round trips, progress reaching the total, drop mid-multipart leaving no object and no incomplete upload, delete refusing a foreign key, wrong credentials giving Forbidden, and no secret in Debug output or captured traces."

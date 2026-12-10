@@ -8,6 +8,13 @@ boundaries:
   - BND-03
   - BND-04
 companion: cli.md
-certainty: assumed
-assumption: "Normative command tree for the standalone gpui-admin binary (ADR-007). GA-E002 implemented the command tree; cli::tree tests pass for the tree, flags, and exit codes, and the introspect verbs pass their ticket checks. scaffold generation (EPIC-Q) and check (EPIC-F) are not built yet, so the contract is not settled. The decisions and invariants stay in the companion."
+validate_with: "cargo test --locked -p gpui-admin-cli"
+certainty: settled
+evidence:
+  kind: repository
+  ref: crates/gpui-admin-cli/src/cmd/cli/tree.rs
+  version: 507bf7eb370a4a7d84b9adfe6b1f4eb0fded3f84
+  date: 2026-12-10
+  note: "cargo test --locked -p gpui-admin-cli at this revision with the showcase stack up: 57 unit tests (cmd::cli::tree 7, cmd::check 8, scaffold::tests 7, introspect::postgres 11 live, introspect::openapi 17, snapshot 4), tests/equivalence.rs 2, and tests/scaffold_compiles.rs 1 passed, with no SKIPPED marker. The command tree, flags, and exit codes match the companion; introspect, scaffold, and check run through the binary's dispatch. The companion's decided changes are not built and are not part of this settlement."
+assumption: "Normative command tree for the standalone gpui-admin binary (ADR-007). The decisions and invariants stay in the companion."
 settles_when: "cargo test -p gpui-admin-cli cli::tree shows the command tree, flags, and exit codes match this contract, and the introspect, scaffold, and check verbs pass their ticket checks."

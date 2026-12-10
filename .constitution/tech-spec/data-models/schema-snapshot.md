@@ -1,6 +1,6 @@
 # Schema Snapshot — companion notes (B2)
 
-**Artifact:** `crates/gpui-admin-cli/src/snapshot/emit.rs` emits this shape (GA-E001). The exemplar below is normative; per-project content varies. **Current format marker: 2** (2026-08-21 realign: added `kind` scalar taxonomy incl. Decimal and distinct temporal kinds, `self_ref` relation flags, Junction candidates, per-binding namespace banner).
+**Artifact:** `crates/gpui-admin-cli/src/snapshot/emit.rs` emits this shape (GA-E001); `gpui-admin-macros` derives from it and rejects an incompatible format marker (EPIC-F, `crates/gpui-admin-macros/tests/ui/incompatible_snapshot_format.rs`). The exemplar below is normative; per-project content varies. **Current format marker: 2** (2026-08-21 realign: added `kind` scalar taxonomy incl. Decimal and distinct temporal kinds, `self_ref` relation flags, Junction candidates, per-binding namespace banner). **Decided next marker: 3** (2026-12-10, section "Format 3" below); the exemplar stays at format 2 until format 3 is emitted.
 
 ## Purpose
 
@@ -19,6 +19,16 @@ The committed, machine-owned capture of external Schema Source truth. The single
 ## Migration notes
 
 Format marker (`snapshot format: N`) checked at derivation. Bump rules: additive metadata = same major format (older library ignores unknown const tables); shape changes to Record/Field emission = format bump, derivation rejects with a "re-run introspect" diagnostic (Compatibility Policy §4). The Snapshot is regenerable at any time from the source of truth — no data migration ever applies to it. One Snapshot exists per bound Provider/Source pair (CAP-607); the binding is recorded in the generation banner and namespaces derived artifacts.
+
+## Format 3 (decided 2026-12-10, X2 and X4)
+
+Ruling T2 in `reports/2026-12-10-interview-techspec.md`. Not emitted yet. The bump rides the same equivalence re-baseline as the showcase schema growth (R9), and the derivation macros then reject format 2 with the re-run capture diagnostic (Compatibility Policy section 4).
+
+- **Ordered primary key.** Each Resource module gains a `PRIMARY_KEY` table listing its key Fields in key order. Derivation takes `Resource::Id` from it (a scalar for one Field, a tuple in key order for several) instead of the current heuristic (`id`, else the first server-owned unique Field), which is wrong for composite keys such as the Junctions CAP-033 needs. A Resource with no captured key fails derivation with a diagnostic naming it.
+- **Numeric precision and scale.** `FieldMeta` gains the declared precision and scale for `Decimal` kinds (absent when the column is unconstrained). PostgreSQL silently rounds digits beyond a column's scale, so forms reject excess scale at entry (`contracts/presentation.md`).
+- **Facade paths.** Emitted Snapshots name scalar and serde types through the facade re-exports (`gpui_admin::uuid`, `gpui_admin::time`, `gpui_admin::rust_decimal`, `gpui_admin::serde`), so an Adopter adds no dependency beyond `gpui-admin` (X4).
+- **Namespace marker.** The derivation macros emit a Snapshot namespace marker type per Snapshot from the binding banner (ADR-016); the Snapshot text itself does not change for it.
+- **Frontend equivalence.** Where a frontend cannot state the key or the scale (an OpenAPI description without them), it records a Weak-Truth Marker for that aspect, and the equivalence convention of invariant 5 applies unchanged. The catalog frontend reads both from `pg_constraint` and `information_schema.columns`.
 
 ## Exemplar shape
 

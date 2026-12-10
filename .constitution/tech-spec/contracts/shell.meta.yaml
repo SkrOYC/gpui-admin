@@ -1,0 +1,16 @@
+artifact_path: crates/gpui-admin-ui/src/shell/mod.rs
+pinned: true
+surface: native
+flows:
+  - flow-windowed-browsing
+  - flow-mutation-lifecycle
+boundaries:
+  - BND-11
+  - BND-12
+  - BND-10
+  - BND-15
+companion: shell.md
+validate_with: "cargo test --locked -p gpui-admin-ui shell::"
+certainty: assumed
+assumption: "Workspace Shell behavior for CAP-035, CAP-037, CAP-038, CAP-041, and CAP-064 over the pinned substrate dock (G1 grounding in reports/2026-12-10-interview-tasks.md: gpui-component 0.13.0 over gpui-base 0.13.0). crates/gpui-admin-ui/src/shell/ exists with the panel registry and placeholder restore (EPIC-C); arrangement beyond split and tabs, Follow, Edit focus, the sidebar, and the indicator are not built. Pinned because the view, form, drafts, and composition work mount panels through it."
+settles_when: "shell:: tests show an Edit open for a Record already being edited focusing the existing panel, a Show panel following a List selection and freezing when the List closes, and edge docks round-tripping through the layout store; and the feature-example-window recipe shows split, tabs, an edge dock, and maximize in a mapped window with the application id and title set."

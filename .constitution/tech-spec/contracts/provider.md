@@ -1,6 +1,6 @@
 # Provider contract
 
-Normative signatures for the Provider module (`crates/gpui-admin-core/src/provider/mod.rs`). EPIC-B built it: `types.rs`, `query.rs`, `error.rs`, `traits.rs`, `capabilities.rs`, `auth.rs`, and `object_store.rs` under `crates/gpui-admin-core/src/provider/`, exercised by `gpui-admin-conformance`. The code is the authority for exact signatures; the Rust block below is the planned shape the code implements, kept for the doc comments it carries. This pin adds no operation.
+Normative signatures for the Provider module (`crates/gpui-admin-core/src/provider/mod.rs`). EPIC-B built it: `types.rs`, `query.rs`, `error.rs`, `traits.rs`, `capabilities.rs`, `auth.rs`, and `object_store.rs` under `crates/gpui-admin-core/src/provider/`, exercised by `gpui-admin-conformance`. The code is the authority for exact signatures; the Rust block below is the shape the code implements, kept for the doc comments it carries. This pin adds no operation.
 
 ## Pinned entities
 
@@ -8,7 +8,7 @@ Ruling: `reports/2026-12-09-interview-realign.md`, D-Q1. `pinned: true` because 
 
 ### Resource
 
-`KEY`, `Record`, `Id`, `Field` (`FieldIdent`), `CreatePayload`. Implemented by derivation output. Never hand-written, except the tracer's hand-written stand-in that Epic F later replaces.
+`KEY`, `Record`, `Id`, `Field` (`FieldIdent`), `CreatePayload`. Implemented by derivation output. Never hand-written, except the tracer's hand-written stand-in that Epic F later replaces. Decided 2026-12-10 (X1): `Id` gains `serde::Serialize + serde::de::DeserializeOwned`, so Draft keys, Deep Links, the Shell's Edit-focus map, and Provider codecs share one id encoding; every `Id` in the tree (`u64`, `uuid::Uuid`, and composite tuples) already satisfies it.
 
 ### FieldIdent
 
@@ -24,7 +24,7 @@ Sparse update: dirty fields and their new values. Produced by form dirty-trackin
 
 ### Query
 
-Typed query. Fields: `filters` (`FilterClause`: `field`, `op`, `value`), `search` (`Option<String>`, distinct from filters), `sort` (field plus `SortDir`), `extension` (opaque per-Provider JSON). `FilterOp` is `Eq`, `Neq`, `In`, `Gt`, `Gte`, `Lt`, `Lte`, `Contains`, `IsNull`, `IsNotNull`. `SortDir` is `Asc` or `Desc`. `FilterValue` carries the typed scalars in the Rust block, including exact `Decimal` (never routed through `F64`). `FilterValue`'s exact `Decimal` is `rust_decimal::Decimal`, its `Uuid` is `uuid::Uuid`, and its `TimestampAware` instant is `time::OffsetDateTime`, at the `stack.yaml` pins. An unsupported operator is `DataError::UnsupportedQuery`. Null semantics follow SQL (OD-03): `Eq`, `Neq`, `In`, `Gt`, `Gte`, `Lt`, and `Lte` against a null operand or a null field value match no row; `IsNull` and `IsNotNull` are the only nullness tests.
+Typed query. Fields: `filters` (`FilterClause`: `field`, `op`, `value`), `search` (`Option<String>`, distinct from filters), `sort` (field plus `SortDir`), `extension` (opaque per-Provider JSON). `FilterOp` is `Eq`, `Neq`, `In`, `Gt`, `Gte`, `Lt`, `Lte`, `Contains`, `IsNull`, `IsNotNull`. `SortDir` is `Asc` or `Desc`. `FilterValue` carries the typed scalars in the Rust block, including exact `Decimal` (never routed through `F64`). `FilterValue`'s exact `Decimal` is `rust_decimal::Decimal`, its `Uuid` is `uuid::Uuid`, and its `TimestampAware` instant is `time::OffsetDateTime`, at the `stack.yaml` pins. An unsupported operator is `DataError::UnsupportedQuery`. Null semantics follow SQL (OD-03): `Eq`, `Neq`, `In`, `Gt`, `Gte`, `Lt`, and `Lte` against a null operand or a null field value match no row; `IsNull` and `IsNotNull` are the only nullness tests. Sort order for nulls (decided 2026-12-10, X3): nulls sort largest, so they come last under `Asc` and first under `Desc`, which is the order a default PostgreSQL B-tree index serves.
 
 ### Window and cursor
 
@@ -32,7 +32,7 @@ Typed query. Fields: `filters` (`FilterClause`: `field`, `op`, `value`), `search
 
 ### GetListParams and GetListResult
 
-`GetListParams`: `query`, `window`. `GetListResult`: `items`, `total` (`Option`, absent when the Backend cannot count), `next` (`Option<OpaqueCursor>`, present only for `SequentialCursor`).
+`GetListParams`: `query`, `window`. `GetListResult`: `items`, `total` (`Option`, absent when the Backend cannot count), `next` (`Option<OpaqueCursor>`, present only for `SequentialCursor`), and, decided 2026-12-10 (X3), `drifted`: rows the Provider fetched but could not decode, each with its window position, its id when decodable, the Field when known, and a message. A drifted row degrades that one row; it never fails the window (NFC-20). `drifted` is empty for every row the Provider could decode.
 
 ### DataError
 
@@ -57,6 +57,14 @@ Advisory only. Never authorization. Map of resource key to `ResourcePermissions`
 ### SyncProvider delivery
 
 Not pinned. Delivery is at-least-once and unordered, and it is executor-driven: an event becomes observable once the subscriber's executor polls, and no Provider owes delivery without one. Dropping the `FeedSubscription` unsubscribes.
+
+### Additive changes decided 2026-12-10 (X1, X3)
+
+Ruling T2 in `reports/2026-12-10-interview-techspec.md`. Each is additive and ships with its paired conformance change and a release-note migration entry (Compatibility Policy section 3); none is in the code yet.
+
+- **`Resource::Id: Serialize + DeserializeOwned` (X1).** Paired change: the derivation macros and `MockResource<R>` fixtures keep compiling under the new bound; no Conformance Obligation changes.
+- **Null ordering (X3).** Paired change: a new sort obligation over a nullable Field requires nulls last under `Asc` and first under `Desc`, and `MockProvider`, which sorts nulls first today (`crates/gpui-admin-conformance/src/mock.rs`), changes to pass it.
+- **`GetListResult::drifted` (X3).** Paired change: a new obligation requires a Provider fed one undecodable row in a window to return its siblings in `items` and that row in `drifted`, and the Replica installs it as a contained `DriftError` slot (`replica-entry.md`). Existing Providers satisfy it by returning an empty `drifted`.
 
 ### Conformance Suite
 

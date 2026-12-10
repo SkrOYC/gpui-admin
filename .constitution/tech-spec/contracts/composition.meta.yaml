@@ -1,0 +1,16 @@
+artifact_path: crates/gpui-admin-ui/src/app/mod.rs
+pinned: true
+surface: library
+flows:
+  - flow-adopter-onboarding
+  - flow-provider-contract-and-capabilities
+  - flow-windowed-browsing
+boundaries:
+  - BND-10
+  - BND-11
+  - BND-15
+companion: composition.md
+validate_with: "cargo test --locked -p gpui-admin-ui app::"
+certainty: assumed
+assumption: "Adopter composition API decided by ADR-016 (reports/2026-12-10-interview-techspec.md, ruling T2, A5 synthesis): gpui-admin-ui::app, re-exported by the facade crates/gpui-admin/src/lib.rs. The module does not exist. Pinned because the shell, drafts, and Provider work and the final showcase all compose through it; the companion names the entities they may rely on."
+settles_when: "Headless app:: tests over MockProvider show two namespaces building, one failing fixture per composition issue reported together in deterministic order, and a Secret never appearing in Debug output; a wrong-namespace binding fails to compile in the macros' rustc UI harness; and a starter crate that depends only on the facade, a Provider, and the scaffold output builds offline and runs."

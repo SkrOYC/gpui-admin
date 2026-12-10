@@ -7,5 +7,5 @@ boundaries:
   - BND-09
 companion: object_store.md
 certainty: assumed
-assumption: "Rust port for the Object Store (put, get, delete). Surface is library because the shipped shape is the crate trait, not an HTTP document. The S3-compatible behavior is the first-party implementation behind this port. GA-B003 landed the trait; no contract test drives it yet, because the first-party S3-compatible implementation is not planned in an active epic. The planned shape is in the companion."
-settles_when: "A conformance or contract test drives put, get, and delete through the port, including object-first ordering and best-effort cleanup on the failure paths."
+assumption: "Rust port for the Object Store (put, get, delete). Surface is library because the shipped shape is the crate trait, not an HTTP document. GA-B003 built the port; its unit tests drive put, get, delete, and drop-to-cancel through an in-memory store. Object-first ordering in the Mutation Coordinator and the cleanup paths, including the lost-acknowledgement rule added by ADR-014, are not built, so the contract is not settled. The first-party S3-compatible implementation is object-store-s3.meta.yaml."
+settles_when: "A contract test drives put, get, and delete through the port inside the mutation lifecycle: object-first ordering, best-effort cleanup after a definite rejection, and retention with a possible-orphan report after a lost Record acknowledgement."

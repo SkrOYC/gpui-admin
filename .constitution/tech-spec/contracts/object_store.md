@@ -1,93 +1,21 @@
-# Object Store port — planned shape
+# Object Store port
 
-Normative signatures for `crates/gpui-admin-core/src/provider/object_store.rs` (GA-B003). The block below is that planned shape, verbatim. It is not built yet.
+Companion to `object_store.meta.yaml`. GA-B003 built the port at `crates/gpui-admin-core/src/provider/object_store.rs`, with an in-memory store and tests that drive put, get, delete, and drop-to-cancel through it. The code is the authority for exact signatures; this file keeps the entities and the invariants the code comments cannot carry alone. The first-party S3-compatible implementation is `object-store-s3.md` (ADR-014).
 
-```rust
-//! NORMATIVE CONTRACT — ObjectStore port (R10 / CAP-608).
-//!
-//! Independent of the data Provider by design: binary objects are
-//! infrastructure beside the Backend, never inside it. Records hold
-//! references produced here; committed Records never carry dangling
-//! references (object-first dispatch ordering, PB-2).
-//!
-//! Vocabulary follows `.constitution/prd/glossary.md` strictly.
+## Entities
 
-use std::future::Future;
-use std::sync::Arc;
+- **`ObjectRef`.** `key` (the canonical storage address, always set) and `url` (set when the implementation exposes one). Serializable; its serialized form is what reference-as-text degradation shows when no Object Store is configured.
+- **`ObjectKeyHint`.** Caller-supplied addressing hint: `resource_key`, `record_id`, `field_name`. Implementations derive their own layout; the framework never assumes a bucket or path shape.
+- **`ObjectError`.** `Unconfigured`, `Forbidden`, `Transport { retryable, source }`, `Storage(source)`. The only error currency crossing the R10 boundary.
+- **`ObjectStore`.** `put(hint, bytes: Arc<[u8]>, content_type) -> UploadHandle` starts the upload at once; `get(reference)` fetches bytes for previews; `delete(reference)` is best-effort cleanup of uncommitted uploads only, never a data-mutation path.
+- **`UploadHandle`.** Eager handle built from a boxed transfer future and an `UploadProgress`; `finish()` awaits the reference and `UploadStats { bytes, duration }`; `observe()` returns the shared progress. Dropping it without awaiting `finish` cancels the transfer, and the implementation performs its best-effort abort there.
+- **`UploadProgress`.** Shared atomic counter of bytes sent plus an optional total; the implementation reports, views observe.
 
-/// Stable reference stored into Record Fields after successful upload.
-/// `url` is populated when the implementation exposes one; `key` is always
-/// the canonical storage address. Serialized form is what reference-as-text
-/// degradation shows when no Object Store is configured.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-pub struct ObjectRef {
-    pub key: String,
-    pub url: Option<String>,
-}
+## Invariants
 
-/// Caller-supplied addressing hint (resource key + record id + field name);
-/// implementations derive their final layout. Framework never assumes the
-/// bucket/layout shape — that is implementation territory.
-pub struct ObjectKeyHint<'a> {
-    pub resource_key: &'a str,
-    pub record_id: &'a str,
-    pub field_name: &'a str,
-}
-
-/// The only error currency crossing the R10 boundary.
-#[derive(Debug, thiserror::Error)]
-pub enum ObjectError {
-    #[error("no object store configured")]   Unconfigured,
-    #[error("forbidden by the object store")] Forbidden,
-    #[error("transport failure (retryable: {retryable})")]
-    Transport { retryable: bool, #[source] source: Box<dyn std::error::Error + Send + Sync> },
-    #[error("store failure")]
-    Storage(#[source] Box<dyn std::error::Error + Send + Sync>),
-}
-
-/// Pluggable binary-object port. Implemented first-party against the
-/// dominant de-facto object-storage API (operator preference appendix,
-/// prd/vision.md); Contributors may target anything.
-///
-/// Dispatch ordering contract (with R3): upload happens BEFORE the record
-/// mutation is sent. Uploads therefore begin only at dispatch (after the
-/// Undo Window elapses), so revocation never leaves an uploaded object.
-/// On record rejection or transport failure the coordinator calls `delete`
-/// best-effort; cleanup failures are logged to diagnostics (orphan report)
-/// and are NOT surfaced as mutation failures.
-pub trait ObjectStore: Send + Sync + 'static {
-    /// Starts an upload immediately; the returned handle streams progress
-    /// events while the transfer runs and is awaited for the final reference.
-    fn put(
-        &self,
-        hint: &ObjectKeyHint<'_>,
-        bytes: Arc<[u8]>,
-        content_type: &str,
-    ) -> UploadHandle;
-
-    /// Fetch bytes for rendering (image previews). Views cache via the
-    /// Replica-adjacent object cache; never block interaction on this (NFC-04).
-    /// Accepted assumption: preview fetches are size-bounded by the caller
-    /// (threshold + degradation policy lands with the Epic J implementation);
-    /// NFC-05 calibration accounts for object-cache residency explicitly.
-    fn get(&self, reference: &ObjectRef)
-        -> impl Future<Output = Result<Arc<[u8]>, ObjectError>> + Send;
-
-    /// Best-effort delete. Used ONLY for cleanup of uncommitted uploads;
-    /// never as a data-mutation path. Failures are logged, not propagated.
-    fn delete(&self, reference: &ObjectRef)
-        -> impl Future<Output = Result<(), ObjectError>> + Send;
-}
-
-/// Eager handle: progress observable while in flight; completion awaited.
-/// Dropping the handle without awaiting `finish` cancels the upload with a
-/// best-effort abort; abort failures land in the orphan report, matching the
-/// crash-between-steps guarantee in architecture/flows/flow-mutation-lifecycle.md
-/// (chapter "Object upload ordering", failure path — object upload).
-pub struct UploadHandle { /* opaque */ }
-impl UploadHandle {
-    pub async fn finish(self) -> Result<(ObjectRef, UploadStats), ObjectError> { unimplemented!() }
-    pub fn observe(&self) -> UploadProgress { unimplemented!() } // event stream for R6 UX
-}
-pub struct UploadStats { pub bytes: u64, pub duration: std::time::Duration }
-```
+1. Independent of the data Provider: binary objects are infrastructure beside the Backend, never inside it.
+2. Object-first ordering (with R3): an upload begins only at dispatch, after the Undo Window, and the Record mutation is sent only after every attachment of that change succeeded. Revocation therefore never leaves an uploaded object.
+3. On a definite Record rejection, or an upload failure before the Record is sent, the coordinator deletes the new objects best-effort; cleanup failures go to the orphan report (BND-07 to BND-14) and never replace the mutation failure.
+4. **Lost Record acknowledgement (2026-12-10, ADR-014).** When the Record write was sent but its outcome is unknown (a lost acknowledgement or a transport failure after dispatch), the Backend may already have committed. The coordinator never deletes the uploaded objects until authoritative reconciliation proves the write did not commit and cannot still commit; otherwise it keeps them and reports each as a possible orphan by key. A dangling reference in a committed Record is worse than an orphaned object.
+5. Preview fetches are size-bounded by the caller; NFC-05 calibration accounts for object-cache residency.
+6. A crash-time sweep of orphans is a BND-14 obligation outside the P0 horizon.

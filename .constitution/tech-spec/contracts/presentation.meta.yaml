@@ -1,0 +1,14 @@
+artifact_path: crates/gpui-admin-core/src/present/mod.rs
+pinned: true
+surface: library
+flows:
+  - flow-mutation-lifecycle
+  - flow-windowed-browsing
+boundaries:
+  - BND-12
+  - BND-10
+companion: presentation.md
+validate_with: "cargo test --locked -p gpui-admin-core present::"
+certainty: assumed
+assumption: "Presentation module decided by ADR-013 (reports/2026-12-10-interview-techspec.md, ruling T2, A2 synthesis). The module does not exist. Pinned because the list and form work, the Drafts store, and the deep-link parser all read its canonical text; the companion names what they may rely on."
+settles_when: "present:: tests with zones injected show parse(format(v)) == v for every kind in several zones including Pacific/Chatham, gap and fold inputs rejected, naive values identical under every machine zone, exact 28-digit decimals kept and exponent or grouped input rejected, and an unknown declared zone reported as a boot issue; and a feature example run with TZ=Pacific/Chatham shows that zone label on Linux and macOS."

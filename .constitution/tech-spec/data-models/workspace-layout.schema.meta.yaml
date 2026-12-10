@@ -1,11 +1,18 @@
 artifact_path: crates/gpui-admin-ui/workspace-layout.schema.json
 surface: data-model
 flows:
-  - flow-mutation-lifecycle
   - flow-windowed-browsing
 boundaries:
   - BND-15
+  - BND-11
 companion: workspace-layout.md
-certainty: assumed
-assumption: "JSON Schema 2020-12 envelope for the local Workspace store (ADR-010). Surface stays data-model because this is durable local state, not an API payload. The companion holds migration and total-restoration rules. Not yet exercised by a schema check. The file in the ui crate is byte-identical to the spec copy. GA-C004's layout store reads it."
+validate_with: "cargo test --locked -p gpui-admin-ui shell::roundtrip"
+certainty: settled
+evidence:
+  kind: repository
+  ref: crates/gpui-admin-ui/src/shell/mod.rs
+  version: 507bf7eb370a4a7d84b9adfe6b1f4eb0fded3f84
+  date: 2026-12-10
+  note: "cargo test --locked -p gpui-admin-ui passed at this revision (11 tests), including shell::roundtrip::layout_file_roundtrip_and_schema_conformance (atomic save, reload, equality, on-disk JSON checked against the committed schema, DockAreaState round trip), unknown_panel_kind_restores_as_placeholder_and_preserves_arrangement, and unknown_format_version_degrades_totally_without_crashing. The settlement covers format 1; the companion's format 2 and the Tiles removal are decided and not built."
+assumption: "JSON Schema 2020-12 envelope for the local Workspace store (ADR-010). Surface stays data-model because this is durable local state, not an API payload. The companion holds migration and total-restoration rules."
 settles_when: "A round-trip of a layout file validates against this schema, and an unknown format_version or panel_kind restores as a placeholder panel instead of failing."
