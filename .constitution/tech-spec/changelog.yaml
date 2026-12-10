@@ -1,4 +1,15 @@
 entries:
+  - version: v0.3.6
+    date: 2026-12-10
+    by: reconcile
+    changed:
+      - "ADR-011 revised (GA-P001): substrate family frozen together; all-registry freeze on gpui-pre 0.3.16 (gpui, gpui_platform, gpui_http_client keys) and gpui-component 0.13.0; Rust toolchain 1.95.0 -> 1.100.0."
+      - "ADR-003 carries the HttpClient verdict: gpui-pre-http-client 0.3.16 consumed as gpui_http_client; the Provider contract path is unchanged."
+      - "tech-spec/adrs/ADR-011-substrate-rev-pinning.md: Revised: the family is frozen together, registry-sourced when a release carries the planned features, dual-location git only for unreleased members; current freeze is all-registry on gpui-pre 0.3.16 and gpui-component 0.13.0 with Rust 1.100.0. (d113e0a, EPIC-P)"
+      - "tech-spec/stack.yaml: Substrate rows renamed to their lockfile packages and repinned (gpui-pre, gpui-pre-platform, gpui-pre-http-client, gpui-pre-macros 0.3.16; gpui-component, gpui-base 0.13.0); Rust 1.100.0; time and rust_decimal settled by Cargo.lock; CI lanes and compatibility policy updated. (d113e0a, EPIC-P)"
+      - "tech-spec/adrs/ADR-003-provider-async-fn-httpclient.md: HttpClient source verdict: gpui-pre-http-client 0.3.16 under the gpui_http_client key; no contract change. (d113e0a, EPIC-P)"
+    added:
+      - CI rejects git dependencies without a 40-hex rev and runs the informational registry-resolution lane (ADR-011 publish-gate prerequisite).
   - version: v0.3.5
     date: 2026-12-10
     fixed:

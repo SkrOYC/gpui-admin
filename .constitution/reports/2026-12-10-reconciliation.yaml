@@ -1,0 +1,15 @@
+date: 2026-12-10
+commit: 79bc59e
+epics: [P]
+routed:
+  - stage: architecture
+    item: "risks.md RSK-02 mitigation still says the substrate is git-tracked at frozen revs; align it with ADR-011's 2026-12-10 revision (family frozen together, registry releases where they carry the planned features)."
+    from: P
+  - stage: tech-spec
+    item: "guidelines.md still names Rust 1.95.0 (toolchain row, layout tree comment, devenv section) and describes substrate sourcing as git-frozen revs; align with rust-toolchain.toml 1.100.0 and ADR-011's revision."
+    from: P
+  - stage: tech-spec
+    item: "code decision (convention): Workspace cargo lint unused_dependencies is allowed, because only the dependency-baseline epic edits manifests and crates declare dependencies before their modules use them. [Cargo.toml] at b11c681"
+    from: P
+proposed_decisions: []
+candidate_terms: []
