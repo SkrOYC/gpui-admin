@@ -155,7 +155,9 @@ tickets:
       in:
         - crates/gpui-admin-core/src/registry/assert.rs
         - crates/gpui-admin-core/src/registry/mod.rs
-      out: ["Full Registry/shell wiring (Epic G, deferred)", crates/gpui-admin-core/src/registry]
+      out:
+        - "Full Registry/shell wiring (Epic G, deferred)"
+        - crates/gpui-admin-core/src/registry
     verification:
       command: "cargo test -p gpui-admin-core registry::assert"
       expected: exit 0
@@ -219,9 +221,25 @@ closeout:
       commit: d9ee483
   settled: []
   actuals:
-    diff_lines: 3970
-    files_touched: 17
-    milestones: 4
-    review_rounds: 1
-    merged_commit: d9ee483
+    diff_lines: 11936
+    files_touched: 129
+    milestones: 2
+    review_rounds: 0
+    per_ticket:
+      - id: GA-F002
+        diff_lines: 11936
+        review_rounds: 0
+      - id: GA-F003
+        diff_lines: 0
+        review_rounds: 0
+      - id: GA-F005
+        diff_lines: 0
+        review_rounds: 0
+      - id: GA-F006
+        diff_lines: 0
+        review_rounds: 0
+      - id: GA-F007
+        diff_lines: 0
+        review_rounds: 0
+    merged_commit: 0667ab8
     measured_at: 2026-12-10

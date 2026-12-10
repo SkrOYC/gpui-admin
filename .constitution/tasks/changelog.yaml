@@ -1,4 +1,16 @@
 entries:
+  - version: v0.5.3
+    date: 2026-12-10
+    changed:
+      - "EPIC-F Derivation and drift archived: 5 tickets, 17 points, 11936 diff lines, 0 review rounds"
+    added:
+      - "Derivation and drift (GA-F002, GA-F003, GA-F005, GA-F006, GA-F007): token-only #[snapshot]/#[resource_snapshot] derivation macros and DerivedResource metadata replacing tracer hand-written impls, shared AST drift engine with #[check_drift] compile-fail UI fixtures and offline gpui-admin check (exit 3, JSON/human), fail-fast boot registration assertions, and 200-resource incremental build spike SPK-GA-F006."
+    by: reconcile
+    fast_lane_through: 0667ab824a3b60f392ea6735e2b9a2e156c949d6
+    upstream:
+      prd: v0.2.3
+      architecture: v0.2.5
+      tech-spec: v0.4.3
   - version: v0.5.2
     date: 2026-12-10
     changed:
