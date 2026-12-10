@@ -130,6 +130,35 @@ closeout:
   candidate_terms: []
   routed_upstream: []
   follow_ups: []
+  obligation_resolutions:
+    - source: "EPIC-E#follow-up:c9da195cc3e7"
+      outcome: delivered
+      evidence:
+        kind: repository
+        ref: crates/gpui-admin-cli/src/introspect/postgres.rs
+        version: b9aaecd
+        date: 2026-12-10
+    - source: "EPIC-E#follow-up:7de277d55cd6"
+      outcome: delivered
+      evidence:
+        kind: repository
+        ref: crates/gpui-admin-cli/src/introspect/openapi/http.rs
+        version: b9aaecd
+        date: 2026-12-10
+    - source: "EPIC-E#follow-up:b3e9e7cba64a"
+      outcome: delivered
+      evidence:
+        kind: repository
+        ref: crates/gpui-admin-cli/src/introspect/openapi/json.rs
+        version: b9aaecd
+        date: 2026-12-10
+    - source: "EPIC-E#follow-up:34e321a76734"
+      outcome: delivered
+      evidence:
+        kind: repository
+        ref: .github/workflows/ci.yml
+        version: b9aaecd
+        date: 2026-12-10
   code_decisions:
     - summary: "Shared pure-Rust TLS stack on rustls 0.23.48 (ring provider, no native-tls/OpenSSL): introspect postgres loads both webpki-roots and rustls-native-certs via tokio-postgres-rustls and normalizes libpq sslmode values (allow, verify-ca, verify-full) onto postgres::Config; introspect openapi reuses rustls/ring + webpki-roots via ureq."
       kind: dependency

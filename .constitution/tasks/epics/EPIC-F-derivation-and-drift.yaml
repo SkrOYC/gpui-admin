@@ -37,6 +37,7 @@ tickets:
     effort: 8
     depends_on: []
     category: Feature-Evolution
+    replaces: ["EPIC-M#follow-up:db9384d5ae59"]
     scope:
       in:
         - crates/gpui-admin-macros/src
