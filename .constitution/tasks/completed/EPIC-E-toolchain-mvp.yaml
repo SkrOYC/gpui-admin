@@ -258,10 +258,35 @@ closeout:
         - backends/showcase/compose.yaml
         - backends/showcase/init/showcase-seed.sql
         - crates/gpui-admin-cli/src/cmd/showcase.rs
-      commit: "abfcc24"
+      commit: abfcc24
     - summary: "CLI exit discipline: human diagnostics on stderr, clap usage errors mapped to exit 1, unfinished verbs (scaffold generation, check) print 'not yet implemented' and exit 1 while scaffold's overwrite refusal (exit 4) is already enforced."
       kind: convention
-      paths:
-        - crates/gpui-admin-cli/src/cmd
-      commit: "56e91fe"
+      paths: [crates/gpui-admin-cli/src/cmd]
+      commit: 56e91fe
   settled: []
+  actuals:
+    diff_lines: 12422
+    files_touched: 139
+    milestones: 3
+    review_rounds: 0
+    per_ticket:
+      - id: GA-E001
+        diff_lines: 12422
+        review_rounds: 0
+      - id: GA-E002
+        diff_lines: 0
+        review_rounds: 0
+      - id: GA-E003
+        diff_lines: 0
+        review_rounds: 0
+      - id: GA-E004
+        diff_lines: 0
+        review_rounds: 0
+      - id: GA-E005
+        diff_lines: 0
+        review_rounds: 0
+      - id: GA-E006
+        diff_lines: 0
+        review_rounds: 0
+    merged_commit: fa7c0eb
+    measured_at: 2026-12-10

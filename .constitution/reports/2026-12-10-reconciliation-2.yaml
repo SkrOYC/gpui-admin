@@ -1,0 +1,49 @@
+date: 2026-12-10
+commit: fa7c0eb
+epics: [B, E]
+routed:
+  - stage: tech-spec
+    item: "OD-03 (interim): provider.md does not state null semantics for filter comparisons; the mock treats comparisons against null as matching nothing (SQL semantics) and leaves nullness to IsNull/IsNotNull."
+    from: B
+  - stage: tech-spec
+    item: "OD-04 (interim): provider.md does not state when bulk update_many/delete_many may fail fast; conformance accepts a fail-fast UnsupportedQuery that wrote nothing only when conditional_update is declared."
+    from: B
+  - stage: tech-spec
+    item: "provider.md leaves SyncProvider delivery timing open (at-least-once, unordered); conformance waits a bounded number of cooperative yields for executor-driven delivery. Record whether feed delivery must be observable without an external executor."
+    from: B
+  - stage: tech-spec
+    item: "code decision (contract_shape): FieldSet<F> is a u128 mask with a compile-time FieldIdent::COUNT <= 128 assertion, so a Resource may declare at most 128 fields. [crates/gpui-admin-core/src/provider/types.rs] at 1d8588d"
+    from: B
+  - stage: tech-spec
+    item: "code decision (contract_shape): Conformance public API: run/run_with_feed/run_auth return a Report of ObligationResult with Outcome::{Passed, Failed { observed, required }, Skipped}; obligation ids are stable string constants in obligations::*; the suite drives the fixture::Widgets resource. [crates/gpui-admin-conformance/src/suite.rs, crates/gpui-admin-conformance/src/fixture.rs, crates/gpui-admin-conformance/src/lib.rs] at db91137"
+    from: B
+  - stage: tech-spec
+    item: "code decision (pattern): MockProvider binds resources through MockResource<R> function-pointer callbacks (create, id_of, set_field, field registry) rather than a trait, keeping the mock usable for any Resource without derive support. [crates/gpui-admin-conformance/src/mock.rs] at db91137"
+    from: B
+  - stage: tech-spec
+    item: "ADR-008 names MinIO without an image source; Docker Hub minio/minio is not pullable from the build hosts, so compose.yaml pins cgr.dev/chainguard/minio by digest. Record the image source in ADR-008 or showcase-backend.meta.yaml."
+    from: E
+  - stage: tech-spec
+    item: "PostgREST 13 serves a Swagger 2.0 description, not OpenAPI 3.x; introspect openapi accepts swagger 2.0 definitions for it. cli.md and schema-snapshot.md say OpenAPI 3.0/3.1 only; state the PostgREST form."
+    from: E
+  - stage: tech-spec
+    item: "code decision (contract_shape): Snapshot equivalence convention: both frontends emit through one emitter; API-side uncertainty is recorded per Field as Aspect markers (Nullable, Unique, Relation, Kind) in an INFERRED table instead of guessed; the equivalence test compares Snapshots byte-for-byte except the source banner line and lines of marker-carrying Fields. [crates/gpui-admin-cli/src/snapshot, crates/gpui-admin-cli/tests/equivalence.rs] at 7307160"
+    from: E
+  - stage: tech-spec
+    item: "code decision (pattern): OpenAPI documents are parsed with a small order-preserving JSON reader (serde_json without preserve_order would reorder properties) and fetched with a minimal std-only HTTP/1.1 GET, because the CLI manifest is out of scope. [crates/gpui-admin-cli/src/introspect/openapi/json.rs, crates/gpui-admin-cli/src/introspect/openapi/http.rs] at 7307160"
+    from: E
+  - stage: tech-spec
+    item: "code decision (dependency): Showcase compose pins postgres:17.7, postgrest/postgrest:v13.0.7, and cgr.dev/chainguard/minio by digest; showcase seed re-applies init/*.sql in filename order (normative DDL, then showcase-seed.sql) and reloads the PostgREST schema cache. [backends/showcase/compose.yaml, backends/showcase/init/showcase-seed.sql, crates/gpui-admin-cli/src/cmd/showcase.rs] at abfcc24"
+    from: E
+  - stage: tech-spec
+    item: "code decision (convention): CLI exit discipline: human diagnostics on stderr, clap usage errors mapped to exit 1, unfinished verbs (scaffold generation, check) print 'not yet implemented' and exit 1 while scaffold's overwrite refusal (exit 4) is already enforced. [crates/gpui-admin-cli/src/cmd] at 56e91fe"
+    from: E
+proposed_decisions: [OD-03, OD-04]
+candidate_terms:
+  - "Conformance obligation (crates/gpui-admin-conformance/src/suite.rs (obligations::*): a named, stable check a provider must pass, reported with observed vs required, EPIC-B)"
+  - "weak-truth marker (crates/gpui-admin-cli/src/snapshot/model.rs (Aspect, emitted as the INFERRED table), EPIC-E)"
+stale_owners:
+  - ".constitution/tech-spec/guidelines.md: GA-E003"
+  - ".constitution/tech-spec/changelog.yaml: GA-E003"
+  - ".constitution/evidence/GA-E003-live/manifest.yaml: GA-E003"
+  - ".constitution/reports/2026-12-09-interview-realign.md: GA-E003"
