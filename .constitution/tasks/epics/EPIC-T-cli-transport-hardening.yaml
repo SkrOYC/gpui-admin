@@ -1,0 +1,114 @@
+id: T
+name: CLI transport hardening
+kind: foundation
+priority: 4
+capabilities: [CAP-001, CAP-002]
+depends_on: []
+scope:
+  paths:
+    - Cargo.toml
+    - Cargo.lock
+    - crates/gpui-admin-cli/Cargo.toml
+    - crates/gpui-admin-cli/src/introspect/postgres.rs
+    - crates/gpui-admin-cli/src/introspect/openapi
+    - ".github/workflows/ci.yml"
+  out_of_scope:
+    - rust-toolchain.toml
+    - crates/gpui-admin-cli/src/snapshot
+    - crates/gpui-admin-cli/src/cmd
+    - crates/gpui-admin-cli/src/scaffold
+    - crates/gpui-admin-core
+    - crates/gpui-admin-conformance
+  tech_spec_patchable: [tech-spec/stack.yaml, tech-spec/contracts/cli.md]
+estimated_diff_lines: 900
+estimate_source: planned
+tickets:
+  - id: GA-T001
+    title: TLS for introspect postgres
+    type: Feature
+    effort: 2
+    depends_on: []
+    category: Security
+    replaces: ["EPIC-E#follow-up:c9da195cc3e7"]
+    scope:
+      in:
+        - Cargo.toml
+        - Cargo.lock
+        - crates/gpui-admin-cli/Cargo.toml
+        - crates/gpui-admin-cli/src/introspect/postgres.rs
+      out: [crates/gpui-admin-cli/src/introspect/openapi]
+    verification:
+      command: "cargo test -p gpui-admin-cli introspect::postgres"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if no maintained rustls-based connector supports the pinned postgres 0.19 client; report the candidates instead of adding native-tls or OpenSSL."
+    description: "Replace NoTls in introspect postgres with a rustls-based connector (for example tokio-postgres-rustls with platform or webpki roots), honoring sslmode from the URL or PGSSLMODE: disable stays plaintext, prefer tries TLS then plaintext, require and stronger never downgrade. Adds the connector crates to the workspace and CLI manifests and records their stack.yaml rows at the versions Cargo.lock locks. Credentials never reach a log or the Snapshot."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a PostgreSQL URL with sslmode=require and a server that offers TLS
+        When introspect postgres runs
+        Then the connection is encrypted and the Snapshot is emitted with exit 0
+
+        Given sslmode=require and a server without TLS
+        When introspect postgres runs
+        Then it exits 2 without falling back to plaintext
+    flows: [flow-adopter-onboarding]
+    certainty: assumed
+    status: planned
+  - id: GA-T002
+    title: HTTPS and YAML input for introspect openapi
+    type: Feature
+    effort: 3
+    depends_on: [GA-T001]
+    category: Feature-Evolution
+    replaces: ["EPIC-E#follow-up:7de277d55cd6", "EPIC-E#follow-up:b3e9e7cba64a"]
+    scope:
+      in:
+        - Cargo.toml
+        - Cargo.lock
+        - crates/gpui-admin-cli/Cargo.toml
+        - crates/gpui-admin-cli/src/introspect/openapi
+      out: [crates/gpui-admin-cli/src/introspect/postgres.rs]
+    verification:
+      command: "cargo test -p gpui-admin-cli introspect::openapi"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if the YAML parser cannot preserve mapping order into the order-preserving JSON model; byte-identical Snapshots depend on it."
+    description: "Let --spec read https:// URLs through a rustls-based client, reusing GA-T001's TLS crates where they fit, and read YAML API descriptions by converting them into the existing order-preserving JSON model. The std-only http:// path may be replaced by the same client. Records the new stack.yaml rows at the versions Cargo.lock locks and updates the cli.md limits sentence."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the same API description as JSON and as YAML
+        When introspect openapi reads each one
+        Then the two Snapshots are byte-identical
+
+        Given an https:// spec URL served with a trusted certificate
+        When introspect openapi runs
+        Then the Snapshot is emitted with exit 0
+    flows: [flow-adopter-onboarding]
+    certainty: assumed
+    status: planned
+  - id: GA-T003
+    title: Required Linux live-introspection lane
+    type: Chore
+    effort: 1
+    depends_on: []
+    category: DX
+    replaces: ["EPIC-E#follow-up:34e321a76734"]
+    scope:
+      in: [".github/workflows/ci.yml"]
+      out: [crates/gpui-admin-cli/tests/equivalence.rs]
+    verification:
+      command: "cargo test -p gpui-admin-cli --test equivalence"
+      expected: exit 0
+    description: "Make the Linux CI showcase step required (drop continue-on-error) and fail the ubuntu lane when the live tests would skip so the ubuntu lane always runs the live postgres and equivalence halves against the showcase stack; macOS keeps exercising the API halves only, because hosted macOS runners have no Docker."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a pull request on the ubuntu-latest CI lane
+        When the showcase stack fails to start
+        Then the CI job fails instead of skipping the live tests
+    flows: [flow-adopter-onboarding]
+    certainty: assumed
+    status: planned

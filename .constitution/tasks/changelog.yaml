@@ -1,4 +1,15 @@
 entries:
+  - version: v0.5.0
+    date: 2026-12-10
+    added:
+      - "EPIC-T CLI transport hardening (GA-T001..GA-T003, 6 points, no dependency): rustls TLS for introspect postgres, https and YAML input for introspect openapi, and a required Linux live-introspection CI lane. Its tickets replace the four EPIC-E follow-ups (reports/2026-12-10-interview-realign.md)."
+    changed:
+      - "Re-read tech-spec v0.4.0: GA-B002/GA-B003 consumers (EPIC-H, EPIC-M, EPIC-D) now plan against provider.md with OD-03 and OD-04 settled; no ticket text changes."
+    by: stage
+    upstream:
+      prd: v0.2.3
+      architecture: v0.2.5
+      tech-spec: v0.4.0
   - version: v0.4.4
     date: 2026-12-10
     changed:
