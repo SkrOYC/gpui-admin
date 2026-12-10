@@ -923,16 +923,29 @@ async fn unchanged<P: DataProvider>(
     ensure("records after a fail-fast bulk Err", got, want)
 }
 
+/// Cooperative wait so an executor-driven feed can deliver before the check.
+const FEED_DELIVERY_YIELDS: usize = 1024;
+
+async fn yield_now() {
+    let mut yielded = false;
+    std::future::poll_fn(|cx| {
+        if yielded {
+            std::task::Poll::Ready(())
+        } else {
+            yielded = true;
+            cx.waker().wake_by_ref();
+            std::task::Poll::Pending
+        }
+    })
+    .await;
+}
+
 async fn check_feed<P: SyncProvider>(provider: &P) -> Result<(), Violation> {
-    let seen: Arc<Mutex<Vec<u64>>> = Arc::default();
-    let sink_seen = Arc::clone(&seen);
+    let upserts: Arc<Mutex<Vec<WidgetRecord>>> = Arc::default();
+    let sink_upserts = Arc::clone(&upserts);
     let sink = FeedSink::<Widgets>::new(move |event| {
-        let id = match event {
-            FeedEvent::Upserted(row) => row.0,
-            FeedEvent::Deleted(id) => id,
-        };
-        if let Ok(mut seen) = sink_seen.lock() {
-            seen.push(id);
+        if let (FeedEvent::Upserted(row), Ok(mut upserts)) = (event, sink_upserts.lock()) {
+            upserts.push(row);
         }
     });
     let subscription = provider
@@ -943,11 +956,24 @@ async fn check_feed<P: SyncProvider>(provider: &P) -> Result<(), Violation> {
         .create::<Widgets>(&("fed".to_owned(), 42, None))
         .await
         .map_err(|e| violation(e, "Ok(created)"))?;
-    let delivered = seen.lock().is_ok_and(|s| s.contains(&created.0));
+    let delivered = || upserts.lock().is_ok_and(|u| u.contains(&created));
+    for _ in 0..FEED_DELIVERY_YIELDS {
+        if delivered() {
+            break;
+        }
+        yield_now().await;
+    }
+    let observed = match upserts.lock() {
+        Ok(upserts) => upserts.clone(),
+        Err(_) => Vec::new(),
+    };
     drop(subscription);
-    ensure(
-        &format!("feed event for created id {}", created.0),
-        delivered,
-        true,
-    )
+    if observed.contains(&created) {
+        Ok(())
+    } else {
+        Err(violation(
+            format!("Upserted events {observed:?}"),
+            format!("Upserted({created:?})"),
+        ))
+    }
 }
