@@ -38,7 +38,8 @@ where t.oid in (select a.atttypid from pg_attribute a
                 where n.nspname = $1 and c.relkind in ('r', 'p'))
 order by t.typname, e.enumsortorder";
 
-/// Single-column foreign keys; composite keys have no neutral representation.
+/// Single-column foreign keys to tables of the same schema; composite keys
+/// have no neutral representation and other schemas are not captured.
 const FOREIGN_KEYS: &str = "
 select c.relname::text, a.attname::text, f.relname::text
 from pg_constraint k
@@ -47,6 +48,7 @@ join pg_namespace n on n.oid = c.relnamespace
 join pg_class f on f.oid = k.confrelid
 join pg_attribute a on a.attrelid = c.oid and a.attnum = k.conkey[1]
 where n.nspname = $1 and k.contype = 'f' and cardinality(k.conkey) = 1
+  and f.relnamespace = n.oid
 order by c.relname, a.attnum, f.relname";
 
 /// Builds the connection config from `--url` or the `PG*` environment.
