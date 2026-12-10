@@ -1,8 +1,11 @@
-//! Pinned replica query-entry contract (`tech-spec/contracts/replica-entry.md`).
+//! Pinned replica query-entry contract (`tech-spec/contracts/replica-entry.md`)
+//! and full windowed query layer (GA-D002, ADR-005).
 //!
-//! This module defines the five pinned entities under ADR-005:
+//! This module defines and re-exports the five pinned entities under ADR-005:
 //! - [`QueryKey`]: entry identity keyed by `(filter, sort, search)`.
-//! - [`QueryEntry`]: windowed demand without duplicate in-flight fetches.
+//! - [`QueryEntry`]: windowed demand with `RangeSet` tracking, generation
+//!   counters, task cancellation on invalidation, `total: Option<u64>`, cursor
+//!   continuation, memoized joined views, and per-frame notification coalescing.
 //! - [`RecordStore`]: immutable `Arc<R::Record>` store with per-record
 //!   [`DriftError`] containment and read-time overlay support.
 //! - Observer registration and post-install notification ([`ObserverId`],
@@ -10,166 +13,117 @@
 //! - [`DriftError`]: contained per-record fault that leaves sibling records
 //!   usable.
 
-use std::collections::{BTreeMap, HashMap};
+use std::any::Any;
+use std::collections::BTreeMap;
 use std::fmt;
 use std::hash::{Hash, Hasher};
-use std::ops::Range;
 use std::sync::Arc;
 
 use crate::provider::{
-    FilterClause, FilterValue, GetListParams, OpaqueCursor, Query, Resource, SortDir, Window,
+    FieldSet, FilterClause, FilterValue, GetListParams, OpaqueCursor, Query, Resource, SortDir,
+    Window,
 };
 
-/// Contained per-record drift fault (ADR-005, CAP-010).
+use super::range_set::RangeSet;
+pub use super::store::{DriftError, InstallItem, RecordSlot, RecordStore};
+
+/// Monotonic generation tag for a [`QueryEntry`] (ADR-005, resilience.md).
 ///
-/// A record that cannot be installed is stored as `Err(DriftError)` in the
-/// replica record store so sibling records remain installed and usable.
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("record drift: {message}")]
-pub struct DriftError {
-    /// Human-readable description of the drift fault.
-    message: String,
-    /// Optional canonical field name associated with the fault.
-    field: Option<String>,
-}
+/// Every invalidation increments the generation and abandons in-flight fetches;
+/// any late response carrying an older generation is discarded.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Generation(u64);
 
-impl DriftError {
-    /// Creates a drift fault with `message`.
+impl Generation {
+    /// Initial generation (`0`).
+    pub const ZERO: Self = Self(0);
+
+    /// Raw monotonic counter value.
     #[must_use]
-    pub fn new(message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-            field: None,
-        }
+    pub const fn raw(self) -> u64 {
+        self.0
     }
 
-    /// Creates a drift fault attributed to a specific `field`.
+    /// Returns the next generation in monotonic order.
     #[must_use]
-    pub fn on_field(field: impl Into<String>, message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-            field: Some(field.into()),
-        }
-    }
-
-    /// The fault description.
-    #[must_use]
-    pub fn message(&self) -> &str {
-        &self.message
-    }
-
-    /// The optional canonical field name associated with this fault.
-    #[must_use]
-    pub fn field(&self) -> Option<&str> {
-        self.field.as_deref()
+    pub const fn next(self) -> Self {
+        Self(self.0.saturating_add(1))
     }
 }
 
-/// One slot in the replica record store: either an immutable record or a
-/// contained per-record drift fault (ADR-005).
-pub type RecordSlot<R> = Result<Arc<<R as Resource>::Record>, DriftError>;
-
-/// One decoded item ready to install into a [`RecordStore`]: its identity paired
-/// with either the record or a contained per-record [`DriftError`].
-pub type InstallItem<R> = (
-    <R as Resource>::Id,
-    Result<<R as Resource>::Record, DriftError>,
-);
-
-/// Immutable record store for a single [`Resource`] (ADR-005).
-///
-/// Server truth is stored as `HashMap<R::Id, Result<Arc<R::Record>, DriftError>>`
-/// so installs are pointer swaps of an `Arc` and malformed records are
-/// contained per-record without failing the query entry.
-///
-/// A read-time pending overlay layer holds optimistic updates by id; removing
-/// an overlay restores server truth by subtraction.
-pub struct RecordStore<R: Resource> {
-    truth: HashMap<R::Id, RecordSlot<R>>,
-    overlays: HashMap<R::Id, Arc<R::Record>>,
+/// Outcome of attempting to install a window response into a [`QueryEntry`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InstallOutcome {
+    /// Response matched the current generation and installed `count` rows.
+    Installed {
+        /// Number of rows installed.
+        count: usize,
+        /// Generation at which the install occurred.
+        generation: Generation,
+    },
+    /// Response carried a stale generation and was discarded without modifying
+    /// the record store or notifying observers.
+    StaleDiscarded {
+        /// Generation attached to the late fetch ticket.
+        ticket_generation: Generation,
+        /// Current active generation of the entry.
+        current_generation: Generation,
+    },
 }
 
-impl<R: Resource> RecordStore<R> {
-    /// Creates an empty record store.
+/// Memoized joined view of a [`QueryEntry`] over its [`RecordStore`].
+///
+/// Holds `Arc<R::Record>` handles (cheap pointer clones) and is rebuilt only
+/// when a relevant change occurs on rows belonging to this entry.
+pub struct MemoizedView<R: Resource> {
+    generation: Generation,
+    version: u64,
+    rows: BTreeMap<usize, RecordSlot<R>>,
+}
+
+impl<R: Resource> MemoizedView<R> {
+    /// Entry generation at which this view was built.
     #[must_use]
-    pub fn new() -> Self {
-        Self {
-            truth: HashMap::new(),
-            overlays: HashMap::new(),
-        }
+    pub const fn generation(&self) -> Generation {
+        self.generation
     }
 
-    /// Installs canonical server truth for `id`, returning the stored `Arc`.
-    pub fn install_record(&mut self, id: R::Id, record: R::Record) -> Arc<R::Record> {
-        let arc = Arc::new(record);
-        self.truth.insert(id, Ok(Arc::clone(&arc)));
-        arc
-    }
-
-    /// Installs a contained per-record [`DriftError`] for `id`.
-    pub fn install_drift(&mut self, id: R::Id, error: DriftError) {
-        self.truth.insert(id, Err(error));
-    }
-
-    /// Reads the canonical server truth slot for `id`, ignoring any pending overlay.
+    /// Monotonic view version incremented on each rebuild or in-place patch.
     #[must_use]
-    pub fn get_truth(&self, id: &R::Id) -> Option<&RecordSlot<R>> {
-        self.truth.get(id)
+    pub const fn version(&self) -> u64 {
+        self.version
     }
 
-    /// Reads the effective record for `id`: the staged overlay if present,
-    /// otherwise the canonical truth slot.
-    #[must_use]
-    pub fn get(&self, id: &R::Id) -> Option<RecordSlot<R>> {
-        if let Some(overlay) = self.overlays.get(id) {
-            return Some(Ok(Arc::clone(overlay)));
-        }
-        self.truth.get(id).cloned()
-    }
-
-    /// Stages an optimistic overlay for `id`, immediately visible via [`Self::get`].
-    pub fn stage_overlay(&mut self, id: R::Id, record: R::Record) -> Arc<R::Record> {
-        let arc = Arc::new(record);
-        self.overlays.insert(id, Arc::clone(&arc));
-        arc
-    }
-
-    /// Removes any staged overlay for `id`, restoring server truth by subtraction.
-    pub fn clear_overlay(&mut self, id: &R::Id) -> Option<Arc<R::Record>> {
-        self.overlays.remove(id)
-    }
-
-    /// Whether `id` currently has a staged optimistic overlay.
-    #[must_use]
-    pub fn has_overlay(&self, id: &R::Id) -> bool {
-        self.overlays.contains_key(id)
-    }
-
-    /// Number of records (including drift slots) installed in server truth.
+    /// Number of visible rows in this memoized view.
     #[must_use]
     pub fn len(&self) -> usize {
-        self.truth.len()
+        self.rows.len()
     }
 
-    /// Whether no server truth records are installed.
+    /// Whether the memoized view has no visible rows.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.truth.is_empty()
+        self.rows.is_empty()
+    }
+
+    /// Reads the memoized record slot at `row_index`.
+    #[must_use]
+    pub fn get(&self, row_index: usize) -> Option<&RecordSlot<R>> {
+        self.rows.get(&row_index)
+    }
+
+    /// Iterates over `(row_index, slot)` pairs in ascending index order.
+    pub fn iter(&self) -> impl Iterator<Item = (usize, &RecordSlot<R>)> {
+        self.rows.iter().map(|(idx, slot)| (*idx, slot))
     }
 }
 
-impl<R: Resource> Default for RecordStore<R> {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl<R: Resource> fmt::Debug for RecordStore<R> {
+impl<R: Resource> fmt::Debug for MemoizedView<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("RecordStore")
-            .field("resource", &R::KEY)
-            .field("truth_count", &self.truth.len())
-            .field("overlay_count", &self.overlays.len())
+        f.debug_struct("MemoizedView")
+            .field("generation", &self.generation)
+            .field("version", &self.version)
+            .field("len", &self.rows.len())
             .finish()
     }
 }
@@ -237,6 +191,24 @@ impl<R: Resource> QueryKey<R> {
     #[must_use]
     pub fn search(&self) -> Option<&str> {
         self.search.as_deref()
+    }
+
+    /// Set of fields referenced by this key's filter clauses.
+    #[must_use]
+    pub fn filter_fields(&self) -> FieldSet<R::Field> {
+        self.filters.iter().map(|c| c.field).collect()
+    }
+
+    /// Set of fields referenced by this key's sort clauses.
+    #[must_use]
+    pub fn sort_fields(&self) -> FieldSet<R::Field> {
+        self.sort.iter().map(|(field, _)| *field).collect()
+    }
+
+    /// Union of filter and sort fields that affect membership or ordering.
+    #[must_use]
+    pub fn affected_fields(&self) -> FieldSet<R::Field> {
+        self.filter_fields() | self.sort_fields()
     }
 }
 
@@ -353,11 +325,13 @@ pub type EntryObserver<R> = Arc<dyn Fn(&RecordStore<R>, &QueryEntry<R>) + Send +
 
 /// A planned window fetch returned by [`QueryEntry::demand_window`].
 ///
-/// Holding a ticket means the entry has marked its slice in-flight so
-/// duplicate demands for the same slice will not issue a second fetch.
+/// Holding a ticket means the entry has marked its slice in-flight at
+/// [`Self::generation`] so duplicate demands for the same slice will not issue
+/// a second fetch and late responses from invalidated generations are discarded.
 pub struct FetchTicket<R: Resource> {
     key: QueryKey<R>,
     window: Window,
+    generation: Generation,
 }
 
 impl<R: Resource> FetchTicket<R> {
@@ -371,6 +345,12 @@ impl<R: Resource> FetchTicket<R> {
     #[must_use]
     pub fn window(&self) -> &Window {
         &self.window
+    }
+
+    /// The entry generation at which this fetch was planned.
+    #[must_use]
+    pub const fn generation(&self) -> Generation {
+        self.generation
     }
 
     /// Builds [`GetListParams`] ready to pass to `DataProvider::get_list`.
@@ -388,6 +368,7 @@ impl<R: Resource> Clone for FetchTicket<R> {
         Self {
             key: self.key.clone(),
             window: self.window.clone(),
+            generation: self.generation,
         }
     }
 }
@@ -397,25 +378,49 @@ impl<R: Resource> fmt::Debug for FetchTicket<R> {
         f.debug_struct("FetchTicket")
             .field("key", &self.key)
             .field("window", &self.window)
+            .field("generation", &self.generation)
             .finish()
     }
 }
 
-/// One query entry inside a Resource Replica.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NotifyMode {
+    Immediate,
+    Coalesce { pending: bool },
+}
+
+/// One query entry inside a Resource Replica (ADR-005, GA-D002).
 ///
-/// Tracks which row indices are loaded, which ranges or cursors are currently
-/// in flight (deduplicating overlapping demands), and the observers to notify
-/// once fetched records have been installed into the [`RecordStore`].
+/// Tracks:
+/// - Loaded vs in-flight row indices via coalescing [`RangeSet`]s and cursor
+///   continuation tokens (in-flight deduplication).
+/// - A monotonic [`Generation`] counter: invalidation increments the generation,
+///   drops registered in-flight task handles (cancel-on-drop), and causes late
+///   responses from older generations to be discarded.
+/// - `total: Option<u64>` when the provider supports counting.
+/// - A [`MemoizedView`] rebuilt only when a relevant row changes.
+/// - Per-frame observer notification coalescing (RSK-09).
 pub struct QueryEntry<R: Resource> {
     key: QueryKey<R>,
+    generation: Generation,
+    rows_generation: Generation,
+    stale: bool,
     rows: BTreeMap<usize, R::Id>,
-    total: Option<usize>,
+    total: Option<u64>,
     next_cursor: Option<OpaqueCursor>,
-    in_flight_ranges: Vec<Range<usize>>,
+    loaded_ranges: RangeSet,
+    in_flight_ranges: RangeSet,
     in_flight_cursors: Vec<Option<OpaqueCursor>>,
     loaded_cursors: Vec<Option<OpaqueCursor>>,
+    in_flight_tasks: Vec<Box<dyn Any + Send + Sync>>,
     observers: Vec<(ObserverId, EntryObserver<R>)>,
     next_observer_id: u64,
+    notify_mode: NotifyMode,
+    view: Option<MemoizedView<R>>,
+    view_dirty: bool,
+    view_store_revision: u64,
+    view_version: u64,
+    view_rebuild_count: u64,
 }
 
 impl<R: Resource> QueryEntry<R> {
@@ -424,14 +429,25 @@ impl<R: Resource> QueryEntry<R> {
     pub fn new(key: QueryKey<R>) -> Self {
         Self {
             key,
+            generation: Generation::ZERO,
+            rows_generation: Generation::ZERO,
+            stale: false,
             rows: BTreeMap::new(),
             total: None,
             next_cursor: None,
-            in_flight_ranges: Vec::new(),
+            loaded_ranges: RangeSet::new(),
+            in_flight_ranges: RangeSet::new(),
             in_flight_cursors: Vec::new(),
             loaded_cursors: Vec::new(),
+            in_flight_tasks: Vec::new(),
             observers: Vec::new(),
             next_observer_id: 1,
+            notify_mode: NotifyMode::Immediate,
+            view: None,
+            view_dirty: true,
+            view_store_revision: 0,
+            view_version: 0,
+            view_rebuild_count: 0,
         }
     }
 
@@ -439,6 +455,61 @@ impl<R: Resource> QueryEntry<R> {
     #[must_use]
     pub fn key(&self) -> &QueryKey<R> {
         &self.key
+    }
+
+    /// Current monotonic generation of this entry.
+    #[must_use]
+    pub const fn generation(&self) -> Generation {
+        self.generation
+    }
+
+    /// Whether this entry has been marked stale and needs a fresh fetch.
+    #[must_use]
+    pub const fn is_stale(&self) -> bool {
+        self.stale
+    }
+
+    /// Marks this entry stale, increments its [`Generation`], clears in-flight
+    /// and loaded window coverage, and drops all registered in-flight task
+    /// handles (cancel-on-drop semantics).
+    ///
+    /// Previously loaded rows remain readable (serve-stale-then-refresh) until
+    /// the first response of the new generation installs.
+    pub fn invalidate(&mut self) -> Generation {
+        self.generation = self.generation.next();
+        self.stale = true;
+        self.loaded_ranges.clear();
+        self.in_flight_ranges.clear();
+        self.loaded_cursors.clear();
+        self.in_flight_cursors.clear();
+        // Dropping task handles cancels in-flight substrate tasks.
+        self.in_flight_tasks.clear();
+        self.generation
+    }
+
+    /// Attaches an in-flight task handle (for example a `gpui::Task` or custom
+    /// cancellation guard) to `generation`.
+    ///
+    /// If `generation` is already stale, `task` is dropped immediately and
+    /// `false` is returned. Otherwise the handle is retained until
+    /// [`Self::invalidate`] or until all in-flight fetches settle.
+    pub fn register_in_flight_task(
+        &mut self,
+        generation: Generation,
+        task: impl Any + Send + Sync + 'static,
+    ) -> bool {
+        if generation != self.generation {
+            drop(task);
+            return false;
+        }
+        self.in_flight_tasks.push(Box::new(task));
+        true
+    }
+
+    /// Number of retained in-flight task handles.
+    #[must_use]
+    pub fn in_flight_task_count(&self) -> usize {
+        self.in_flight_tasks.len()
     }
 
     /// Registers an observer notified after records install into the store.
@@ -462,12 +533,58 @@ impl<R: Resource> QueryEntry<R> {
         }
     }
 
+    /// Number of currently registered observers on this entry.
+    #[must_use]
+    pub fn observer_count(&self) -> usize {
+        self.observers.len()
+    }
+
+    /// Enables or disables per-frame notification coalescing (RSK-09).
+    ///
+    /// When enabled, installs and in-place patches mark a pending notification
+    /// instead of invoking observers immediately; calling
+    /// [`Self::flush_notifications`] at frame end emits at most one notification.
+    pub fn set_coalesce_notifications(&mut self, enabled: bool) {
+        self.notify_mode = match (enabled, self.notify_mode) {
+            (true, NotifyMode::Coalesce { pending }) => NotifyMode::Coalesce { pending },
+            (true, NotifyMode::Immediate) => NotifyMode::Coalesce { pending: false },
+            (false, _) => NotifyMode::Immediate,
+        };
+    }
+
+    /// Whether per-frame notification coalescing is currently enabled.
+    #[must_use]
+    pub const fn is_coalescing(&self) -> bool {
+        matches!(self.notify_mode, NotifyMode::Coalesce { .. })
+    }
+
+    /// Whether an observer notification is queued for the next frame flush.
+    #[must_use]
+    pub const fn has_pending_notification(&self) -> bool {
+        matches!(self.notify_mode, NotifyMode::Coalesce { pending: true })
+    }
+
+    /// Flushes a coalesced notification for the current frame, emitting at most
+    /// one observer notification if any change occurred since the last flush.
+    ///
+    /// Returns `true` if observers were notified.
+    pub fn flush_notifications(&mut self, store: &RecordStore<R>) -> bool {
+        if let NotifyMode::Coalesce { pending } = &mut self.notify_mode
+            && *pending
+        {
+            *pending = false;
+            self.notify(store);
+            return true;
+        }
+        false
+    }
+
     /// Demands a visible [`Window`], returning only the missing, non-in-flight
     /// slices that must be fetched.
     ///
-    /// Each returned [`FetchTicket`] is recorded as in-flight immediately so a
-    /// subsequent demand for the same or overlapping slice does not issue a
-    /// duplicate fetch.
+    /// Each returned [`FetchTicket`] is tagged with [`Self::generation`] and
+    /// recorded as in-flight immediately so a subsequent demand for the same or
+    /// overlapping slice does not issue a duplicate fetch.
     pub fn demand_window(&mut self, window: Window) -> Vec<FetchTicket<R>> {
         match window {
             Window::Range { offset, len } => {
@@ -475,17 +592,19 @@ impl<R: Resource> QueryEntry<R> {
                     return Vec::new();
                 }
                 let end = offset.saturating_add(len);
-                let missing = self.missing_ranges(offset..end);
+                let covered = self.loaded_ranges.union(&self.in_flight_ranges);
+                let missing = covered.difference(offset..end);
                 let mut tickets = Vec::with_capacity(missing.len());
                 for range in missing {
                     let slice = Window::Range {
                         offset: range.start,
                         len: range.end - range.start,
                     };
-                    self.in_flight_ranges.push(range);
+                    self.in_flight_ranges.insert(range);
                     tickets.push(FetchTicket {
                         key: self.key.clone(),
                         window: slice,
+                        generation: self.generation,
                     });
                 }
                 tickets
@@ -501,19 +620,52 @@ impl<R: Resource> QueryEntry<R> {
                 vec![FetchTicket {
                     key: self.key.clone(),
                     window: Window::Cursor { after, len },
+                    generation: self.generation,
                 }]
             }
         }
+    }
+
+    /// Demands the next sequential cursor page using [`Self::next_cursor`].
+    ///
+    /// Returns `None` if there is no continuation cursor, `len == 0`, or that
+    /// cursor is already loaded or in flight.
+    pub fn demand_next_cursor(&mut self, len: usize) -> Option<FetchTicket<R>> {
+        let next = self.next_cursor.clone()?;
+        let mut tickets = self.demand_window(Window::Cursor {
+            after: Some(next),
+            len,
+        });
+        tickets.pop()
+    }
+
+    /// Whether the provider returned a continuation cursor for another page.
+    #[must_use]
+    pub fn has_more_cursor(&self) -> bool {
+        self.next_cursor.is_some()
     }
 
     /// Clears the in-flight marker for a failed or cancelled fetch without
     /// installing rows or notifying observers.
     pub fn cancel_in_flight(&mut self, window: &Window) {
         self.clear_in_flight(window);
+        if self.in_flight_count() == 0 {
+            self.in_flight_tasks.clear();
+        }
+    }
+
+    /// Generation-checked variant of [`Self::cancel_in_flight`]: ignores
+    /// cancellations from already-superseded generations.
+    pub fn cancel_in_flight_for_generation(&mut self, generation: Generation, window: &Window) {
+        if generation != self.generation {
+            return;
+        }
+        self.cancel_in_flight(window);
     }
 
     /// Installs fetched records into `store` first, maps their row indices in
-    /// this entry, clears the in-flight marker, and then notifies observers.
+    /// this entry, clears the in-flight marker, and then notifies observers
+    /// (or queues a coalesced frame notification).
     pub fn install_window(
         &mut self,
         store: &mut RecordStore<R>,
@@ -522,6 +674,45 @@ impl<R: Resource> QueryEntry<R> {
         total: Option<usize>,
         next: Option<OpaqueCursor>,
     ) {
+        let total_u64 = total.map(|t| t as u64);
+        let _ = self.install_window_for_generation(
+            store,
+            self.generation,
+            window,
+            items,
+            total_u64,
+            next,
+        );
+    }
+
+    /// Generation-checked window install (ADR-005).
+    ///
+    /// If `generation != self.generation`, the late response is discarded
+    /// without touching `store`, `rows`, in-flight markers, or observers.
+    pub fn install_window_for_generation(
+        &mut self,
+        store: &mut RecordStore<R>,
+        generation: Generation,
+        window: &Window,
+        items: Vec<InstallItem<R>>,
+        total: Option<u64>,
+        next: Option<OpaqueCursor>,
+    ) -> InstallOutcome {
+        if generation != self.generation {
+            return InstallOutcome::StaleDiscarded {
+                ticket_generation: generation,
+                current_generation: self.generation,
+            };
+        }
+
+        // First install of a new generation replaces the stale row map.
+        if self.rows_generation != self.generation {
+            self.rows.clear();
+            self.next_cursor = None;
+            self.rows_generation = self.generation;
+            self.view_dirty = true;
+        }
+
         let base_offset = match window {
             Window::Range { offset, .. } => *offset,
             Window::Cursor { after, .. } => {
@@ -534,7 +725,8 @@ impl<R: Resource> QueryEntry<R> {
 
         // Step 1: Install every record (or contained per-record drift) into
         // the immutable RecordStore BEFORE updating row mappings or notifying.
-        let mut installed_ids = Vec::with_capacity(items.len());
+        let count = items.len();
+        let mut installed_ids = Vec::with_capacity(count);
         for (id, item) in items {
             match item {
                 Ok(record) => {
@@ -547,18 +739,30 @@ impl<R: Resource> QueryEntry<R> {
             installed_ids.push(id);
         }
 
-        // Step 2: Expose the installed rows in the entry and clear in-flight.
+        // Step 2: Expose the installed rows in the entry and update coverage.
         for (i, id) in installed_ids.into_iter().enumerate() {
             self.rows.insert(base_offset + i, id);
+        }
+        if let Window::Range { offset, len } = window {
+            let covered_end = offset.saturating_add(count.max(*len));
+            self.loaded_ranges.insert(*offset..covered_end);
         }
         if total.is_some() {
             self.total = total;
         }
         self.next_cursor = next;
+        self.stale = false;
         self.clear_in_flight(window);
+        if self.in_flight_count() == 0 {
+            self.in_flight_tasks.clear();
+        }
+        self.view_dirty = true;
 
-        // Step 3: Notify observers only after both store and entry are updated.
-        self.notify(store);
+        // Step 3: Notify observers (or queue coalesced frame notification)
+        // only after both store and entry are updated.
+        self.emit_or_queue_notification(store);
+
+        InstallOutcome::Installed { count, generation }
     }
 
     /// Notifies all registered observers of a change visible through this entry
@@ -567,6 +771,105 @@ impl<R: Resource> QueryEntry<R> {
         for (_, observer) in &self.observers {
             observer(store, self);
         }
+    }
+
+    /// Emits a notification immediately, or marks one pending when per-frame
+    /// coalescing is active.
+    pub fn emit_or_queue_notification(&mut self, store: &RecordStore<R>) {
+        match &mut self.notify_mode {
+            NotifyMode::Coalesce { pending } => *pending = true,
+            NotifyMode::Immediate => self.notify(store),
+        }
+    }
+
+    /// Returns the memoized joined view for this entry, rebuilding it ONLY if
+    /// the entry's row mapping changed or a record present in this entry was
+    /// modified in `store` since the last build.
+    pub fn memoized_view(&mut self, store: &RecordStore<R>) -> &MemoizedView<R> {
+        let store_rev = store.revision();
+        let needs_rebuild = if self.view.is_none() || self.view_dirty {
+            true
+        } else if store_rev != self.view_store_revision {
+            self.rows.values().any(|id| {
+                store
+                    .record_revision(id)
+                    .is_some_and(|rev| rev > self.view_store_revision)
+            })
+        } else {
+            false
+        };
+
+        if needs_rebuild {
+            let mut joined = BTreeMap::new();
+            for (&row_idx, id) in &self.rows {
+                if let Some(slot) = store.get(id) {
+                    joined.insert(row_idx, slot);
+                }
+            }
+            self.view_version = self.view_version.saturating_add(1);
+            self.view_rebuild_count = self.view_rebuild_count.saturating_add(1);
+            self.view = Some(MemoizedView {
+                generation: self.rows_generation,
+                version: self.view_version,
+                rows: joined,
+            });
+            self.view_dirty = false;
+        }
+        self.view_store_revision = store_rev;
+
+        // `self.view` is guaranteed `Some` after the branch above.
+        #[allow(clippy::expect_used)]
+        self.view
+            .as_ref()
+            .unwrap_or_else(|| unreachable!("memoized_view initialized above"))
+    }
+
+    /// Patches the memoized view in place for `id` (display-only change)
+    /// without bumping generation or triggering a refetch.
+    ///
+    /// Returns `true` if `id` is present in this entry.
+    pub fn patch_record_in_place(&mut self, id: &R::Id, store: &RecordStore<R>) -> bool {
+        let matching_indices: Vec<usize> = self
+            .rows
+            .iter()
+            .filter_map(|(&idx, row_id)| (row_id == id).then_some(idx))
+            .collect();
+        if matching_indices.is_empty() {
+            return false;
+        }
+
+        if let Some(view) = &mut self.view {
+            for idx in matching_indices {
+                match store.get(id) {
+                    Some(slot) => {
+                        view.rows.insert(idx, slot);
+                    }
+                    None => {
+                        view.rows.remove(&idx);
+                    }
+                }
+            }
+            self.view_version = self.view_version.saturating_add(1);
+            view.version = self.view_version;
+            self.view_store_revision = store.revision();
+        } else {
+            self.view_dirty = true;
+        }
+
+        self.emit_or_queue_notification(store);
+        true
+    }
+
+    /// Whether `id` appears anywhere in this entry's loaded rows.
+    #[must_use]
+    pub fn contains_record_id(&self, id: &R::Id) -> bool {
+        self.rows.values().any(|row_id| row_id == id)
+    }
+
+    /// Total number of full memoized-view rebuilds performed on this entry.
+    #[must_use]
+    pub const fn view_rebuild_count(&self) -> u64 {
+        self.view_rebuild_count
     }
 
     /// Returns the id mapped at `row_index`, if that row has been installed.
@@ -582,18 +885,32 @@ impl<R: Resource> QueryEntry<R> {
         store.get(id)
     }
 
-    /// Whether `row_index` is currently loaded.
+    /// Whether `row_index` is currently loaded for the active generation.
     #[must_use]
     pub fn is_row_loaded(&self, row_index: usize) -> bool {
-        self.rows.contains_key(&row_index)
+        if self.stale {
+            self.loaded_ranges.contains(row_index)
+        } else {
+            self.rows.contains_key(&row_index)
+        }
     }
 
     /// Whether `row_index` is covered by an in-flight range fetch.
     #[must_use]
     pub fn is_row_in_flight(&self, row_index: usize) -> bool {
-        self.in_flight_ranges
-            .iter()
-            .any(|range| range.contains(&row_index))
+        self.in_flight_ranges.contains(row_index)
+    }
+
+    /// Loaded row-index coverage set for the active generation.
+    #[must_use]
+    pub fn loaded_ranges(&self) -> &RangeSet {
+        &self.loaded_ranges
+    }
+
+    /// In-flight row-index coverage set for the active generation.
+    #[must_use]
+    pub fn in_flight_ranges(&self) -> &RangeSet {
+        &self.in_flight_ranges
     }
 
     /// Number of loaded rows in this entry.
@@ -605,6 +922,12 @@ impl<R: Resource> QueryEntry<R> {
     /// Known total row count, when the provider supports counting.
     #[must_use]
     pub fn total(&self) -> Option<usize> {
+        self.total.and_then(|t| usize::try_from(t).ok())
+    }
+
+    /// Known total row count as `u64`, when the provider supports counting.
+    #[must_use]
+    pub const fn total_u64(&self) -> Option<u64> {
         self.total
     }
 
@@ -617,37 +940,14 @@ impl<R: Resource> QueryEntry<R> {
     /// Number of currently in-flight fetches on this entry.
     #[must_use]
     pub fn in_flight_count(&self) -> usize {
-        self.in_flight_ranges.len() + self.in_flight_cursors.len()
-    }
-
-    fn missing_ranges(&self, demanded: Range<usize>) -> Vec<Range<usize>> {
-        let mut missing = Vec::new();
-        let mut current_start: Option<usize> = None;
-
-        for idx in demanded.start..demanded.end {
-            let covered = self.is_row_loaded(idx) || self.is_row_in_flight(idx);
-            match (covered, current_start) {
-                (false, None) => current_start = Some(idx),
-                (true, Some(start)) => {
-                    missing.push(start..idx);
-                    current_start = None;
-                }
-                (false, Some(_)) | (true, None) => {}
-            }
-        }
-        if let Some(start) = current_start {
-            missing.push(start..demanded.end);
-        }
-        missing
+        self.in_flight_ranges.interval_count() + self.in_flight_cursors.len()
     }
 
     fn clear_in_flight(&mut self, window: &Window) {
         match window {
             Window::Range { offset, len } => {
                 let target = *offset..offset.saturating_add(*len);
-                if let Some(pos) = self.in_flight_ranges.iter().position(|r| *r == target) {
-                    self.in_flight_ranges.remove(pos);
-                }
+                self.in_flight_ranges.remove(target);
             }
             Window::Cursor { after, .. } => {
                 if let Some(pos) = self.in_flight_cursors.iter().position(|c| c == after) {
@@ -662,9 +962,350 @@ impl<R: Resource> fmt::Debug for QueryEntry<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("QueryEntry")
             .field("key", &self.key)
+            .field("generation", &self.generation)
+            .field("stale", &self.stale)
             .field("loaded_len", &self.rows.len())
             .field("total", &self.total)
             .field("in_flight_count", &self.in_flight_count())
             .finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+    use super::*;
+    use crate::provider::FieldIdent;
+
+    #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+    struct Item {
+        id: u64,
+        name: String,
+    }
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    #[allow(dead_code)]
+    enum ItemField {
+        Id,
+        Name,
+    }
+
+    impl FieldIdent for ItemField {
+        const COUNT: usize = 2;
+
+        fn index(self) -> usize {
+            self as usize
+        }
+
+        fn name(self) -> &'static str {
+            match self {
+                Self::Id => "id",
+                Self::Name => "name",
+            }
+        }
+    }
+
+    struct Items;
+
+    impl Resource for Items {
+        const KEY: &'static str = "items";
+        type Record = Item;
+        type Id = u64;
+        type Field = ItemField;
+        type CreatePayload = String;
+    }
+
+    struct DropFlag(Arc<AtomicBool>);
+    impl Drop for DropFlag {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn in_flight_range_dedup_splits_only_missing_subranges() {
+        let mut entry = QueryEntry::<Items>::new(QueryKey::from_query(&Query::new()));
+        let first = entry.demand_window(Window::Range {
+            offset: 10,
+            len: 20,
+        });
+        assert_eq!(first.len(), 1);
+        assert_eq!(
+            first[0].window(),
+            &Window::Range {
+                offset: 10,
+                len: 20
+            }
+        );
+
+        // Overlapping demand [0..40) must only request [0..10) and [30..40).
+        let second = entry.demand_window(Window::Range { offset: 0, len: 40 });
+        assert_eq!(second.len(), 2);
+        assert_eq!(second[0].window(), &Window::Range { offset: 0, len: 10 });
+        assert_eq!(
+            second[1].window(),
+            &Window::Range {
+                offset: 30,
+                len: 10
+            }
+        );
+
+        // Re-demanding any covered range issues nothing.
+        assert!(
+            entry
+                .demand_window(Window::Range { offset: 0, len: 40 })
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn invalidation_bumps_generation_drops_tasks_and_discards_stale_response() {
+        let mut store = RecordStore::<Items>::new();
+        let mut entry = QueryEntry::<Items>::new(QueryKey::from_query(&Query::new()));
+        let notifications = Arc::new(AtomicUsize::new(0));
+        let n_ref = Arc::clone(&notifications);
+        entry.observe(move |_, _| {
+            n_ref.fetch_add(1, Ordering::SeqCst);
+        });
+
+        let gen0 = entry.generation();
+        let stale_tickets = entry.demand_window(Window::Range { offset: 0, len: 2 });
+        assert_eq!(stale_tickets.len(), 1);
+        assert_eq!(stale_tickets[0].generation(), gen0);
+
+        // Attach a cancel-on-drop task handle to gen0.
+        let cancelled = Arc::new(AtomicBool::new(false));
+        assert!(entry.register_in_flight_task(gen0, DropFlag(Arc::clone(&cancelled))));
+        assert!(!cancelled.load(Ordering::SeqCst));
+
+        // Invalidate while gen0 fetch is in flight -> bumps generation and drops task.
+        let gen1 = entry.invalidate();
+        assert!(gen1 > gen0);
+        assert!(cancelled.load(Ordering::SeqCst));
+        assert!(entry.is_stale());
+        assert_eq!(entry.in_flight_count(), 0);
+
+        // Demand and install fresh gen1 data first.
+        let fresh_tickets = entry.demand_window(Window::Range { offset: 0, len: 1 });
+        assert_eq!(fresh_tickets.len(), 1);
+        assert_eq!(fresh_tickets[0].generation(), gen1);
+        let outcome = entry.install_window_for_generation(
+            &mut store,
+            fresh_tickets[0].generation(),
+            fresh_tickets[0].window(),
+            vec![(
+                1,
+                Ok(Item {
+                    id: 1,
+                    name: "fresh".to_owned(),
+                }),
+            )],
+            Some(1),
+            None,
+        );
+        assert_eq!(
+            outcome,
+            InstallOutcome::Installed {
+                count: 1,
+                generation: gen1
+            }
+        );
+        assert_eq!(notifications.load(Ordering::SeqCst), 1);
+
+        // Late stale gen0 response arrives -> discarded; store & observers untouched.
+        let stale_outcome = entry.install_window_for_generation(
+            &mut store,
+            stale_tickets[0].generation(),
+            stale_tickets[0].window(),
+            vec![(
+                1,
+                Ok(Item {
+                    id: 1,
+                    name: "stale-zombie".to_owned(),
+                }),
+            )],
+            Some(99),
+            None,
+        );
+        assert_eq!(
+            stale_outcome,
+            InstallOutcome::StaleDiscarded {
+                ticket_generation: gen0,
+                current_generation: gen1,
+            }
+        );
+        assert_eq!(notifications.load(Ordering::SeqCst), 1);
+        assert_eq!(entry.total_u64(), Some(1));
+        assert_eq!(
+            entry.row(0, &store).expect("row").expect("ok").name,
+            "fresh"
+        );
+    }
+
+    #[test]
+    fn cursor_continuation_loads_sequential_pages_and_dedups() {
+        let mut store = RecordStore::<Items>::new();
+        let mut entry = QueryEntry::<Items>::new(QueryKey::from_query(&Query::new()));
+
+        let page1 = entry.demand_window(Window::Cursor {
+            after: None,
+            len: 2,
+        });
+        assert_eq!(page1.len(), 1);
+        // Duplicate initial cursor demand is deduplicated.
+        assert!(
+            entry
+                .demand_window(Window::Cursor {
+                    after: None,
+                    len: 2,
+                })
+                .is_empty()
+        );
+
+        let cursor_1 = OpaqueCursor(vec![1, 2, 3].into_boxed_slice());
+        entry.install_window(
+            &mut store,
+            page1[0].window(),
+            vec![
+                (
+                    1,
+                    Ok(Item {
+                        id: 1,
+                        name: "a".into(),
+                    }),
+                ),
+                (
+                    2,
+                    Ok(Item {
+                        id: 2,
+                        name: "b".into(),
+                    }),
+                ),
+            ],
+            None,
+            Some(cursor_1.clone()),
+        );
+        assert!(entry.has_more_cursor());
+        assert_eq!(entry.total_u64(), None);
+
+        let page2 = entry.demand_next_cursor(2).expect("next page ticket");
+        assert_eq!(
+            page2.window(),
+            &Window::Cursor {
+                after: Some(cursor_1),
+                len: 2,
+            }
+        );
+        // In-flight dedup on continuation cursor.
+        assert!(entry.demand_next_cursor(2).is_none());
+
+        entry.install_window(
+            &mut store,
+            page2.window(),
+            vec![(
+                3,
+                Ok(Item {
+                    id: 3,
+                    name: "c".into(),
+                }),
+            )],
+            None,
+            None,
+        );
+        assert!(!entry.has_more_cursor());
+        assert_eq!(entry.loaded_len(), 3);
+        assert_eq!(entry.row(2, &store).expect("row 2").expect("ok").id, 3);
+    }
+
+    #[test]
+    fn memoized_view_rebuilds_only_on_relevant_record_change() {
+        let mut store = RecordStore::<Items>::new();
+        let mut entry = QueryEntry::<Items>::new(QueryKey::from_query(&Query::new()));
+        let tickets = entry.demand_window(Window::Range { offset: 0, len: 1 });
+        entry.install_window(
+            &mut store,
+            tickets[0].window(),
+            vec![(
+                1,
+                Ok(Item {
+                    id: 1,
+                    name: "v1".into(),
+                }),
+            )],
+            Some(1),
+            None,
+        );
+
+        let v1 = entry.memoized_view(&store).version();
+        assert_eq!(entry.view_rebuild_count(), 1);
+
+        // Unrelated record 999 installed into store -> no rebuild!
+        store.install_record(
+            999,
+            Item {
+                id: 999,
+                name: "other".into(),
+            },
+        );
+        let v2 = entry.memoized_view(&store).version();
+        assert_eq!(v2, v1);
+        assert_eq!(entry.view_rebuild_count(), 1);
+
+        // Record 1 updated in store -> rebuilds once!
+        store.install_record(
+            1,
+            Item {
+                id: 1,
+                name: "v2".into(),
+            },
+        );
+        let view = entry.memoized_view(&store);
+        assert_eq!(view.get(0).expect("row 0").as_ref().expect("ok").name, "v2");
+        assert_eq!(entry.view_rebuild_count(), 2);
+    }
+
+    #[test]
+    fn per_frame_notification_coalescing_emits_at_most_once_per_frame() {
+        let mut store = RecordStore::<Items>::new();
+        let mut entry = QueryEntry::<Items>::new(QueryKey::from_query(&Query::new()));
+        entry.set_coalesce_notifications(true);
+
+        let notifications = Arc::new(AtomicUsize::new(0));
+        let n_ref = Arc::clone(&notifications);
+        entry.observe(move |_, _| {
+            n_ref.fetch_add(1, Ordering::SeqCst);
+        });
+
+        // Three installs in one frame.
+        for offset in 0..3 {
+            let t = entry.demand_window(Window::Range { offset, len: 1 });
+            entry.install_window(
+                &mut store,
+                t[0].window(),
+                vec![(
+                    offset as u64,
+                    Ok(Item {
+                        id: offset as u64,
+                        name: format!("item-{offset}"),
+                    }),
+                )],
+                Some(3),
+                None,
+            );
+        }
+
+        // Not notified yet; one pending notification queued.
+        assert_eq!(notifications.load(Ordering::SeqCst), 0);
+        assert!(entry.has_pending_notification());
+
+        // Frame flush delivers exactly one notification.
+        assert!(entry.flush_notifications(&store));
+        assert_eq!(notifications.load(Ordering::SeqCst), 1);
+        assert!(!entry.has_pending_notification());
+
+        // Second flush with no new changes emits zero notifications.
+        assert!(!entry.flush_notifications(&store));
+        assert_eq!(notifications.load(Ordering::SeqCst), 1);
     }
 }
