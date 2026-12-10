@@ -1,0 +1,14 @@
+---
+source: crates/gpui-admin-cli/tests/equivalence.rs
+expression: report
+---
+pair library: 80 differing value line(s), all on weak-truth-marked Fields
+author::Id: Unique
+book::AuthorId: Relation, Unique
+book::CategoryId: Relation, Unique
+book::Id: Unique
+book_author::AuthorId: Relation, Unique
+book_author::BookId: Relation, Unique
+category::Id: Unique
+category::Label: Unique
+category::ParentId: Relation, Unique

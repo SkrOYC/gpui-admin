@@ -4,8 +4,6 @@
 mod cmd;
 mod introspect;
 mod scaffold;
-// Fed by the introspect frontends (GA-E004, GA-E005).
-#[allow(dead_code)]
 mod snapshot;
 
 fn main() -> std::process::ExitCode {

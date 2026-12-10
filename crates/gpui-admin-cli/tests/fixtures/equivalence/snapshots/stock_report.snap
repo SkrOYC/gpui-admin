@@ -1,0 +1,9 @@
+---
+source: crates/gpui-admin-cli/tests/equivalence.rs
+expression: report
+---
+pair stock: 35 differing value line(s), all on weak-truth-marked Fields
+item::Id: Unique
+item::WarehouseId: Relation, Unique
+warehouse::Code: Unique
+warehouse::Id: Unique

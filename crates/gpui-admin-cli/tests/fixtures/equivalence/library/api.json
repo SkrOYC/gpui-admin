@@ -1,0 +1,58 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Library API", "version": "1.0.0" },
+  "paths": {
+    "/authors": { "get": { "responses": { "200": { "description": "Authors", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Author" } } } } } } } },
+    "/categories": { "get": { "responses": { "200": { "description": "Categories", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Category" } } } } } } } },
+    "/books": { "get": { "responses": { "200": { "description": "Books", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Book" } } } } } } } },
+    "/book_authors": { "get": { "responses": { "200": { "description": "Book authorship", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/BookAuthor" } } } } } } } }
+  },
+  "components": {
+    "schemas": {
+      "Genre": { "type": "string", "enum": ["fiction", "history", "science"] },
+      "Author": {
+        "type": "object",
+        "required": ["id", "name", "born_on"],
+        "properties": {
+          "id": { "type": "integer", "format": "int64", "readOnly": true },
+          "name": { "type": "string" },
+          "born_on": { "type": ["string", "null"], "format": "date" },
+          "bio": { "type": "string" }
+        }
+      },
+      "Category": {
+        "type": "object",
+        "required": ["id", "parent_id", "label"],
+        "properties": {
+          "id": { "type": "integer", "format": "int32" },
+          "parent_id": { "type": ["integer", "null"], "format": "int32" },
+          "label": { "type": "string" }
+        }
+      },
+      "Book": {
+        "type": "object",
+        "required": ["id", "author_id", "category_id", "title", "genre", "price", "rating", "pages", "published_at"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "readOnly": true },
+          "author_id": { "type": "integer", "format": "int64" },
+          "category_id": { "type": ["integer", "null"], "format": "int32" },
+          "title": { "type": "string" },
+          "genre": { "$ref": "#/components/schemas/Genre" },
+          "price": { "type": "number", "format": "decimal" },
+          "rating": { "type": ["number", "null"], "format": "double" },
+          "pages": { "type": "integer", "format": "int32" },
+          "metadata": { "type": "object" },
+          "published_at": { "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }] }
+        }
+      },
+      "BookAuthor": {
+        "type": "object",
+        "required": ["book_id", "author_id"],
+        "properties": {
+          "book_id": { "type": "string", "format": "uuid" },
+          "author_id": { "type": "integer", "format": "int64" }
+        }
+      }
+    }
+  }
+}

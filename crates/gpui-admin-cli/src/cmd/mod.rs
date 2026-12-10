@@ -24,7 +24,6 @@ pub(crate) mod exit {
     /// Usage or configuration error (bad flags, unreadable paths).
     pub const USAGE: u8 = 1;
     /// Schema Source unreachable or unreadable (introspect only).
-    #[allow(dead_code)]
     pub const SOURCE: u8 = 2;
     /// Drift detected (`check`).
     #[allow(dead_code)]
