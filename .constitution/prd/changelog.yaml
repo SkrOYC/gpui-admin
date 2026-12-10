@@ -1,4 +1,12 @@
 entries:
+  - version: v0.2.2
+    date: 2026-12-09
+    changed:
+      - "Evolution documentation pass (interview 2026-12-09, Theme B and plan step 1; ruling in ../reports/2026-12-09-interview-realign.md). The open-source-from-the-first-release sentence now sits in the vision executive summary."
+      - "Jobs, capabilities, constraints, glossary, out-of-scope, and the constitution.yaml archetype block are unchanged. OD-01 and OD-02 stay open. No versioned upstream directory: Stage 1 reads the interview ruling and the existing prd."
+    removed:
+      - "vision.md Archetype section (primary Library/SDK, secondary CLI/Tooling and System/Native, confidence, and rationale). It duplicated the structured archetype block in constitution.yaml."
+    by: stage
   - version: v0.2.1
     date: 2026-12-09
     changed:

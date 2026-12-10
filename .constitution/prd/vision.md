@@ -2,7 +2,7 @@
 
 ## 0. Version
 
-**v0.2.1** — see [`changelog.yaml`](./changelog.yaml).
+**v0.2.2** — see [`changelog.yaml`](./changelog.yaml).
 
 ## Executive Summary
 
@@ -24,13 +24,6 @@ Two trust pillars support that identity:
 
 1. **Build-time correctness.** Resource declarations are verified against a captured snapshot of the backend's schema before the application can be built. A field typo, a broken relation, or drift after a schema migration is a *build failure with a pointed message*, never a runtime surprise in front of an operator.
 2. **Backend sovereignty.** The framework is correct against an arbitrary, uncooperative backend. Anything requiring backend cooperation — realtime feeds, cursor paging, conditional updates — is an opt-in capability, never load-bearing. The client is never the security boundary. The result is an admin the adopter fully owns: buildable offline, runnable without external services, dependent on no vendor.
-
-## Archetype
-
-- **Primary:** `Library/SDK` — the shipped surface is a compiled library crate family Adopters program against (declarations, builder API, Provider trait) plus the derived artifacts they compile into their own application.
-- **Secondary:** `CLI/Tooling` — the `gpui-admin` binary performs offline schema capture, scaffolding, and drift checking; and `System/Native` — the produced artifact is a compiled native desktop application for Linux and macOS first.
-- **Confidence:** high.
-- **Rationale:** the product's users are developers (Adopters) integrating against arbitrary backends; value is delivered as compiled artifacts they own, not as a hosted service. The CLI is a distinct shipped surface with its own contract; the operator-facing desktop application is the *output* of the library, which maps to System/Native concerns (frame budgets, windowing, platform integration).
 
 Developed and distributed as open source from the first release.
 
