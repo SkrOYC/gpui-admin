@@ -1,0 +1,32 @@
+date: 2026-12-10
+commit: 649638b
+epics: [C, D, Q]
+routed:
+  - stage: tech-spec
+    item: "code decision (pattern): WindowedTableModel and ReplicaTableDelegate bind gpui-component TableDelegate to QueryEntry::total() and Replica::plan_demand with bounded visible-range MemoizedWindow, immediate CellView::Placeholder rows, and single-row DriftError containment. [crates/gpui-admin-ui/src/list/mod.rs, crates/gpui-admin-ui/src/list/delegate.rs, examples/showcase/src/tracer/list_panel.rs] at 74fb937"
+    from: C
+  - stage: tech-spec
+    item: "code decision (pattern): LayoutStore persists WorkspaceLayoutFile atomically via temp-file + sync_all + rename conforming to workspace-layout.schema.json via schemars, backing up unknown format_version envelopes to .bak-vN and restoring unknown panel_kind leaves as inert PlaceholderPanels. [crates/gpui-admin-ui/src/state_store.rs, crates/gpui-admin-ui/src/shell/mod.rs, crates/gpui-admin-ui/src/shell/panel.rs] at 74fb937"
+    from: C
+  - stage: tech-spec
+    item: "code decision (pattern): SPK-GA-C005 measured 10M-row random-access windowing at 16-23 us p99 (< 0.15% of 60 Hz budget) and ruled GO on random-access windowing without triggering the RSK-03 sequential-frontier fallback. [.constitution/spikes/SPK-GA-C005.md] at 74fb937"
+    from: C
+  - stage: tech-spec
+    item: "code decision (contract_shape): RecordStore lives in replica::store (re-exported from replica::entry and replica), preserving all EPIC-M public signatures while adding RangeSet dedup, monotonic Generation counters with drop-to-cancel in-flight handles, MemoizedView in-place patching, and per-frame notification coalescing. [crates/gpui-admin-core/src/replica/store.rs, crates/gpui-admin-core/src/replica/range_set.rs, crates/gpui-admin-core/src/replica/entry.rs, crates/gpui-admin-core/src/replica/mod.rs] at 1c65227"
+    from: D
+  - stage: tech-spec
+    item: "code decision (pattern): OverlayStack, ProvisionalBand, PerRecordFifo, and settlement routing enforce subtraction-only rollback and strict per-record FIFO dispatch while preserving EPIC-M MutationCoordinator signatures. [crates/gpui-admin-core/src/replica/overlay.rs, crates/gpui-admin-core/src/mutation/mod.rs, crates/gpui-admin-core/src/mutation/fifo.rs, crates/gpui-admin-core/src/mutation/settle.rs] at 1c65227"
+    from: D
+  - stage: tech-spec
+    item: "code decision (pattern): FieldSet invalidation patches display-only changes in place and degrades to coarse invalidation without old-row data; FreshnessTracker uses RAII ObservationGuard and suspend-safe wall-clock revalidation; FeedReconciler absorbs duplicate/reordered events via bare LWW and marks warm observed queries stale on reconnect. [crates/gpui-admin-core/src/replica/invalidation.rs, crates/gpui-admin-core/src/replica/freshness.rs, crates/gpui-admin-core/src/replica/feed.rs, crates/gpui-admin-conformance/src/mock.rs] at 1c65227"
+    from: D
+  - stage: tech-spec
+    item: "code decision (pattern): Scaffolder parses format-2 schema.rs via syn, emits prettyplease-formatted gpui_admin_core::resource builder code materializing every inferred default explicitly (CAP-103), and wires cmd::scaffold::run to scaffold::run with all-or-nothing exit 4 overwrite refusal. [crates/gpui-admin-cli/src/scaffold/mod.rs, crates/gpui-admin-cli/src/scaffold/parse.rs, crates/gpui-admin-cli/src/scaffold/emit.rs, crates/gpui-admin-cli/src/cmd/scaffold.rs] at 74c9b99"
+    from: Q
+proposed_decisions: []
+candidate_terms: []
+stale_owners:
+  - ".constitution/tech-spec/guidelines.md: GA-C002"
+  - ".constitution/tech-spec/changelog.yaml: GA-C002"
+  - ".constitution/evidence/GA-C002-live/manifest.yaml: GA-C002"
+  - ".constitution/reports/2026-12-09-interview-realign.md: GA-C002"

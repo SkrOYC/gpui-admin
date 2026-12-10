@@ -141,16 +141,33 @@ closeout:
         - crates/gpui-admin-ui/src/list/mod.rs
         - crates/gpui-admin-ui/src/list/delegate.rs
         - examples/showcase/src/tracer/list_panel.rs
-      commit: "74fb937"
+      commit: 74fb937
     - summary: "LayoutStore persists WorkspaceLayoutFile atomically via temp-file + sync_all + rename conforming to workspace-layout.schema.json via schemars, backing up unknown format_version envelopes to .bak-vN and restoring unknown panel_kind leaves as inert PlaceholderPanels."
       kind: pattern
       paths:
         - crates/gpui-admin-ui/src/state_store.rs
         - crates/gpui-admin-ui/src/shell/mod.rs
         - crates/gpui-admin-ui/src/shell/panel.rs
-      commit: "74fb937"
+      commit: 74fb937
     - summary: "SPK-GA-C005 measured 10M-row random-access windowing at 16-23 us p99 (< 0.15% of 60 Hz budget) and ruled GO on random-access windowing without triggering the RSK-03 sequential-frontier fallback."
       kind: pattern
       paths: [".constitution/spikes/SPK-GA-C005.md"]
-      commit: "74fb937"
+      commit: 74fb937
   settled: []
+  actuals:
+    diff_lines: 10807
+    files_touched: 121
+    milestones: 2
+    review_rounds: 0
+    per_ticket:
+      - id: GA-C002
+        diff_lines: 10807
+        review_rounds: 0
+      - id: GA-C004
+        diff_lines: 0
+        review_rounds: 0
+      - id: GA-C005
+        diff_lines: 0
+        review_rounds: 0
+    merged_commit: 649638b
+    measured_at: 2026-12-10

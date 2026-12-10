@@ -1,4 +1,20 @@
 entries:
+  - version: v0.5.2
+    date: 2026-12-10
+    changed:
+      - "EPIC-C Tracer shell archived: 3 tickets, 11 points, 10807 diff lines, 0 review rounds"
+      - "EPIC-D Replica & Mutation Core archived: 7 tickets, 26 points, 5928 diff lines, 0 review rounds"
+      - "EPIC-Q Scaffolder archived: 1 tickets, 5 points, 9671 diff lines, 0 review rounds"
+    added:
+      - "EPIC-C delivered the tracer shell: virtualized table binding (WindowedTableModel / ReplicaTableDelegate) with immediate skeleton placeholders and contained per-record drift rows, R5 dock panel registry with RSK-08 placeholder restoration, R9 atomic layout persistence conforming to workspace-layout.schema.json, showcase main mounting list+edit split with two-launch tracer-window live probe, and SPK-GA-C005 confirming GO on random-access windowing at the 10M-row envelope."
+      - "EPIC-D delivered the full Replica & Mutation Core: normalized Arc RecordStore with DriftError containment, RangeSet/Generation/MemoizedView/coalescing QueryEntry, per-record OverlayStack + ProvisionalBand + PerRecordFifo + settlement routing, FieldSet invalidation with coarse fallback, 2x2 freshness with RAII ObservationGuard and eviction sweep, unordered at-least-once FeedReconciler + reconnect staleness, and the deterministic RSK-01 adversarial interleaving suite."
+      - "EPIC-Q delivered the offline Snapshot-to-builder Scaffolder (gpui-admin scaffold) parsing format-2 schema.rs via syn, emitting prettyplease-formatted gpui_admin_core::resource declarations with explicit inferred defaults (CAP-103) and REVIEW comments for weak-truth markers, preserving exit 4 overwrite refusal without --force, golden-tested with insta and compile-tested in scaffold_compiles."
+    by: reconcile
+    fast_lane_through: 649638b4acb903e58eda66b71bfefdfd41d6b974
+    upstream:
+      prd: v0.2.3
+      architecture: v0.2.5
+      tech-spec: v0.4.2
   - version: v0.5.1
     date: 2026-12-10
     changed:

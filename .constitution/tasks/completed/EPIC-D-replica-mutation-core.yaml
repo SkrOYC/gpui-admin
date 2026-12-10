@@ -244,7 +244,14 @@ tickets:
     certainty: assumed
     status: done
 closeout:
-  tickets_completed: [GA-D001, GA-D002, GA-D003, GA-D004, GA-D005, GA-D006, GA-D007]
+  tickets_completed:
+    - GA-D001
+    - GA-D002
+    - GA-D003
+    - GA-D004
+    - GA-D005
+    - GA-D006
+    - GA-D007
   tickets_deferred: []
   points_completed: 26
   spec_patches: []
@@ -261,7 +268,7 @@ closeout:
       evidence:
         kind: repository
         ref: crates/gpui-admin-core/src/mutation/mod.rs
-        version: "1c65227"
+        version: 1c65227
         date: 2026-12-10
   code_decisions:
     - summary: "RecordStore lives in replica::store (re-exported from replica::entry and replica), preserving all EPIC-M public signatures while adding RangeSet dedup, monotonic Generation counters with drop-to-cancel in-flight handles, MemoizedView in-place patching, and per-frame notification coalescing."
@@ -271,7 +278,7 @@ closeout:
         - crates/gpui-admin-core/src/replica/range_set.rs
         - crates/gpui-admin-core/src/replica/entry.rs
         - crates/gpui-admin-core/src/replica/mod.rs
-      commit: "1c65227"
+      commit: 1c65227
     - summary: "OverlayStack, ProvisionalBand, PerRecordFifo, and settlement routing enforce subtraction-only rollback and strict per-record FIFO dispatch while preserving EPIC-M MutationCoordinator signatures."
       kind: pattern
       paths:
@@ -279,7 +286,7 @@ closeout:
         - crates/gpui-admin-core/src/mutation/mod.rs
         - crates/gpui-admin-core/src/mutation/fifo.rs
         - crates/gpui-admin-core/src/mutation/settle.rs
-      commit: "1c65227"
+      commit: 1c65227
     - summary: "FieldSet invalidation patches display-only changes in place and degrades to coarse invalidation without old-row data; FreshnessTracker uses RAII ObservationGuard and suspend-safe wall-clock revalidation; FeedReconciler absorbs duplicate/reordered events via bare LWW and marks warm observed queries stale on reconnect."
       kind: pattern
       paths:
@@ -287,5 +294,34 @@ closeout:
         - crates/gpui-admin-core/src/replica/freshness.rs
         - crates/gpui-admin-core/src/replica/feed.rs
         - crates/gpui-admin-conformance/src/mock.rs
-      commit: "1c65227"
+      commit: 1c65227
   settled: []
+  actuals:
+    diff_lines: 5928
+    files_touched: 13
+    milestones: 1
+    review_rounds: 0
+    per_ticket:
+      - id: GA-D001
+        diff_lines: 5928
+        review_rounds: 0
+      - id: GA-D002
+        diff_lines: 0
+        review_rounds: 0
+      - id: GA-D003
+        diff_lines: 0
+        review_rounds: 0
+      - id: GA-D004
+        diff_lines: 0
+        review_rounds: 0
+      - id: GA-D005
+        diff_lines: 0
+        review_rounds: 0
+      - id: GA-D006
+        diff_lines: 0
+        review_rounds: 0
+      - id: GA-D007
+        diff_lines: 0
+        review_rounds: 0
+    merged_commit: 649638b
+    measured_at: 2026-12-10
