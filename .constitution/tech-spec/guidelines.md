@@ -37,7 +37,7 @@ verification_commands:
     command: "gh repo view --json visibility,defaultBranchRef && gh api repos/{owner}/{repo}/branches/master/protection"
     exists: true
   - name: other
-    label: "GA-P001 workspace build and test"
+    label: "workspace build then test, unlocked (local convenience; CI and GA-P001 use the locked rows above)"
     command: "cargo build --workspace && cargo test --workspace"
     exists: true
   - name: test

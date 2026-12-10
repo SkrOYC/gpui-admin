@@ -1,4 +1,12 @@
 entries:
+  - version: v0.3.5
+    date: 2026-12-10
+    fixed:
+      - "The guidelines row that quoted the unlocked build-then-test conjunction was labeled GA-P001, but GA-P001 quotes the locked test row. The label now says what the row is and no ticket owns it. The command string is unchanged."
+    by: patch-lane
+    upstream:
+      prd: v0.2.2
+      architecture: v0.2.4
   - version: v0.3.4
     date: 2026-12-10
     added:
