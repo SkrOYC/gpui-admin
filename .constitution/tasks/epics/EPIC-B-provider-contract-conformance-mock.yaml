@@ -132,7 +132,7 @@ tickets:
       expected: exit 0
     stop_conditions:
       - "STOP if an obligation cannot be expressed against the public contract alone; the suite must never reach into non-public APIs."
-    description: "The executable meaning of the Provider contracts (flow-conformance-validation): core obligations (read semantics, window correctness per declared pagination mode, sparse-patch/previous-state handling in both dialects, bulk semantics incl. loop-fallback and partial-failure reporting, error-taxonomy fidelity, honest capability declaration, permission-vocabulary shape) as a runnable checklist over any DataProvider, with a precise failure report (obligation, observed vs required). Contract-suite atomicity (RSK-07) starts binding in this epic. UI-free and headless-testable, as is the rest of the epic"
+    description: "The executable meaning of the Provider contracts (the conformance chapter of flow-provider-contract-and-capabilities): core obligations (read semantics, window correctness per declared pagination mode, sparse-patch/previous-state handling in both dialects, bulk semantics incl. loop-fallback and partial-failure reporting, error-taxonomy fidelity, honest capability declaration, permission-vocabulary shape) as a runnable checklist over any DataProvider, with a precise failure report (obligation, observed vs required). Contract-suite atomicity (RSK-07) starts binding in this epic. UI-free and headless-testable, as is the rest of the epic"
     acceptance:
       mode: gherkin
       evidence: |
