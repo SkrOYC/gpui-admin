@@ -96,6 +96,7 @@ tickets:
     effort: 5
     depends_on: [GA-D002]
     category: Correctness
+    replaces: ["EPIC-M#follow-up:8117e103ec7a"]
     scope:
       in:
         - crates/gpui-admin-core/src/replica/overlay.rs

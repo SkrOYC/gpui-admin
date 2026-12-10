@@ -1,0 +1,51 @@
+date: 2026-12-10
+commit: 146baa2
+epics: [H, M, R, T]
+routed:
+  - stage: tech-spec
+    item: "code decision (pattern): ReqwestHttpClient creates and drops its single-threaded Tokio runtime exclusively on a dedicated gpui-admin-http OS thread, exiting via oneshot + Runtime::shutdown_timeout and joining on shutdown/Drop (skipping join if called on the runtime thread itself). [crates/gpui-admin-core/src/provider/http.rs] at b95a459"
+    from: H
+  - stage: tech-spec
+    item: "code decision (contract_shape): HttpClient::send wraps transport failures in anyhow::Error::new(DataError::Transport { retryable, source }) so callers can downcast directly or use into_data_error; timeouts, connect errors, body errors, and request-send errors are retryable while builder/redirect/decode/post-shutdown errors are non-retryable. [crates/gpui-admin-core/src/provider/http.rs, crates/gpui-admin-core/src/provider/mod.rs] at b95a459"
+    from: H
+  - stage: tech-spec
+    item: "code decision (pattern): ensure_rustls_crypto_provider installs rustls::crypto::ring::default_provider() once before building reqwest::Client (matching workspace rustls-no-provider + ring pin), and RedactedHeaders/redact_uri redact secret-classified headers and URI credentials/tokens in tracing output (RSK-10). [crates/gpui-admin-core/src/provider/http.rs] at b95a459"
+    from: H
+  - stage: tech-spec
+    item: "code decision (contract_shape): QueryEntry tracks in-flight range spans and cursor tokens independently and installs RecordSlot<R> (Result<Arc<R::Record>, DriftError>) into RecordStore before invoking observers, enforcing the pinned replica-entry contract. [crates/gpui-admin-core/src/replica/entry.rs, crates/gpui-admin-core/src/replica/mod.rs] at b272b0f"
+    from: M
+  - stage: tech-spec
+    item: "code decision (pattern): RecordStore keeps optimistic overlays in a separate per-id map overlaid on read rather than mutating canonical slots, enabling O(1) subtraction on undo or rollback per ADR-005. [crates/gpui-admin-core/src/replica/entry.rs, crates/gpui-admin-core/src/mutation/mod.rs] at b272b0f"
+    from: M
+  - stage: tech-spec
+    item: "code decision (pattern): MutationCoordinator uses a caller-supplied logical Duration clock for the undo window so headless tests are fully deterministic without timers, while real GPUI callers pass elapsed wall time. [crates/gpui-admin-core/src/mutation/mod.rs] at 099386a"
+    from: M
+  - stage: tech-spec
+    item: "code decision (pattern): FieldMachine<T> separates parse from domain-rule validation so domain-rule and backend errors preserve both raw input and the last parsed T; GPUI InputState/SelectState bindings subscribe to InputEvent::Change and SelectEvent::Confirm. [crates/gpui-admin-ui/src/form/field.rs, crates/gpui-admin-ui/src/form/mod.rs] at 099386a"
+    from: M
+  - stage: tech-spec
+    item: "code decision (pattern): FormSubmitError<R> implements Clone/Debug/PartialEq/Eq manually instead of deriving so Resource implementations do not need a spurious R: Debug bound. [crates/gpui-admin-ui/src/form/mod.rs] at 099386a"
+    from: M
+  - stage: tech-spec
+    item: "code decision (contract_shape): Default Provider Binding key falls back to DEFAULT_PROVIDER_BINDING (\"default\") when provider() is omitted, matching schema-snapshot.md. [crates/gpui-admin-core/src/resource/builder.rs] at 434c02f"
+    from: R
+  - stage: tech-spec
+    item: "code decision (contract_shape): FieldValue mirrors every scalar variant of provider::FilterValue (excluding FilterValue::List) with lossless From<FieldValue> for FilterValue and fallible TryFrom<FilterValue> for FieldValue. [crates/gpui-admin-core/src/resource/value.rs] at 434c02f"
+    from: R
+  - stage: tech-spec
+    item: "code decision (pattern): Typed relation targets and foreign keys are stored via ErasedField (constructible only from FieldIdent, never raw strings) and verified in RegistrationSet::validate / assert_valid, which accepts cross-provider relations with UNVERIFIED_MARKER and detects swapped many_to_many junction FKs against the junction's belongs_to declarations. [crates/gpui-admin-core/src/resource/relation.rs, crates/gpui-admin-core/src/resource/registration.rs] at 434c02f"
+    from: R
+  - stage: tech-spec
+    item: "code decision (dependency): Shared pure-Rust TLS stack on rustls 0.23.48 (ring provider, no native-tls/OpenSSL): introspect postgres loads both webpki-roots and rustls-native-certs via tokio-postgres-rustls and normalizes libpq sslmode values (allow, verify-ca, verify-full) onto postgres::Config; introspect openapi reuses rustls/ring + webpki-roots via ureq. [Cargo.toml, crates/gpui-admin-cli/Cargo.toml, crates/gpui-admin-cli/src/introspect/postgres.rs, crates/gpui-admin-cli/src/introspect/openapi/http.rs] at ce4bd96"
+    from: T
+  - stage: tech-spec
+    item: "code decision (pattern): YAML OpenAPI documents are parsed via yaml-rust2 (hashlink::LinkedHashMap) directly into the order-preserving Json model so JSON and YAML inputs emit byte-identical Snapshots. [crates/gpui-admin-cli/src/introspect/openapi/json.rs, crates/gpui-admin-cli/src/introspect/openapi/mod.rs] at ce4bd96"
+    from: T
+  - stage: tech-spec
+    item: "code decision (convention): Linux CI lane runs docker compose showcase stack without continue-on-error and fails if cargo test --nocapture emits any SKIPPED marker from live postgres or equivalence tests; macOS continues running API halves only. [.github/workflows/ci.yml] at a0e2e2d"
+    from: T
+proposed_decisions: []
+candidate_terms: []
+stale_owners:
+  - ".constitution/tech-spec/changelog.yaml: GA-M001"
+  - ".constitution/tech-spec/changelog.yaml: GA-R001"

@@ -34,7 +34,7 @@ decisions:
       ref: reports/2026-12-10-interview-realign.md
       date: 2026-12-10
       summary: "Audit log and record revisions stay rejected for v1; a later version reconsiders them only through a Stage 1 Evolution pass, as declared Capabilities."
-      chosen: "Keep both rejected until a future judgment"
+      chosen: Keep both rejected until a future judgment
   - id: OD-02
     question: "Should concurrency control be strengthened beyond the mid-edit drift warning and conditional updates?"
     blocks:
@@ -77,7 +77,7 @@ decisions:
       ref: reports/2026-12-10-interview-realign.md
       date: 2026-12-10
       summary: "v1 concurrency stays the mid-edit drift warning plus ConditionalUpdate; advisory locking and field-level merge stay rejected for v1."
-      chosen: "Warning plus conditional updates only"
+      chosen: Warning plus conditional updates only
   - id: OD-03
     question: "Do DataProvider filter comparisons (Eq, Neq, In, Gt, Gte, Lt, Lte) against a null operand or null field value match no row, leaving nullness to IsNull and IsNotNull?"
     blocks: [tech-spec/contracts/provider.md, GA-B006]
@@ -139,4 +139,4 @@ decisions:
       ref: reports/2026-12-10-interview-realign.md
       date: 2026-12-10
       summary: "provider.md states that update_many and delete_many may fail fast with UnsupportedQuery, writing nothing, only when conditional_update is declared."
-      chosen: "Fail fast only with conditional_update"
+      chosen: Fail fast only with conditional_update

@@ -1,4 +1,10 @@
 entries:
+  - version: v0.4.1
+    date: 2026-12-10
+    by: reconcile
+    changed:
+      - "tech-spec/stack.yaml: Recorded tokio-postgres-rustls 0.14.0, rustls 0.23.48, rustls-native-certs 0.8.4, webpki-roots 1.0.12, ureq 3.6.0, yaml-rust2 0.13.2, and rcgen 0.14.12 at exact Cargo.lock versions. (b4e5019, EPIC-T)"
+      - "tech-spec/contracts/cli.md: Updated introspect limits sentence to document rustls TLS for postgres, HTTPS URLs, and YAML OpenAPI input. (b4e5019, EPIC-T)"
   - version: v0.4.0
     date: 2026-12-10
     changed:
