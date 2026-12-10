@@ -315,3 +315,13 @@ Review round 1. Two corrections. OD-01 and OD-02 stay open and unanswered. Their
 **Query key.** D-Q1 listed the replica-entry query key as (filter, sort). That list omitted Provider `Query.search` (`Option<String>`, distinct from filters). The omission was an oversight, not a decision. The pinned key is (filter, sort, search). The file is not in the tree, and no consumer has used the pin, so the correction is a patch of an unused pin (tech-spec v0.3.2). `flow-windowed-browsing`, chapter "Typed filters, sort, and search", already treats a supported search term as part of the query key.
 
 **Register paths.** OD-02 `blocks` and `applied_by` named `architecture/flows/flow-mid-edit-drift-warning.md`. That chapter is "Chapter: Mid-edit drift warning" of `architecture/flows/flow-mutation-lifecycle.md` (Absorbed from: `flow-mid-edit-drift-warning`). Both fields now name the survivor. The survivor was not already on either list, so each field holds it once.
+
+## Addendum 2
+
+Review round 2, batch C1. D-Q3's ruling that rust_decimal is chosen inside GA-E001 is superseded for rust_decimal. OD-01 and OD-02 stay open and unanswered. Their ids, questions, options, recommendations, and interim assumption text are unchanged. This addendum adds no register entry. ICU4X and keyring stay *(pin at planning)*, and D-Q3 still holds for those two.
+
+**Question.** Epic B (wave 2, concurrent with Epic E) needs `rust_decimal` for Provider `FilterValue`, and the Snapshot exemplar needs `uuid`, `time`, and `rust_decimal::Decimal`. None of the three is a direct workspace dependency. `time` and `rust_decimal` are absent from `Cargo.lock`. `uuid` is only transitive, locked at 1.23.4. A per-epic manifest edit cannot stay scope-disjoint, and after P and E no later epic owns a manifest or `Cargo.lock`.
+
+**Ruling.** EPIC-P owns the dependency baseline. It is the only epic that edits a manifest or `Cargo.lock`, and it lands `uuid`, `time`, and `rust_decimal` at the `stack.yaml` pins. No later epic edits a manifest or `Cargo.lock`. `uuid` is pinned at 1.23.4, the version `Cargo.lock` already locks. `time` is pinned at 0.3.55 and `rust_decimal` at 1.43.0, the crates.io stable versions checked on 2026-12-10. The one-line pin obligation on GA-E001 is retired by this ruling. Stage 4's following batch records the EPIC-P ownership in the epic files. This addendum does not edit `tasks/`.
+
+**Why.** A pin chosen inside GA-E001 cannot reach `FilterValue`, because Epic B does not own `Cargo.lock` and runs beside E. Leaving the version as *(pin at planning)* leaves the exemplar uncompilable once the showcase manifest is frozen without those crates. One baseline owner keeps the manifest edits scope-disjoint.
