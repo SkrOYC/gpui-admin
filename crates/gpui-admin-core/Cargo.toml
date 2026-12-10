@@ -12,6 +12,7 @@ authors.workspace = true
 gpui.workspace = true
 gpui_http_client.workspace = true
 reqwest.workspace = true
+rustls.workspace = true
 tokio.workspace = true
 futures.workspace = true
 anyhow.workspace = true
