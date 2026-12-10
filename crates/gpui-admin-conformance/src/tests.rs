@@ -462,3 +462,33 @@ fn unsupported_window_shape_is_rejected_loudly() {
     }));
     assert!(matches!(result, Err(DataError::UnsupportedQuery { .. })));
 }
+
+#[test]
+fn null_operands_match_no_comparison() {
+    use gpui_admin_core::provider::FilterOp;
+
+    let mock = MockProvider::conformance(Capabilities {
+        pagination: PaginationMode::RandomAccess,
+        ..Capabilities::minimal()
+    });
+    block_on(mock.create::<Widgets>(&("noted".into(), 1, Some("n".into())))).expect("noted");
+    block_on(mock.create::<Widgets>(&("bare".into(), 2, None))).expect("bare");
+    let names = |op, value| {
+        let page = block_on(mock.get_list::<Widgets>(GetListParams {
+            query: Query::new().filter(WidgetField::Note, op, value),
+            window: Window::Range { offset: 0, len: 10 },
+        }))
+        .expect("page");
+        page.items.into_iter().map(|r| r.1).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        names(FilterOp::Neq, FilterValue::Text("x".into())),
+        vec!["noted"]
+    );
+    assert_eq!(
+        names(FilterOp::Lt, FilterValue::Text("z".into())),
+        vec!["noted"]
+    );
+    assert_eq!(names(FilterOp::Eq, FilterValue::Null), Vec::<String>::new());
+    assert_eq!(names(FilterOp::IsNull, FilterValue::Null), vec!["bare"]);
+}

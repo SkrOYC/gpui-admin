@@ -858,10 +858,10 @@ fn matching<R: Resource>(table: &Table<R>, query: &Query<R>) -> Result<Vec<R::Re
 }
 
 fn holds<R: Resource>(actual: &FilterValue, clause: &FilterClause<R>) -> Result<bool, DataError> {
-    let ord = || compare(actual, &clause.value);
+    let ord = || compare_non_null(actual, &clause.value);
     Ok(match clause.op {
         FilterOp::Eq => ord() == Some(Ordering::Equal),
-        FilterOp::Neq => ord() != Some(Ordering::Equal),
+        FilterOp::Neq => ord().is_some_and(Ordering::is_ne),
         FilterOp::Gt => ord() == Some(Ordering::Greater),
         FilterOp::Gte => matches!(ord(), Some(Ordering::Greater | Ordering::Equal)),
         FilterOp::Lt => ord() == Some(Ordering::Less),
@@ -871,7 +871,7 @@ fn holds<R: Resource>(actual: &FilterValue, clause: &FilterClause<R>) -> Result<
         FilterOp::In => match &clause.value {
             FilterValue::List(values) => values
                 .iter()
-                .any(|v| compare(actual, v) == Some(Ordering::Equal)),
+                .any(|v| compare_non_null(actual, v) == Some(Ordering::Equal)),
             other => {
                 return Err(DataError::unsupported(format!(
                     "In requires a List, got {other:?}"
@@ -890,6 +890,17 @@ fn holds<R: Resource>(actual: &FilterValue, clause: &FilterClause<R>) -> Result<
     })
 }
 
+/// Filter comparison: a null operand matches no comparison (SQL semantics);
+/// nullness is tested only by `IsNull` / `IsNotNull`.
+fn compare_non_null(a: &FilterValue, b: &FilterValue) -> Option<Ordering> {
+    if matches!(a, FilterValue::Null) || matches!(b, FilterValue::Null) {
+        None
+    } else {
+        compare(a, b)
+    }
+}
+
+/// Sort comparison: nulls order first.
 fn compare(a: &FilterValue, b: &FilterValue) -> Option<Ordering> {
     use FilterValue as V;
     match (a, b) {
