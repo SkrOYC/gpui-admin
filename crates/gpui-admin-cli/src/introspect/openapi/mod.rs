@@ -189,10 +189,10 @@ impl<'a> Reader<'a> {
         let mut out = vec![schema];
         if depth < 16 {
             for part in schema.array("allOf") {
-                let part = part
-                    .str("$ref")
-                    .and_then(|r| self.lookup(r))
-                    .map_or(part, |(_, target)| target);
+                if let Some((_, target)) = part.str("$ref").and_then(|r| self.lookup(r)) {
+                    out.extend(self.members(target, depth + 1));
+                }
+                // 3.1 allows members beside `$ref`; the part's own keys count too.
                 out.extend(self.members(part, depth + 1));
             }
         }
@@ -485,6 +485,26 @@ mod tests {
             "Base": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string", "format": "uuid"}}},
             "Widget": {"allOf": [{"$ref": "#/components/schemas/Base"},
                                  {"type": "object", "required": ["label"], "properties": {"label": {"type": "string"}}}]}}}}"##;
+        let s = snapshot(text);
+        let widget = s
+            .resources
+            .iter()
+            .find(|r| r.key == "widget")
+            .unwrap_or_else(|| panic!("widget"));
+        let fields: Vec<(&str, bool)> = widget
+            .fields
+            .iter()
+            .map(|f| (f.name.as_str(), f.nullable))
+            .collect();
+        assert_eq!(fields, [("id", false), ("label", false)]);
+    }
+
+    #[test]
+    fn composed_reference_keeps_sibling_members() {
+        let text = r##"{"openapi": "3.1.0", "info": {"title": "T", "version": "1"}, "components": {"schemas": {
+            "Base": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string", "format": "uuid"}}},
+            "Widget": {"allOf": [{"$ref": "#/components/schemas/Base",
+                                  "required": ["label"], "properties": {"label": {"type": "string"}}}]}}}}"##;
         let s = snapshot(text);
         let widget = s
             .resources
