@@ -1,1 +1,625 @@
+//! Resource Replica (R2): normalized immutable record store and windowed query
+//! entries keyed by `(filter, sort, search)`.
+//!
+//! The pinned query-entry contract lives in [`crate::replica::entry`].
 
+use std::collections::HashMap;
+use std::fmt;
+use std::sync::Arc;
+
+use crate::provider::{DataError, DataProvider, GetListResult, Resource, Window};
+
+pub mod entry;
+
+pub use entry::{
+    DriftError, EntryObserver, FetchTicket, InstallItem, ObserverId, QueryEntry, QueryKey,
+    RecordSlot, RecordStore,
+};
+
+/// Minimal Resource Replica for a single [`Resource`] (ADR-005).
+///
+/// Owns the normalized [`RecordStore`] and a map of [`QueryEntry`] instances
+/// keyed by [`QueryKey`] `(filter, sort, search)`.
+pub struct Replica<R: Resource> {
+    id_of: fn(&R::Record) -> R::Id,
+    store: RecordStore<R>,
+    entries: HashMap<QueryKey<R>, QueryEntry<R>>,
+}
+
+impl<R: Resource> Replica<R> {
+    /// Creates an empty replica using `id_of` to extract record identities.
+    #[must_use]
+    pub fn new(id_of: fn(&R::Record) -> R::Id) -> Self {
+        Self {
+            id_of,
+            store: RecordStore::new(),
+            entries: HashMap::new(),
+        }
+    }
+
+    /// Read-only access to the normalized record store.
+    #[must_use]
+    pub fn store(&self) -> &RecordStore<R> {
+        &self.store
+    }
+
+    /// Mutable access to the normalized record store.
+    pub fn store_mut(&mut self) -> &mut RecordStore<R> {
+        &mut self.store
+    }
+
+    /// Looks up an existing query entry by key.
+    #[must_use]
+    pub fn entry(&self, key: &QueryKey<R>) -> Option<&QueryEntry<R>> {
+        self.entries.get(key)
+    }
+
+    /// Returns the existing query entry for `key`, creating it if absent.
+    pub fn entry_or_insert(&mut self, key: QueryKey<R>) -> &mut QueryEntry<R> {
+        self.entries
+            .entry(key.clone())
+            .or_insert_with(|| QueryEntry::new(key))
+    }
+
+    /// Number of distinct query entries currently held by this replica.
+    #[must_use]
+    pub fn entry_count(&self) -> usize {
+        self.entries.len()
+    }
+
+    /// Registers an observer on the query entry for `key`, creating the entry
+    /// if it does not yet exist.
+    pub fn observe_entry(
+        &mut self,
+        key: QueryKey<R>,
+        observer: impl Fn(&RecordStore<R>, &QueryEntry<R>) + Send + Sync + 'static,
+    ) -> ObserverId {
+        self.entry_or_insert(key).observe(observer)
+    }
+
+    /// Plans a window demand on `key`, returning tickets for only the missing,
+    /// non-in-flight slices.
+    pub fn plan_demand(&mut self, key: QueryKey<R>, window: Window) -> Vec<FetchTicket<R>> {
+        self.entry_or_insert(key).demand_window(window)
+    }
+
+    /// Completes a planned fetch ticket: installs records into the store before
+    /// updating the entry and notifying observers.
+    pub fn complete_fetch(
+        &mut self,
+        ticket: &FetchTicket<R>,
+        result: Result<GetListResult<R>, DataError>,
+    ) -> Result<usize, DataError> {
+        let id_of = self.id_of;
+        match result {
+            Ok(list) => {
+                let count = list.items.len();
+                let items = list
+                    .items
+                    .into_iter()
+                    .map(|record| (id_of(&record), Ok(record)))
+                    .collect();
+                let entry = self
+                    .entries
+                    .entry(ticket.key().clone())
+                    .or_insert_with(|| QueryEntry::new(ticket.key().clone()));
+                entry.install_window(
+                    &mut self.store,
+                    ticket.window(),
+                    items,
+                    list.total,
+                    list.next,
+                );
+                Ok(count)
+            }
+            Err(err) => {
+                if let Some(entry) = self.entries.get_mut(ticket.key()) {
+                    entry.cancel_in_flight(ticket.window());
+                }
+                Err(err)
+            }
+        }
+    }
+
+    /// Completes a planned fetch where individual records may have failed
+    /// decoding/validation with contained per-record [`DriftError`]s.
+    pub fn complete_fetch_with_drift(
+        &mut self,
+        ticket: &FetchTicket<R>,
+        items: Vec<InstallItem<R>>,
+        total: Option<usize>,
+        next: Option<crate::provider::OpaqueCursor>,
+    ) {
+        let entry = self
+            .entries
+            .entry(ticket.key().clone())
+            .or_insert_with(|| QueryEntry::new(ticket.key().clone()));
+        entry.install_window(&mut self.store, ticket.window(), items, total, next);
+    }
+
+    /// Demands `window` for `key`, fetches any missing slices through
+    /// `provider`, installs them, and notifies observers.
+    ///
+    /// Returns the number of provider `get_list` calls issued.
+    pub async fn fetch_window<P: DataProvider>(
+        &mut self,
+        key: QueryKey<R>,
+        window: Window,
+        provider: &P,
+    ) -> Result<usize, DataError> {
+        let tickets = self.plan_demand(key, window);
+        let mut issued = 0;
+        for ticket in tickets {
+            issued += 1;
+            let result = provider.get_list(ticket.params()).await;
+            self.complete_fetch(&ticket, result)?;
+        }
+        Ok(issued)
+    }
+
+    /// Reads the effective record slot (staged overlay if present, else server
+    /// truth) for `id`.
+    #[must_use]
+    pub fn get(&self, id: &R::Id) -> Option<RecordSlot<R>> {
+        self.store.get(id)
+    }
+
+    /// Reads the canonical server truth slot for `id`.
+    #[must_use]
+    pub fn get_truth(&self, id: &R::Id) -> Option<&RecordSlot<R>> {
+        self.store.get_truth(id)
+    }
+
+    /// Stages an optimistic overlay for `id` and notifies all entries so list
+    /// views reflect the change within one frame (NFC-03).
+    pub fn stage_overlay(&mut self, id: R::Id, record: R::Record) -> Arc<R::Record> {
+        let arc = self.store.stage_overlay(id, record);
+        self.notify_all_entries();
+        arc
+    }
+
+    /// Clears a staged overlay for `id` (subtraction rollback / undo) and
+    /// notifies all entries so server truth is visibly restored.
+    pub fn clear_overlay(&mut self, id: &R::Id) -> Option<Arc<R::Record>> {
+        let removed = self.store.clear_overlay(id);
+        self.notify_all_entries();
+        removed
+    }
+
+    /// Installs confirmed canonical server truth for `id`, clears any staged
+    /// overlay for `id`, and notifies all entries.
+    pub fn confirm_record(&mut self, id: R::Id, record: R::Record) -> Arc<R::Record> {
+        self.store.clear_overlay(&id);
+        let arc = self.store.install_record(id, record);
+        self.notify_all_entries();
+        arc
+    }
+
+    fn notify_all_entries(&self) {
+        for entry in self.entries.values() {
+            entry.notify(&self.store);
+        }
+    }
+}
+
+impl<R: Resource> fmt::Debug for Replica<R> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Replica")
+            .field("resource", &R::KEY)
+            .field("store", &self.store)
+            .field("entry_count", &self.entries.len())
+            .finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod minimal {
+    use std::future::Future;
+    use std::pin::pin;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
+    use std::task::{Context, Poll, Waker};
+
+    use super::*;
+    use crate::provider::{
+        BulkResult, Capabilities, DataError, DataProvider, FieldIdent, FilterOp, FilterValue,
+        GetListParams, GetListResult, MutationError, PaginationMode, Query, Resource, SortDir,
+        UpdatePatch, Window,
+    };
+
+    fn block_on<F: Future>(future: F) -> F::Output {
+        let mut future = pin!(future);
+        let mut cx = Context::from_waker(Waker::noop());
+        loop {
+            if let Poll::Ready(output) = future.as_mut().poll(&mut cx) {
+                return output;
+            }
+            std::thread::yield_now();
+        }
+    }
+
+    #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+    struct Item {
+        id: u64,
+        name: String,
+    }
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    enum ItemField {
+        Id,
+        Name,
+    }
+
+    impl FieldIdent for ItemField {
+        const COUNT: usize = 2;
+
+        fn index(self) -> usize {
+            self as usize
+        }
+
+        fn name(self) -> &'static str {
+            match self {
+                Self::Id => "id",
+                Self::Name => "name",
+            }
+        }
+    }
+
+    struct Items;
+
+    impl Resource for Items {
+        const KEY: &'static str = "items";
+        type Record = Item;
+        type Id = u64;
+        type Field = ItemField;
+        type CreatePayload = String;
+    }
+
+    struct StubProvider {
+        rows: Vec<Item>,
+        fetches: Mutex<Vec<(Option<String>, Window)>>,
+    }
+
+    impl StubProvider {
+        fn with_count(n: u64) -> Self {
+            let rows = (0..n)
+                .map(|id| Item {
+                    id,
+                    name: format!("item-{id}"),
+                })
+                .collect();
+            Self {
+                rows,
+                fetches: Mutex::new(Vec::new()),
+            }
+        }
+
+        fn recorded_fetches(&self) -> Vec<(Option<String>, Window)> {
+            self.fetches.lock().expect("lock").clone()
+        }
+    }
+
+    impl DataProvider for StubProvider {
+        fn capabilities(&self) -> Capabilities {
+            Capabilities {
+                pagination: PaginationMode::RandomAccess,
+                counting: true,
+                search: true,
+                ..Capabilities::minimal()
+            }
+        }
+
+        fn get_list<R: Resource>(
+            &self,
+            params: GetListParams<R>,
+        ) -> impl Future<Output = Result<GetListResult<R>, DataError>> + Send {
+            assert_eq!(R::KEY, Items::KEY);
+            self.fetches
+                .lock()
+                .expect("lock")
+                .push((params.query.search.clone(), params.window.clone()));
+            let filtered: Vec<Item> = match &params.query.search {
+                Some(term) => self
+                    .rows
+                    .iter()
+                    .filter(|r| r.name.contains(term.as_str()))
+                    .cloned()
+                    .collect(),
+                None => self.rows.clone(),
+            };
+            let total = filtered.len();
+            let slice: Vec<Item> = match params.window {
+                Window::Range { offset, len } => {
+                    filtered.into_iter().skip(offset).take(len).collect()
+                }
+                Window::Cursor { len, .. } => filtered.into_iter().take(len).collect(),
+            };
+            let items: Vec<R::Record> = slice
+                .into_iter()
+                .map(|item| {
+                    let json = serde_json::to_value(item).expect("serialize");
+                    serde_json::from_value(json).expect("deserialize")
+                })
+                .collect();
+            std::future::ready(Ok(GetListResult {
+                items,
+                total: Some(total),
+                next: None,
+            }))
+        }
+
+        fn get_one<R: Resource>(
+            &self,
+            _id: R::Id,
+        ) -> impl Future<Output = Result<R::Record, DataError>> + Send {
+            std::future::ready(Err(DataError::NotFound))
+        }
+
+        fn get_many<R: Resource>(
+            &self,
+            _ids: &[R::Id],
+        ) -> impl Future<Output = Result<Vec<R::Record>, DataError>> + Send {
+            std::future::ready(Ok(Vec::new()))
+        }
+
+        #[allow(clippy::unused_async_trait_impl)]
+        async fn create<R: Resource>(
+            &self,
+            _payload: &R::CreatePayload,
+        ) -> Result<R::Record, MutationError<R>> {
+            Err(DataError::unsupported("create").into())
+        }
+
+        #[allow(clippy::unused_async_trait_impl)]
+        async fn update<R: Resource>(
+            &self,
+            _id: R::Id,
+            _patch: &UpdatePatch<R>,
+            _previous: &R::Record,
+        ) -> Result<R::Record, MutationError<R>> {
+            Err(DataError::unsupported("update").into())
+        }
+
+        #[allow(clippy::unused_async_trait_impl)]
+        async fn delete<R: Resource>(
+            &self,
+            _id: R::Id,
+            _previous: &R::Record,
+        ) -> Result<(), MutationError<R>> {
+            Err(DataError::unsupported("delete").into())
+        }
+
+        #[allow(clippy::unused_async_trait_impl)]
+        async fn create_many<R: Resource>(
+            &self,
+            _payloads: &[R::CreatePayload],
+        ) -> Result<BulkResult<R, R::Record>, MutationError<R>> {
+            Err(DataError::unsupported("create_many").into())
+        }
+
+        #[allow(clippy::unused_async_trait_impl)]
+        async fn update_many<R: Resource>(
+            &self,
+            _ids: &[R::Id],
+            _patch: &UpdatePatch<R>,
+        ) -> Result<BulkResult<R, ()>, MutationError<R>> {
+            Err(DataError::unsupported("update_many").into())
+        }
+
+        #[allow(clippy::unused_async_trait_impl)]
+        async fn delete_many<R: Resource>(
+            &self,
+            _ids: &[R::Id],
+        ) -> Result<BulkResult<R, ()>, MutationError<R>> {
+            Err(DataError::unsupported("delete_many").into())
+        }
+    }
+
+    #[test]
+    fn missing_range_issues_single_fetch_and_notifies_after_install() {
+        let provider = StubProvider::with_count(300);
+        let mut replica = Replica::<Items>::new(|item| item.id);
+        let key = QueryKey::from_query(&Query::new());
+
+        // Warm 0..50 first.
+        let initial = block_on(replica.fetch_window(
+            key.clone(),
+            Window::Range { offset: 0, len: 50 },
+            &provider,
+        ))
+        .expect("initial fetch");
+        assert_eq!(initial, 1);
+
+        let notifications = Arc::new(AtomicUsize::new(0));
+        let saw_installed_in_observer = Arc::new(AtomicBool::new(false));
+        let n_ref = Arc::clone(&notifications);
+        let s_ref = Arc::clone(&saw_installed_in_observer);
+        replica.observe_entry(key.clone(), move |store, entry| {
+            n_ref.fetch_add(1, Ordering::SeqCst);
+            let row_200 = entry.row(200, store).and_then(Result::ok);
+            let row_249 = entry.row(249, store).and_then(Result::ok);
+            if row_200.as_deref().map(|r| r.id) == Some(200)
+                && row_249.as_deref().map(|r| r.id) == Some(249)
+            {
+                s_ref.store(true, Ordering::SeqCst);
+            }
+        });
+
+        // Demand 200..250 -> exactly one window fetch for the missing range.
+        let issued = block_on(replica.fetch_window(
+            key.clone(),
+            Window::Range {
+                offset: 200,
+                len: 50,
+            },
+            &provider,
+        ))
+        .expect("second fetch");
+        assert_eq!(issued, 1);
+        assert_eq!(notifications.load(Ordering::SeqCst), 1);
+        assert!(
+            saw_installed_in_observer.load(Ordering::SeqCst),
+            "records must be installed in store before observer notification"
+        );
+
+        let fetches = provider.recorded_fetches();
+        assert_eq!(fetches.len(), 2);
+        assert_eq!(
+            fetches[1].1,
+            Window::Range {
+                offset: 200,
+                len: 50
+            }
+        );
+
+        // Re-demanding an already loaded range issues zero fetches.
+        let duplicate = block_on(replica.fetch_window(
+            key,
+            Window::Range {
+                offset: 200,
+                len: 50,
+            },
+            &provider,
+        ))
+        .expect("loaded range");
+        assert_eq!(duplicate, 0);
+        assert_eq!(provider.recorded_fetches().len(), 2);
+    }
+
+    #[test]
+    fn in_flight_range_demand_is_deduplicated() {
+        let provider = StubProvider::with_count(300);
+        let mut replica = Replica::<Items>::new(|item| item.id);
+        let key = QueryKey::from_query(&Query::new());
+
+        let first = replica.plan_demand(
+            key.clone(),
+            Window::Range {
+                offset: 200,
+                len: 50,
+            },
+        );
+        assert_eq!(first.len(), 1);
+        assert_eq!(
+            first[0].window(),
+            &Window::Range {
+                offset: 200,
+                len: 50
+            }
+        );
+
+        // Demanding the same or overlapping range while in-flight issues no fetch.
+        let second = replica.plan_demand(
+            key.clone(),
+            Window::Range {
+                offset: 200,
+                len: 50,
+            },
+        );
+        assert!(second.is_empty());
+
+        let overlapping = replica.plan_demand(
+            key.clone(),
+            Window::Range {
+                offset: 210,
+                len: 30,
+            },
+        );
+        assert!(overlapping.is_empty());
+
+        // Rows are not marked loaded before the fetch installs.
+        assert!(!replica.entry(&key).expect("entry").is_row_loaded(200));
+
+        // Complete the in-flight ticket.
+        let result = block_on(provider.get_list(first[0].params()));
+        replica.complete_fetch(&first[0], result).expect("complete");
+        assert!(replica.entry(&key).expect("entry").is_row_loaded(200));
+        assert_eq!(replica.entry(&key).expect("entry").in_flight_count(), 0);
+    }
+
+    #[test]
+    fn distinct_search_terms_with_same_filter_and_sort_are_distinct_entries() {
+        let provider = StubProvider::with_count(30);
+        let mut replica = Replica::<Items>::new(|item| item.id);
+
+        let base = Query::<Items>::new()
+            .filter(ItemField::Id, FilterOp::Gte, FilterValue::I64(0))
+            .sort_by(ItemField::Name, SortDir::Asc);
+
+        let key_none = QueryKey::from_query(&base);
+        let key_a = QueryKey::from_query(&base.clone().search("item-1"));
+        let key_b = QueryKey::from_query(&base.search("item-2"));
+
+        assert_ne!(key_none, key_a);
+        assert_ne!(key_a, key_b);
+
+        block_on(replica.fetch_window(
+            key_a.clone(),
+            Window::Range { offset: 0, len: 5 },
+            &provider,
+        ))
+        .expect("fetch a");
+        block_on(replica.fetch_window(
+            key_b.clone(),
+            Window::Range { offset: 0, len: 3 },
+            &provider,
+        ))
+        .expect("fetch b");
+
+        assert_eq!(replica.entry_count(), 2);
+        let entry_a = replica.entry(&key_a).expect("entry a");
+        let entry_b = replica.entry(&key_b).expect("entry b");
+        assert_eq!(entry_a.loaded_len(), 5);
+        assert_eq!(entry_b.loaded_len(), 3);
+
+        // Each entry has its own window pointing at different records.
+        let first_a = entry_a.row(0, replica.store()).expect("row 0").expect("ok");
+        let first_b = entry_b.row(0, replica.store()).expect("row 0").expect("ok");
+        assert_eq!(first_a.name, "item-1");
+        assert_eq!(first_b.name, "item-2");
+    }
+
+    #[test]
+    fn per_record_drift_is_contained_and_sibling_records_stay_usable() {
+        let mut replica = Replica::<Items>::new(|item| item.id);
+        let key = QueryKey::from_query(&Query::new());
+        let tickets = replica.plan_demand(key.clone(), Window::Range { offset: 0, len: 3 });
+        assert_eq!(tickets.len(), 1);
+
+        replica.complete_fetch_with_drift(
+            &tickets[0],
+            vec![
+                (
+                    1,
+                    Ok(Item {
+                        id: 1,
+                        name: "alpha".to_owned(),
+                    }),
+                ),
+                (2, Err(DriftError::on_field("name", "invalid utf-8"))),
+                (
+                    3,
+                    Ok(Item {
+                        id: 3,
+                        name: "gamma".to_owned(),
+                    }),
+                ),
+            ],
+            Some(3),
+            None,
+        );
+
+        let entry = replica.entry(&key).expect("entry");
+        let row0 = entry.row(0, replica.store()).expect("row 0").expect("ok");
+        let row1 = entry
+            .row(1, replica.store())
+            .expect("row 1")
+            .expect_err("drift");
+        let row2 = entry.row(2, replica.store()).expect("row 2").expect("ok");
+
+        assert_eq!(row0.name, "alpha");
+        assert_eq!(row1.field(), Some("name"));
+        assert_eq!(row1.message(), "invalid utf-8");
+        assert_eq!(row2.name, "gamma");
+    }
+}
