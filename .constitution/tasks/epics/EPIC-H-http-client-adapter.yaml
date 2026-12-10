@@ -50,4 +50,32 @@ tickets:
         Then the header value is redacted
     flows: [flow-provider-contract-and-capabilities]
     certainty: assumed
-    status: planned
+    status: done
+closeout:
+  tickets_completed: [GA-H001]
+  tickets_deferred: []
+  points_completed: 3
+  spec_patches: []
+  changelog_entries:
+    - directory: tasks
+      type: added
+      text: "EPIC-H delivered ReqwestHttpClient in gpui-admin-core::provider::http implementing gpui_http_client::HttpClient on a dedicated gpui-admin-http Tokio runtime thread with bounded shutdown, retryable DataError::Transport classification, and secret header/URI redaction (RSK-10)."
+  candidate_terms: []
+  routed_upstream: []
+  follow_ups: []
+  code_decisions:
+    - summary: "ReqwestHttpClient creates and drops its single-threaded Tokio runtime exclusively on a dedicated gpui-admin-http OS thread, exiting via oneshot + Runtime::shutdown_timeout and joining on shutdown/Drop (skipping join if called on the runtime thread itself)."
+      kind: pattern
+      paths: [crates/gpui-admin-core/src/provider/http.rs]
+      commit: "b95a459"
+    - summary: "HttpClient::send wraps transport failures in anyhow::Error::new(DataError::Transport { retryable, source }) so callers can downcast directly or use into_data_error; timeouts, connect errors, body errors, and request-send errors are retryable while builder/redirect/decode/post-shutdown errors are non-retryable."
+      kind: contract_shape
+      paths:
+        - crates/gpui-admin-core/src/provider/http.rs
+        - crates/gpui-admin-core/src/provider/mod.rs
+      commit: "b95a459"
+    - summary: "ensure_rustls_crypto_provider installs rustls::crypto::ring::default_provider() once before building reqwest::Client (matching workspace rustls-no-provider + ring pin), and RedactedHeaders/redact_uri redact secret-classified headers and URI credentials/tokens in tracing output (RSK-10)."
+      kind: pattern
+      paths: [crates/gpui-admin-core/src/provider/http.rs]
+      commit: "b95a459"
+  settled: []
