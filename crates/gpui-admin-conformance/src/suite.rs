@@ -40,7 +40,7 @@ pub mod obligations {
     pub const MUTATION_UPDATE_SPARSE: &str = "mutation.update_sparse";
     /// Updating an absent id is `MutationError::Data(NotFound)`.
     pub const MUTATION_UPDATE_MISSING: &str = "mutation.update_missing";
-    /// A stale `previous` conflicts iff `conditional_update` is declared.
+    /// A stale `previous` (update or delete) conflicts iff `conditional_update` is declared.
     pub const CAPABILITY_CONDITIONAL_UPDATE: &str = "capability.conditional_update";
     /// `delete` removes the Record; deleting again is `NotFound`.
     pub const MUTATION_DELETE: &str = "mutation.delete";
@@ -713,36 +713,53 @@ async fn check_conditional<P: DataProvider>(
     caps: Capabilities,
     seeded: &[WidgetRecord],
 ) -> Result<(), Violation> {
-    let target = &seeded[1];
-    let stale = (
-        target.0,
-        target.1.clone(),
-        target.2 + 1000,
-        target.3.clone(),
-    );
-    let patch =
+    let id = seeded[1].0;
+    let loaded = provider
+        .get_one::<Widgets>(id)
+        .await
+        .map_err(|e| violation(e, "Ok(record)"))?;
+    let first =
+        UpdatePatch::<Widgets>::new().with(WidgetField::Name, FilterValue::Text("first".into()));
+    let current = provider
+        .update::<Widgets>(id, &first, &loaded)
+        .await
+        .map_err(|e| violation(e, "Ok(updated) for a fresh previous"))?;
+
+    let raced =
         UpdatePatch::<Widgets>::new().with(WidgetField::Name, FilterValue::Text("raced".into()));
-    let outcome = provider.update::<Widgets>(target.0, &patch, &stale).await;
+    let update = provider.update::<Widgets>(id, &raced, &loaded).await;
     if caps.conditional_update {
-        if !matches!(outcome, Err(MutationError::Conflict)) {
+        if !matches!(update, Err(MutationError::Conflict)) {
             return Err(violation(
-                outcome,
-                "Err(Conflict) for a stale previous (conditional_update declared)",
+                update,
+                "update: Err(Conflict) for a stale previous (conditional_update declared)",
+            ));
+        }
+        let delete = provider.delete::<Widgets>(id, &loaded).await;
+        if !matches!(delete, Err(MutationError::Conflict)) {
+            return Err(violation(
+                delete,
+                "delete: Err(Conflict) for a stale previous (conditional_update declared)",
             ));
         }
         let stored = provider
-            .get_one::<Widgets>(target.0)
+            .get_one::<Widgets>(id)
             .await
-            .map_err(|e| violation(e, target))?;
-        ensure("record after conflict", stored, target.clone())
+            .map_err(|e| violation(e, &current))?;
+        ensure("record after conflicts", stored, current)
     } else {
-        match outcome {
-            Ok(_) => Ok(()),
-            other => Err(violation(
-                other,
-                "Ok(updated) for a stale previous (conditional_update not declared)",
-            )),
+        if let Err(e) = update {
+            return Err(violation(
+                e,
+                "update: Ok(updated) for a stale previous (conditional_update not declared)",
+            ));
         }
+        provider.delete::<Widgets>(id, &loaded).await.map_err(|e| {
+            violation(
+                e,
+                "delete: Ok(()) for a stale previous (conditional_update not declared)",
+            )
+        })
     }
 }
 
