@@ -1,53 +1,13 @@
-//! Hand-written `Resource` and `FieldIdent` implementations for the tracer
-//! `Users` resource, plus its `MockResource` binding.
+//! Derived `Resource` and `FieldIdent` re-exports for the tracer `Users`
+//! resource (GA-F002), plus its `MockResource` binding.
 
 use gpui_admin_conformance::mock::MockResource;
-use gpui_admin_core::provider::{FieldIdent, FilterValue, Resource, UpdatePatch};
+use gpui_admin_core::provider::{FilterValue, UpdatePatch};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+pub use super::schema::user::{CreateUser, Users};
 use super::schema::user::{User, UserField, UserStatus};
-
-/// Marker type for the tracer `users` Resource.
-pub struct Users;
-
-/// Payload for creating a `User` — excludes server-owned `id` and `created_at`.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct CreateUser {
-    pub org_id: Uuid,
-    pub name: String,
-    pub email: String,
-    pub status: UserStatus,
-    pub last_seen_at: Option<OffsetDateTime>,
-}
-
-impl FieldIdent for UserField {
-    const COUNT: usize = 7;
-
-    fn index(self) -> usize {
-        self as usize
-    }
-
-    fn name(self) -> &'static str {
-        match self {
-            Self::Id => "id",
-            Self::OrgId => "org_id",
-            Self::Name => "name",
-            Self::Email => "email",
-            Self::Status => "status",
-            Self::LastSeenAt => "last_seen_at",
-            Self::CreatedAt => "created_at",
-        }
-    }
-}
-
-impl Resource for Users {
-    const KEY: &'static str = "users";
-    type Record = User;
-    type Id = Uuid;
-    type Field = UserField;
-    type CreatePayload = CreateUser;
-}
 
 /// Applies a sparse [`UpdatePatch`] onto a baseline [`User`] record.
 pub fn apply_user_patch(

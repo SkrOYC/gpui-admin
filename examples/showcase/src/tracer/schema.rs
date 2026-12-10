@@ -1,8 +1,11 @@
-//! Hand-written Snapshot exemplar for the tracer `User` resource.
+//! Committed format-2 Schema Snapshot for the tracer `User` resource.
 //!
-//! No derivation macros are used in EPIC-M; this file matches the normative
-//! `schema.rs` shape emitted by `gpui-admin snapshot` (see
-//! `crates/gpui-admin-cli/tests/fixtures/equivalence/snapshots/showcase_api.snap`).
+//! Derivation macros (`gpui-admin-macros`) synthesize `Users`, `CreateUser`,
+//! `FieldIdent`, `Resource`, `UserField::ALL`, and `DerivedResource` directly
+//! from these committed Snapshot tokens (ADR-001, GA-F002).
+
+/// Snapshot format marker checked at derivation time.
+pub const SNAPSHOT_FORMAT: u32 = 2;
 
 /// Logical kind of a Snapshot field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -14,6 +17,7 @@ pub enum FieldKind {
 }
 
 /// Resource `users`.
+#[gpui_admin_macros::resource_snapshot(format = 2, key = "users", resource = Users)]
 pub mod user {
     use super::FieldKind;
 
@@ -77,19 +81,6 @@ pub mod user {
         Status,
         LastSeenAt,
         CreatedAt,
-    }
-
-    impl UserField {
-        /// Every field in Snapshot canonical order.
-        pub const ALL: [Self; 7] = [
-            Self::Id,
-            Self::OrgId,
-            Self::Name,
-            Self::Email,
-            Self::Status,
-            Self::LastSeenAt,
-            Self::CreatedAt,
-        ];
     }
 
     /// One metadata row per Field.
