@@ -5,6 +5,7 @@
 
 use std::time::Duration;
 
+use postgres::config::SslMode;
 use postgres::{Client, Config, NoTls};
 
 use super::{Error, is_server_default};
@@ -72,6 +73,14 @@ pub(crate) fn config(url: Option<&str>) -> Result<Config, Error> {
             if let Some(password) = env("PGPASSWORD") {
                 config.password(password);
             }
+            if let Some(mode) = env("PGSSLMODE") {
+                config.ssl_mode(match mode.as_str() {
+                    "disable" => SslMode::Disable,
+                    "allow" | "prefer" => SslMode::Prefer,
+                    "require" | "verify-ca" | "verify-full" => SslMode::Require,
+                    _ => return Err(Error::Usage(format!("invalid PGSSLMODE {mode:?}"))),
+                });
+            }
             config
         }
     };
@@ -83,9 +92,14 @@ pub(crate) fn config(url: Option<&str>) -> Result<Config, Error> {
 
 /// Reads `schema` through `config` into a Snapshot.
 pub(crate) fn introspect(config: &Config, schema: &str) -> Result<Snapshot, Error> {
-    let mut client = config
-        .connect(NoTls)
-        .map_err(|e| Error::Source(format!("cannot connect to PostgreSQL: {e}")))?;
+    let mut client = config.connect(NoTls).map_err(|e| {
+        let hint = if config.get_ssl_mode() == SslMode::Require {
+            " (TLS is not supported yet; sslmode=require refuses a plaintext connection)"
+        } else {
+            ""
+        };
+        Error::Source(format!("cannot connect to PostgreSQL: {e}{hint}"))
+    })?;
     read(&mut client, schema)
 }
 
@@ -292,6 +306,18 @@ mod tests {
     fn unreachable_source_is_a_source_error() {
         let config = config(Some("postgres://nobody@127.0.0.1:1/none?connect_timeout=1"))
             .unwrap_or_else(|e| panic!("{e}"));
+        assert!(matches!(
+            introspect(&config, "public"),
+            Err(super::Error::Source(_))
+        ));
+    }
+
+    #[test]
+    fn required_tls_is_never_downgraded() {
+        let config = config(Some(
+            "postgres://nobody@127.0.0.1:5432/none?sslmode=require&connect_timeout=1",
+        ))
+        .unwrap_or_else(|e| panic!("{e}"));
         assert!(matches!(
             introspect(&config, "public"),
             Err(super::Error::Source(_))
