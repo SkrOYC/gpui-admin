@@ -496,7 +496,7 @@ mod tests {
             .iter()
             .map(|f| (f.name.as_str(), f.nullable))
             .collect();
-        assert_eq!(fields, [("label", false), ("id", false)]);
+        assert_eq!(fields, [("id", false), ("label", false)]);
     }
 
     #[test]
