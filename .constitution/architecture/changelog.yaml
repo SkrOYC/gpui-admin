@@ -1,4 +1,11 @@
 entries:
+  - version: v0.3.1
+    date: 2026-12-10
+    changed:
+      - "flow-mutation-lifecycle, Draft chapter: a Draft clears on save only when the Backend confirms the change; save marks it submitted, revocation returns it to active, a rejection keeps it, and a crash restores it (operator ruling T3 in reports/2026-12-10-interview-techspec.md). No scope or boundary change."
+    upstream:
+      prd: v0.3.0
+    by: patch-lane
   - version: v0.3.0
     date: 2026-12-10
     added:

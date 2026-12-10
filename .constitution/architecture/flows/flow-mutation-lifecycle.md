@@ -68,7 +68,7 @@ Every validation layer fails soft at its own field, and the input is preserved. 
 
 **Absorbed from:** `flow-draft-persistence`.
 
-This chapter is outside the mutation lifecycle. A Draft is operator input persisted locally. It is never dispatched. It never crosses the Provider Gateway. It meets Backend truth only at restoration, through the mid-edit drift warning (CAP-023). Confirmed save and explicit discard are the only clears, and the clear happens as those acts begin, not as a lifecycle state.
+This chapter is outside the mutation lifecycle. A Draft is operator input persisted locally. It is never dispatched. It never crosses the Provider Gateway. It meets Backend truth only at restoration, through the mid-edit drift warning (CAP-023). Backend-confirmed save and explicit discard are the only clears (ruling T3, `reports/2026-12-10-interview-techspec.md`). Discard clears at once. Save marks the Draft submitted and persists it immediately; the Draft is deleted only when the Backend confirms the change; revocation in the Undo Window returns it to active; a rejection keeps it. After a crash a submitted Draft restores, and it is deleted silently when Backend truth already equals it. A crash inside the Undo Window therefore never loses typed input.
 
 ```mermaid
 sequenceDiagram
@@ -102,8 +102,11 @@ sequenceDiagram
         end
     end
 
-    O->>R6: confirm save (enters the Mutation lifecycle chapter) / explicit discard
-    R6->>R9: clear Draft
+    O->>R6: confirm save (enters the Mutation lifecycle chapter)
+    R6->>R9: mark Draft submitted (persisted immediately)
+    Note over R6,R9: Backend confirms → delete Draft · revoke → Draft active again · rejection → Draft kept
+    O->>R6: or explicit discard
+    R6->>R9: delete Draft
 ```
 
 ### Failure path — drafts
