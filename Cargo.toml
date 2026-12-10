@@ -27,7 +27,7 @@ authors = ["gpui-admin contributors"]
 # crate names. Every row is registry-resolved: no family member needs an
 # unreleased git rev at this freeze. Refreeze all rows together in one PR.
 gpui = { package = "gpui-pre", version = "=0.3.16" }
-gpui_platform = { package = "gpui-pre-platform", version = "=0.3.16" }
+gpui_platform = { package = "gpui-pre-platform", version = "=0.3.16", features = ["x11", "wayland"] }
 gpui_http_client = { package = "gpui-pre-http-client", version = "=0.3.16" }
 gpui-component = "=0.13.0"
 
