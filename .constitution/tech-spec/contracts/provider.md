@@ -24,7 +24,7 @@ Sparse update: dirty fields and their new values. Produced by form dirty-trackin
 
 ### Query
 
-Typed query. Fields: `filters` (`FilterClause`: `field`, `op`, `value`), `search` (`Option<String>`, distinct from filters), `sort` (field plus `SortDir`), `extension` (opaque per-Provider JSON). `FilterOp` is `Eq`, `Neq`, `In`, `Gt`, `Gte`, `Lt`, `Lte`, `Contains`, `IsNull`, `IsNotNull`. `SortDir` is `Asc` or `Desc`. `FilterValue` carries the typed scalars in the Rust block, including exact `Decimal` (never routed through `F64`). An unsupported operator is `DataError::UnsupportedQuery`.
+Typed query. Fields: `filters` (`FilterClause`: `field`, `op`, `value`), `search` (`Option<String>`, distinct from filters), `sort` (field plus `SortDir`), `extension` (opaque per-Provider JSON). `FilterOp` is `Eq`, `Neq`, `In`, `Gt`, `Gte`, `Lt`, `Lte`, `Contains`, `IsNull`, `IsNotNull`. `SortDir` is `Asc` or `Desc`. `FilterValue` carries the typed scalars in the Rust block, including exact `Decimal` (never routed through `F64`). `FilterValue`'s exact `Decimal` is `rust_decimal::Decimal`, its `Uuid` is `uuid::Uuid`, and its `TimestampAware` instant is `time::OffsetDateTime`, at the `stack.yaml` pins. An unsupported operator is `DataError::UnsupportedQuery`.
 
 ### Window and cursor
 
@@ -123,8 +123,8 @@ pub struct FilterClause<R: Resource> {
 }
 
 pub enum FilterValue {
-    /* Bool, I32, I64, F64, Decimal(exact — never routed through F64),
-       Text, Date, Time, TimestampNaive, TimestampAware(instant), Uuid,
+    /* Bool, I32, I64, F64, Decimal(rust_decimal::Decimal, exact — never routed through F64),
+       Text, Date, Time, TimestampNaive, TimestampAware(time::OffsetDateTime), Uuid(uuid::Uuid),
        List(Vec<FilterValue>), ... */
 }
 // Exact-decimal scalars exist because money corrupted through binary floats is

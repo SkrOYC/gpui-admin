@@ -21,7 +21,7 @@ Typed `Query<R>` serializes losslessly using snapshot-canonical field names (`Fi
 
 Delimiter rule: the delimiters themselves (`:`, `,`, `&`, `=`) are always literal structure; any occurrence of one of them *inside* a value (or inside a `<record-id>` path segment) is RFC 3986 percent-encoded (`%3A`, `%2C`, `%26`, `%3D`). List values are percent-encoded the same way — no backslash-style escaping exists in this grammar. Decoding is therefore unambiguous.
 
-Percent-encoding per RFC 3986 applies to values; field names are already identifier-safe. Decimal values serialize exactly (never through binary floats).
+Percent-encoding per RFC 3986 applies to values; field names are already identifier-safe. `rust_decimal::Decimal` values serialize exactly (never through binary floats).
 
 ## Behavioral guarantees
 

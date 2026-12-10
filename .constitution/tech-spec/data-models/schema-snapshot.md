@@ -13,7 +13,7 @@ The committed, machine-owned capture of external Schema Source truth. The single
 3. **`server_owned` classification** drives `CreatePayload` generation — server-defaulted/generated Fields never appear in create forms (mutation-lifecycle flow).
 4. **Relations reference target keys** resolved against registered Resources at boot (CAP-402); the Snapshot itself never fails on unknown targets (capture must succeed on partial selections).
 5. **Weak-truth conservatism:** where the source understates (OpenAPI without nullability), the frontend captures the *safer* reading and the Scaffolder marks the inferred default visibly for Adopter review.
-6. **Type-faithful kinds (format 2):** temporal kinds are captured distinctly (`TimestampNaive` vs `TimestampAware`, `Date`, `Time`) so rendering never fabricates zone conversions; exact numerics are captured as `Decimal`, never routed through binary floats.
+6. **Type-faithful kinds (format 2):** temporal kinds are captured distinctly (`TimestampNaive` vs `TimestampAware`, `Date`, `Time`) so rendering never fabricates zone conversions; exact numerics are captured as `Decimal`, never routed through binary floats. The Rust types in the exemplar are `uuid::Uuid`, `time::OffsetDateTime` (TimestampAware), and `rust_decimal::Decimal`. Pins and features are the `stack.yaml` scalar baseline.
 7. **Structural patterns are advisory:** Junction candidates and self-referencing relation flags inform Scaffolder inference and rendering cues but bind nothing until an Adopter declaration uses them.
 
 ## Migration notes
@@ -51,7 +51,7 @@ pub mod user {
         pub email: String,                        // NOT NULL, UNIQUE
         pub status: UserStatus,                   // enum type, NOT NULL
         pub last_seen_at: Option<time::OffsetDateTime>, // nullable; kind: TimestampAware
-        pub balance: Option<Decimal>,             // nullable; kind: Decimal (exact)
+        pub balance: Option<rust_decimal::Decimal>, // nullable; kind: Decimal (exact)
         pub created_at: time::OffsetDateTime,     // server-owned; kind: TimestampAware
     }
 

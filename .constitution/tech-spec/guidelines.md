@@ -166,7 +166,7 @@ verification_commands:
     exists: true
 layout:
   - path: Cargo.toml
-    purpose: "Workspace root: members, [workspace.dependencies], [workspace.lints], shared metadata."
+    purpose: "Workspace root: members, [workspace.dependencies] (EPIC-P adds the uuid, time, and rust_decimal baseline), [workspace.lints], shared metadata."
   - path: Cargo.lock
     purpose: "Committed lockfile. Compatibility Policy section 2 and hermetic builds."
   - path: rust-toolchain.toml
@@ -329,6 +329,8 @@ gpui-admin/
 
 **Dependency direction (enforced by crate graph):** `cli` and `conformance` never depend on `ui`; `core` depends on the gpui substrate but never on `gpui-component`; `provider-supabase` (and the `conformance` harness) depend on `core`'s public contracts plus the injected-`HttpClient` trait source solely to name/implement it (ADR-003; source verdict per ADR-011's re-pin ticket) — no other substrate privilege, keeping first-party Providers unprivileged (CAP-603/604); `macros` is a dependency of the Adopter's app crate, not of `core`. The substrate family is git-tracked at frozen revs (ADR-011); CI fails any manifest introducing an unfrozen or out-of-family git reference. Hermeticity discipline (NFC-11) is upheld via committed lockfile + `cargo vendor`, not via registry-only sourcing.
 
+**Scalar baseline.** `uuid`, `time`, and `rust_decimal` are workspace dependencies (`tech-spec/stack.yaml`). The Snapshot exemplar and Provider `FilterValue` share them: `uuid::Uuid`, `time::OffsetDateTime`, and `rust_decimal::Decimal`. Direct requirements: `uuid` 1.23.4 with feature `serde` (not `v4`); `time` 0.3.55 with feature `serde` (not `formatting` or `parsing`); `rust_decimal` 1.43.0 at default features `serde` and `std`, which serialize `Decimal` as a string, and not `serde-float`. EPIC-P adds these three to `[workspace.dependencies]` and `Cargo.lock`. No later epic edits a manifest or `Cargo.lock`. `uuid` 1.23.4 is already the transitive lock. `time` and `rust_decimal` are not in the lockfile yet. `std::time::Duration` in the object-store and builder companions is the standard library, not the `time` crate.
+
 ## Developer Environment
 
 A reproducible [devenv](https://devenv.sh) (Nix) shell provides the pinned Rust 1.95.0 toolchain and GPUI's native build dependencies — `wayland`, `libxkbcommon`, the xorg libs, `vulkan-loader`, `fontconfig`, and `freetype` on Linux; system frameworks on macOS. `rust-toolchain.toml` is the source of truth for non-Nix contributors — their local `rustup` selects `1.95.0` automatically; CI pins the same `1.95.0` explicitly in `ci.yml`, kept in lockstep with this file and `devenv.nix`. Enter with `devenv shell`; the `ci` script runs the full local gate (fmt, clippy `-D warnings`, build, test). CI runners are not under devenv and install the equivalent system libraries via `apt` on the Linux lane.
@@ -367,7 +369,7 @@ Moved here from `stack.md` (the bill of materials and ADRs hold the pins and the
 - **Release:** `release-plz` for versioning and publishing the crate family; `Cargo.lock` is committed at the workspace root.
 - **License:** `MIT` (operator decision, 2026-07-10; supersedes the earlier `MIT OR Apache-2.0`). MIT is compatible with the Apache-2.0-licensed substrate.
 
-Pins were verified against crates.io and upstream source on 2026-07-09; substrate sourcing was re-decided on 2026-08-21 (ADR-011: git-frozen revs). Entries marked pin-at-planning in `stack.yaml` (ICU4X family, `keyring`, `rust_decimal`) are committed when their ticket chooses a version, not invented in the spec. The versions `stack.yaml` records for the substrate family are the ones `Cargo.lock` locks today; ADR-011's git revs are not in the lockfile yet.
+Pins were verified against crates.io and upstream source on 2026-07-09; substrate sourcing was re-decided on 2026-08-21 (ADR-011: git-frozen revs). The scalar baseline was checked against crates.io and `Cargo.lock` on 2026-12-10 (`uuid` 1.23.4, `time` 0.3.55, `rust_decimal` 1.43.0). Entries still marked pin-at-planning in `stack.yaml` are the ICU4X family and `keyring` (D-Q3). Their versions are committed when a later ticket chooses one, not invented here. The versions `stack.yaml` records for the substrate family are the ones `Cargo.lock` locks today; ADR-011's git revs are not in the lockfile yet.
 
 ## Coding Standards
 

@@ -1,4 +1,15 @@
 entries:
+  - version: v0.3.4
+    date: 2026-12-10
+    added:
+      - "uuid 1.23.4 and time 0.3.55 on the bill of materials. uuid is the record id (Snapshot exemplar User.id and User.org_id, Provider FilterValue Uuid). The direct requirement is 1.23.4 with feature serde, default std left on. v4 is not enabled: the exemplar and the contract carry Uuid values and do not generate them. Cargo.lock already locks 1.23.4 transitively (gpui 0.2.2 requires uuid ^1.1.2 with v4, v5, v7, and serde; gpui-component 0.5.1 requires uuid ^1.10). crates.io latest stable on 2026-12-10 is 1.29.3 (edition 2021, rust-version 1.89.0). It is not the pin, because a different version contradicts the lockfile and TS-004 would be an error. 1.23.4 is edition 2021, rust-version 1.85.0, within workspace rust-version 1.95.0 and edition 2024. Certainty is settled by Cargo.lock. time is the aware timestamp (time::OffsetDateTime for TimestampAware). The direct requirement is 0.3.55 with feature serde. formatting, parsing, serde-human-readable, serde-well-known, and macros are not enabled: the exemplar does not format timestamps, and presentation formatting stays the ICU4X row. Edition 2024, rust-version 1.88.0. This is not std::time. Not in Cargo.lock. Certainty stays assumed until EPIC-P lands it."
+    changed:
+      - "rust_decimal moves from *(pin at planning)* to 1.43.0. Exact Decimal for the Snapshot exemplar (rust_decimal::Decimal), Provider FilterValue, and form parsing (CAP-312). Default features serde and std. Without serde-float, Serialize for Decimal writes a string. serde-float, serde-with-float, serde-with-str, macros, and db-postgres are not enabled. Edition 2021, rust-version 1.67.1. serde ^1.0 matches workspace serde 1.0.228. gpui-component 0.5.1 optional feature decimal depends on rust_decimal ^1.37.0 with default features, which 1.43.0 satisfies; this pin does not enable that feature. Not in Cargo.lock. Certainty stays assumed until EPIC-P lands it. D-Q3's assignment of this pin to GA-E001 is superseded for rust_decimal (reports/2026-12-09-interview-realign.md, Addendum 2). EPIC-P owns the scalar baseline and is the only epic that edits a manifest or Cargo.lock. ICU4X and keyring stay *(pin at planning)*."
+      - "Guidelines name the scalar baseline and no longer list rust_decimal as pin-at-planning. The Cargo.toml layout purpose names the baseline EPIC-P adds. Compatibility policy section 1 records the same baseline. The Snapshot exemplar balance field is rust_decimal::Decimal. Provider FilterValue, the builder FieldValue mirror, and the deep-link sentence name uuid::Uuid, time::OffsetDateTime, and rust_decimal::Decimal. No new ADR. The crates were already the exemplar and the contract, and a commodity version is cheap to reverse under compatibility policy section 2, so there is no second design. No product-scope change and no boundary change. provider/mod.rs and the snapshot emitter do not exist yet, and no consumer has used the pin, so compatibility policy section 3 owes no migration note."
+    by: patch-lane
+    upstream:
+      prd: v0.2.2
+      architecture: v0.2.4
   - version: v0.3.3
     date: 2026-12-10
     fixed:

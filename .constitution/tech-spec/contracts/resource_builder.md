@@ -133,7 +133,7 @@ pub struct Projection<R: Resource> { _marker: std::marker::PhantomData<R> }
 /// degrade to reference-as-text inputs (CAP-608).
 pub enum Widget { Text, TextArea, Number, DecimalNumber, Switch, Date, DateTime, Time, Password, Email, Url, EnumSelect, RelationSelect, RichText, Markdown, FileUpload, ImageUpload }
 
-pub enum FieldValue { /* typed scalar mirror of FilterValue */ }
+pub enum FieldValue { /* typed scalar mirror of FilterValue, including rust_decimal::Decimal, uuid::Uuid, and time::OffsetDateTime */ }
 pub struct CustomWidgetFactory<R: Resource> { _marker: std::marker::PhantomData<R> }
 
 /// Built declaration; registered at startup. Registration set is boot-asserted

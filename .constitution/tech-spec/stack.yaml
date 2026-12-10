@@ -264,13 +264,44 @@ bill_of_materials:
       ref: Cargo.lock
       version: "0.2.37"
       date: 2026-12-09
+  - name: uuid
+    role: library
+    version: "1.23.4"
+    ecosystem: cargo
+    justification: "Record ids. The Snapshot exemplar uses uuid::Uuid for User.id and User.org_id, and Provider FilterValue has a Uuid variant. The User struct derives serde::Serialize and serde::Deserialize, so the direct requirement enables feature serde and keeps default feature std. Feature v4 is not enabled on that requirement: the exemplar and the contract carry Uuid values and do not generate them. gpui 0.2.2 depends on uuid ^1.1.2 with features v4, v5, v7, and serde, and gpui-component 0.5.1 depends on uuid ^1.10. Cargo.lock already locks 1.23.4, so this pin matches it. crates.io latest stable on 2026-12-10 is 1.29.3 (edition 2021, rust-version 1.89.0, not yanked). It also satisfies those requirements, and it is not the pin, because a version other than 1.23.4 contradicts Cargo.lock. 1.23.4 is edition 2021 and rust-version 1.85.0, which builds as a dependency of the workspace edition 2024 crate on rust-version 1.95.0. EPIC-P adds the direct workspace dependency at this version. No later epic edits a manifest or Cargo.lock."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: Cargo.lock
+      version: "1.23.4"
+      date: 2026-12-10
+      note: "Transitive lockfile package via gpui 0.2.2. Its lockfile dependency list includes serde_core, so feature serde is already resolved. crates.io index uu/id/uuid and the published Cargo.toml, checked 2026-12-10: 1.23.4, edition 2021, rust-version 1.85.0, default features [std], feature serde, feature v4, not yanked. Latest stable 1.29.3 is not the pin."
+  - name: time
+    role: library
+    version: "0.3.55"
+    ecosystem: cargo
+    justification: "Aware timestamps. The Snapshot exemplar uses time::OffsetDateTime for TimestampAware fields (last_seen_at, created_at), and Provider FilterValue's TimestampAware variant is that type. The User derive needs Serialize and Deserialize on OffsetDateTime, which feature serde provides (numeric tuple form). formatting, parsing, serde-human-readable, serde-well-known, and macros are not enabled: the exemplar does not format timestamps, and presentation formatting stays the ICU4X pin-at-planning row. This is the time crate, not std::time. Edition 2024, rust-version 1.88.0, within workspace rust-version 1.95.0. serde_core ^1.0.220 matches the locked serde_core 1.0.228. Absent from Cargo.toml and Cargo.lock. The direct requirement is version 0.3.55 with feature serde, default features left on. EPIC-P adds it. No later epic edits a manifest or Cargo.lock."
+    certainty: assumed
+    evidence:
+      kind: external
+      ref: https://crates.io/crates/time/0.3.55
+      version: "0.3.55"
+      date: 2026-12-10
+      note: "crates.io index ti/me/time and the published Cargo.toml, checked 2026-12-10. Latest stable, published 2026-08-01, not yanked. Edition 2024, rust-version 1.88.0. Feature serde implements Serialize and Deserialize for OffsetDateTime. formatting and parsing are separate and are not required."
+    assumption: "The version is chosen and is not in Cargo.lock, so the pin is not settled by the lockfile. EPIC-P adds time 0.3.55 to the workspace manifest and Cargo.lock. TS-004 and DRV-003 remain until that entry matches this version."
   - name: rust_decimal
     role: library
-    version: "*(pin at planning)*"
+    version: "1.43.0"
     ecosystem: cargo
-    justification: "Exact-decimal scalar behind FieldKind::Decimal (CAP-312): money is never routed through binary floats. Snapshot types, FilterValue, and form parsing share it."
+    justification: "Exact-decimal scalar behind FieldKind::Decimal (CAP-312). The Snapshot exemplar's balance field is rust_decimal::Decimal, Provider FilterValue's Decimal variant is that type, and form parsing shares it. Money is never routed through binary floats. Default features are serde and std. Without serde-float, Serialize for Decimal writes a string. serde-float, serde-with-float, serde-with-str, macros, and db-postgres are not enabled: the exemplar and the Provider contract do not need them, and serde-float serializes through f64. Edition 2021, rust-version 1.67.1, within workspace rust-version 1.95.0 and edition 2024. serde ^1.0 matches workspace serde 1.0.228. num-traits 0.2.19 and arrayvec 0.7.8 already in Cargo.lock satisfy its required deps. gpui-component 0.5.1 optional feature decimal depends on rust_decimal ^1.37.0 with default features, which 1.43.0 satisfies; this pin does not enable that feature. Absent from Cargo.toml and Cargo.lock. The direct requirement is version 1.43.0 with default features. EPIC-P adds it. No later epic edits a manifest or Cargo.lock."
     certainty: assumed
-    assumption: "stack.md marks rust_decimal *(pin at planning)*. It is not in Cargo.toml or Cargo.lock. The version stays unpinned until that ticket chooses one."
+    evidence:
+      kind: external
+      ref: https://crates.io/crates/rust_decimal/1.43.0
+      version: "1.43.0"
+      date: 2026-12-10
+      note: "crates.io index ru/st/rust_decimal and the published Cargo.toml, checked 2026-12-10. Latest stable, published 2026-09-02, not yanked. Edition 2021, rust-version 1.67.1. Default features serde and std. src/serde.rs serializes Decimal as a string when serde-float is off."
+    assumption: "The version is chosen and is not in Cargo.lock, so the pin is not settled by the lockfile. EPIC-P adds rust_decimal 1.43.0 to the workspace manifest and Cargo.lock. TS-004 and DRV-003 remain until that entry matches this version. D-Q3 left this pin to GA-E001; Addendum 2 of reports/2026-12-09-interview-realign.md supersedes that for rust_decimal. ICU4X and keyring stay *(pin at planning)*."
   - name: "#[gpui::test] + TestAppContext"
     role: testing
     version: "(with gpui)"
@@ -355,7 +386,7 @@ bill_of_materials:
     certainty: assumed
     assumption: "devenv.nix is in the repo and pins Rust 1.95.0, but the devenv program itself has no version pin. The devenv binary is not on PATH here, so the shell is not a verification command."
 compatibility_policy:
-  pinning: "1. Substrate family (gpui, gpui-platform, gpui_macros, gpui-component, gpui-base): git-tracked at lockfile-frozen revs, dual-location manifests (ADR-011). Upgrades are deliberate, reviewed acts: one PR refreezing all revs together and re-exercising the tracer-bullet seams. Publishes gate on upstream registry releases satisfying declared fallback versions, after a CI lane verifies registry-only resolution. Never floated, never auto-bumped (RSK-02). 2. Commodity crates: caret ranges plus a committed Cargo.lock. Renovate-style bumps are allowed when CI is green. 3. Public API SemVer: pre-1.0, minor means breaking (documented plainly in the README). The Provider contract and builder surface are the compatibility-critical APIs: any change to either requires the paired Conformance Suite change (RSK-07) and a migration note in the release notes. 4. Snapshot format versioning: schema.rs output carries a format marker; the derivation engine rejects Snapshots from an incompatible CLI generation with a re-run capture message. CLI and library versions may drift, but never silently. 5. Layout persistence: versioned JSON (data-models/workspace-layout.md migration rules); unknown versions or panels restore via the total-restoration rule (RSK-08), never crash. The Rust toolchain is pinned at 1.95.0 in rust-toolchain.toml and mirrored by hand in ci.yml and devenv.nix. The bill of materials records the versions Cargo.lock locks today. Those are still the registry exact pins gpui 0.2.2, gpui-component 0.5.1, and gpui_http_client 0.2.2. ADR-011's git rev-freeze is the policy and is not yet applied in Cargo.toml."
+  pinning: "1. Substrate family (gpui, gpui-platform, gpui_macros, gpui-component, gpui-base): git-tracked at lockfile-frozen revs, dual-location manifests (ADR-011). Upgrades are deliberate, reviewed acts: one PR refreezing all revs together and re-exercising the tracer-bullet seams. Publishes gate on upstream registry releases satisfying declared fallback versions, after a CI lane verifies registry-only resolution. Never floated, never auto-bumped (RSK-02). 2. Commodity crates: caret ranges plus a committed Cargo.lock. Renovate-style bumps are allowed when CI is green. 3. Public API SemVer: pre-1.0, minor means breaking (documented plainly in the README). The Provider contract and builder surface are the compatibility-critical APIs: any change to either requires the paired Conformance Suite change (RSK-07) and a migration note in the release notes. 4. Snapshot format versioning: schema.rs output carries a format marker; the derivation engine rejects Snapshots from an incompatible CLI generation with a re-run capture message. CLI and library versions may drift, but never silently. 5. Layout persistence: versioned JSON (data-models/workspace-layout.md migration rules); unknown versions or panels restore via the total-restoration rule (RSK-08), never crash. The Rust toolchain is pinned at 1.95.0 in rust-toolchain.toml and mirrored by hand in ci.yml and devenv.nix. The bill of materials records the versions Cargo.lock locks today, except time 0.3.55 and rust_decimal 1.43.0, which are pinned ahead of the lockfile until EPIC-P lands them, and the *(pin at planning)* rows. The locked substrate versions are still the registry exact pins gpui 0.2.2, gpui-component 0.5.1, and gpui_http_client 0.2.2. ADR-011's git rev-freeze is the policy and is not yet applied in Cargo.toml. Shared scalar baseline, commodity crates under section 2: uuid 1.23.4, time 0.3.55, and rust_decimal 1.43.0, for the Snapshot exemplar and Provider FilterValue. EPIC-P is the only epic that edits a manifest or Cargo.lock, and it lands these three. uuid is already locked transitively at 1.23.4. ICU4X and keyring stay *(pin at planning)*."
   lockfiles:
     - Cargo.lock
   upgrade_boundaries: "A substrate-family refreeze follows ADR-011 (one PR, every rev together, both integration seams re-exercised) and does not need a new ADR. Changing that pinning rule, adopting a new contract family, or adopting a new persistence engine does need an ADR. Commodity crates move by caret ranges and the committed Cargo.lock when CI is green, with no ADR. A breaking change to the Provider contract or the builder surface follows policy section 3 (paired conformance change and a release note) and needs a new ADR only when the compatibility rule itself changes. Snapshot format-marker bumps follow policy section 4. Layout format_version bumps follow policy section 5."
