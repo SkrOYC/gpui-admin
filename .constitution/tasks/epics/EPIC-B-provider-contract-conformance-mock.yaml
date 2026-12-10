@@ -56,7 +56,7 @@ tickets:
         Then only the two dirty Fields appear in the payload
     flows: [flow-provider-contract-and-capabilities, flow-windowed-browsing]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-B002
     title: Error taxonomy
     type: Feature
@@ -86,7 +86,7 @@ tickets:
         Then reads are eligible for retry and mutations are not
     flows: [flow-provider-contract-and-capabilities]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-B003
     title: "DataProvider, Capabilities, AuthProvider and NoAuth"
     type: Feature
@@ -121,7 +121,7 @@ tickets:
         Then exactly three singular updates are dispatched in order
     flows: [flow-provider-contract-and-capabilities]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-B005
     title: Conformance suite skeleton
     type: Feature
@@ -149,7 +149,7 @@ tickets:
         Then the suite fails identifying the dishonest declaration
     flows: [flow-provider-contract-and-capabilities]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-B006
     title: Mock provider passing conformance
     type: Feature
@@ -179,4 +179,77 @@ tickets:
         Then every obligation passes with totals reported as absent
     flows: [flow-provider-contract-and-capabilities]
     certainty: assumed
-    status: planned
+    status: done
+decisions:
+  - id: OD-03
+    question: "Do DataProvider filter comparisons (Eq, Neq, In, Gt, Gte, Lt, Lte) against a null operand or null field value match no row, leaving nullness to IsNull and IsNotNull?"
+    blocks: [tech-spec/contracts/provider.md, GA-B006]
+    options:
+      - name: "SQL semantics: null comparisons match nothing"
+        pros: ["Matches PostgREST and SQL backends, the first real adapters", "IsNull/IsNotNull stay the single way to test nullness"]
+        cons: ["Eq(Null) silently returns no rows instead of acting as IsNull"]
+      - name: "Null is an orderable value"
+        pros: ["Eq(Null) behaves like IsNull for in-memory providers"]
+        cons: ["Diverges from SQL backends, so the mock and real adapters would disagree"]
+    recommendation: "SQL semantics: null comparisons match nothing"
+    closure: ruling
+    ruler: "Stage 3 (tech-spec)"
+    interim:
+      assumption: "Filter comparisons against null match nothing; IsNull and IsNotNull test nullness."
+      applied_by: [crates/gpui-admin-conformance/src/mock.rs, GA-B006]
+    status: proposed
+    asked: { date: 2026-12-10, in: EPIC-B }
+    proposed_by: "EPIC-B 12f1a4f"
+  - id: OD-04
+    question: "May update_many/delete_many fail fast with Err(Data(UnsupportedQuery)) and write nothing only when the provider declares conditional_update (per-record preconditions required), and must they otherwise return a per-item BulkResult?"
+    blocks: [tech-spec/contracts/provider.md, GA-B005]
+    options:
+      - name: "Fail fast only with conditional_update"
+        pros: ["Implements the contract's singular-only ConditionalUpdate rule", "A provider cannot pass conformance by rejecting every bulk call"]
+        cons: ["A backend without bulk support and without conditional_update must loop singular calls"]
+      - name: "Fail fast always allowed"
+        pros: ["Simpler for providers that never want bulk paths"]
+        cons: ["Conformance cannot tell absent bulk support from a required precondition"]
+    recommendation: "Fail fast only with conditional_update"
+    closure: ruling
+    ruler: "Stage 3 (tech-spec)"
+    interim:
+      assumption: "The conformance suite accepts a fail-fast UnsupportedQuery from update_many/delete_many only when conditional_update is declared, and checks that nothing was written."
+      applied_by: [crates/gpui-admin-conformance/src/suite.rs, crates/gpui-admin-conformance/src/mock.rs, GA-B005]
+    status: proposed
+    asked: { date: 2026-12-10, in: EPIC-B }
+    proposed_by: "EPIC-B 6454c49"
+closeout:
+  tickets_completed: [GA-B001, GA-B002, GA-B003, GA-B005, GA-B006]
+  tickets_deferred: []
+  points_completed: 16
+  spec_patches: []
+  changelog_entries:
+    - directory: tasks
+      type: added
+      text: "EPIC-B delivered the public provider contract in gpui-admin-core::provider (Resource, FieldSet, UpdatePatch, Query, Window, DataError/MutationError, DataProvider with bulk forms, SyncProvider, Capabilities, AuthProvider/NoAuth, ObjectStore) and the gpui-admin-conformance suite with an in-memory MockProvider passing it in both pagination modes."
+  candidate_terms:
+    - term: Conformance obligation
+      where: "crates/gpui-admin-conformance/src/suite.rs (obligations::*): a named, stable check a provider must pass, reported with observed vs required"
+  routed_upstream:
+    - stage: tech-spec
+      item: "OD-03 (interim): provider.md does not state null semantics for filter comparisons; the mock treats comparisons against null as matching nothing (SQL semantics) and leaves nullness to IsNull/IsNotNull."
+    - stage: tech-spec
+      item: "OD-04 (interim): provider.md does not state when bulk update_many/delete_many may fail fast; conformance accepts a fail-fast UnsupportedQuery that wrote nothing only when conditional_update is declared."
+    - stage: tech-spec
+      item: "provider.md leaves SyncProvider delivery timing open (at-least-once, unordered); conformance waits a bounded number of cooperative yields for executor-driven delivery. Record whether feed delivery must be observable without an external executor."
+  follow_ups: []
+  code_decisions:
+    - summary: "FieldSet<F> is a u128 mask with a compile-time FieldIdent::COUNT <= 128 assertion, so a Resource may declare at most 128 fields."
+      kind: contract_shape
+      paths: [crates/gpui-admin-core/src/provider/types.rs]
+      commit: 1d8588d
+    - summary: "Conformance public API: run/run_with_feed/run_auth return a Report of ObligationResult with Outcome::{Passed, Failed { observed, required }, Skipped}; obligation ids are stable string constants in obligations::*; the suite drives the fixture::Widgets resource."
+      kind: contract_shape
+      paths: [crates/gpui-admin-conformance/src/suite.rs, crates/gpui-admin-conformance/src/fixture.rs, crates/gpui-admin-conformance/src/lib.rs]
+      commit: db91137
+    - summary: "MockProvider binds resources through MockResource<R> function-pointer callbacks (create, id_of, set_field, field registry) rather than a trait, keeping the mock usable for any Resource without derive support."
+      kind: pattern
+      paths: [crates/gpui-admin-conformance/src/mock.rs]
+      commit: db91137
+  settled: []
