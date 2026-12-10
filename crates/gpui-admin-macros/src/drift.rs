@@ -216,7 +216,7 @@ fn collect_truth_from_items(items: &[Item], truth: &mut SnapshotTruth) {
 
 fn try_extract_resource_truth(module: &ItemMod, items: &[Item]) -> Option<ResourceTruth> {
     let mut record_struct: Option<&ItemStruct> = None;
-    let mut field_enum: Option<&ItemEnum> = None;
+    let mut candidate_field_enums: Vec<&ItemEnum> = Vec::new();
     let mut fields_const: Option<&ItemConst> = None;
     let mut relations_const: Option<&ItemConst> = None;
 
@@ -233,8 +233,8 @@ fn try_extract_resource_truth(module: &ItemMod, items: &[Item]) -> Option<Resour
                 }
             }
             Item::Enum(e) => {
-                if e.ident.to_string().ends_with("Field") && field_enum.is_none() {
-                    field_enum = Some(e);
+                if e.ident.to_string().ends_with("Field") {
+                    candidate_field_enums.push(e);
                 }
             }
             Item::Const(c) => match c.ident.to_string().as_str() {
@@ -247,7 +247,12 @@ fn try_extract_resource_truth(module: &ItemMod, items: &[Item]) -> Option<Resour
     }
 
     let record_struct = record_struct?;
-    let field_enum = field_enum?;
+    let expected_field_enum = format!("{}Field", record_struct.ident);
+    let field_enum = candidate_field_enums
+        .iter()
+        .copied()
+        .find(|e| e.ident == expected_field_enum)
+        .or_else(|| candidate_field_enums.first().copied())?;
     let fields_const = fields_const?;
 
     let fields = parse_fields_truth(fields_const);

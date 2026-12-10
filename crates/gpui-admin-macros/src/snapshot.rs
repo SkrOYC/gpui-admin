@@ -237,7 +237,7 @@ fn extract_module_parts(
     mod_span: Span,
 ) -> syn::Result<ResourceModuleParts> {
     let mut record_struct: Option<ItemStruct> = None;
-    let mut field_enum: Option<ItemEnum> = None;
+    let mut candidate_field_enums: Vec<ItemEnum> = Vec::new();
     let mut fields_const: Option<ItemConst> = None;
     let mut relations_const: Option<ItemConst> = None;
 
@@ -254,8 +254,8 @@ fn extract_module_parts(
                 }
             }
             Item::Enum(e) => {
-                if e.ident.to_string().ends_with("Field") && field_enum.is_none() {
-                    field_enum = Some(e.clone());
+                if e.ident.to_string().ends_with("Field") {
+                    candidate_field_enums.push(e.clone());
                 }
             }
             Item::Const(c) => match c.ident.to_string().as_str() {
@@ -273,12 +273,18 @@ fn extract_module_parts(
             format!("resource module `{mod_name_clean}` is missing its Record struct"),
         )
     })?;
-    let field_enum = field_enum.ok_or_else(|| {
-        syn::Error::new(
-            mod_span,
-            format!("resource module `{mod_name_clean}` is missing its `<Record>Field` enum"),
-        )
-    })?;
+    let expected_field_enum = format!("{}Field", record_struct.ident);
+    let field_enum = candidate_field_enums
+        .iter()
+        .find(|e| e.ident == expected_field_enum)
+        .or_else(|| candidate_field_enums.first())
+        .cloned()
+        .ok_or_else(|| {
+            syn::Error::new(
+                mod_span,
+                format!("resource module `{mod_name_clean}` is missing its `<Record>Field` enum"),
+            )
+        })?;
     let fields_const = fields_const.ok_or_else(|| {
         syn::Error::new(
             mod_span,
@@ -862,5 +868,29 @@ mod tests {
         let code = expanded.to_string();
         assert!(code.contains("pub struct CreateUser"));
         assert!(code.contains("pub display_name : String"));
+    }
+
+    #[test]
+    fn selects_record_field_enum_over_captured_enum_ending_in_field() {
+        let args: ResourceSnapshotArgs =
+            syn::parse_quote!(format = 2, key = "users", resource = Users);
+        let module: ItemMod = syn::parse_quote! {
+            pub mod user {
+                pub struct User {
+                    pub id: uuid::Uuid,
+                    pub status: StatusField,
+                }
+                pub enum StatusField { Active, Inactive }
+                pub enum UserField { Id, Status }
+                pub const FIELDS: &[FieldMeta] = &[
+                    FieldMeta { field: UserField::Id, name: "id", nullable: false, server_owned: true, unique: true, kind: FieldKind::Uuid },
+                    FieldMeta { field: UserField::Status, name: "status", nullable: false, server_owned: false, unique: false, kind: FieldKind::Enum },
+                ];
+            }
+        };
+        let expanded = expand_resource_snapshot(args, module).expect("expand with StatusField");
+        let code = expanded.to_string();
+        assert!(code.contains("impl :: gpui_admin_core :: provider :: FieldIdent for UserField"));
+        assert!(!code.contains("FieldIdent for StatusField"));
     }
 }
