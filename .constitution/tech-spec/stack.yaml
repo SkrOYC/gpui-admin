@@ -99,7 +99,7 @@ bill_of_materials:
     role: library
     version: "0.13.4"
     ecosystem: cargo
-    justification: "Backing for our thin HttpClient adapter (own crate module, dedicated tokio-runtime thread — the upstream reqwest_client pattern; no published equivalent exists, verified). Uses features = [\"rustls\", \"http2\", \"system-proxy\"] with default-features = false."
+    justification: "Backing for our thin HttpClient adapter (own crate module, dedicated tokio-runtime thread — the upstream reqwest_client pattern; no published equivalent exists, verified). Uses features = [\"rustls-no-provider\", \"http2\", \"system-proxy\"] with default-features = false so the workspace shares the single ring-backed rustls crypto provider."
     certainty: settled
     evidence:
       kind: repository
