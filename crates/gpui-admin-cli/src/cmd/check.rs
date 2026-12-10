@@ -468,4 +468,34 @@ pub fn users_resource() {
 
         assert_eq!(code, exit::USAGE);
     }
+
+    #[test]
+    fn turbofish_belongs_to_missing_target_exits_drift() {
+        let dir = scratch_project("turbofish-belongs-to");
+        std::fs::write(dir.join("src/schema.rs"), VALID_SNAPSHOT).expect("write snapshot");
+        std::fs::write(
+            dir.join("src/admin/user.rs"),
+            "pub fn users_resource() {\n    let _ = Builder::new()\n        .belongs_to::<Organization>(UserField::Id);\n}\n",
+        )
+        .expect("write decl");
+
+        let mut stdout = Vec::new();
+        let mut stderr = Vec::new();
+        let code = run_in_dir(
+            &dir,
+            Path::new("src/schema.rs"),
+            Path::new("src/admin"),
+            Format::Json,
+            &mut stdout,
+            &mut stderr,
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+
+        assert_eq!(code, exit::DRIFT);
+        let parsed: serde_json::Value = serde_json::from_slice(&stdout).expect("valid json stdout");
+        assert_eq!(parsed["drift_count"], 1);
+        assert_eq!(parsed["findings"][0]["kind"], "missing_relation_target");
+        assert_eq!(parsed["findings"][0]["subject"], "Organization");
+        assert_eq!(parsed["findings"][0]["line"], 3);
+    }
 }

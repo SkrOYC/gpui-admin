@@ -845,7 +845,38 @@ fn check_relation_call(
         return;
     }
     let resource_key = default_resource.unwrap_or("<resource>");
-    // Target key is the last string literal argument (e.g. `.relation("org", "orgs")` or `.belongs_to("orgs")`).
+
+    // Scaffolded declarations pass the target Record type via turbofish, e.g.
+    // `.belongs_to::<Organization>(UserField::OrgId)`.
+    if let Some(turbofish) = &mc.turbofish {
+        for generic_arg in &turbofish.args {
+            if let syn::GenericArgument::Type(syn::Type::Path(tp)) = generic_arg
+                && let Some(seg) = tp.path.segments.last()
+            {
+                let target_type = seg.ident.to_string();
+                let lower = target_type.to_ascii_lowercase();
+                let known = truth.resources.iter().any(|r| r.record_name == target_type)
+                    || truth.known_targets.contains(&target_type)
+                    || truth.known_targets.contains(&lower);
+                if !known {
+                    let msg = format!(
+                        "drift (relation target gone): declaration on resource `{resource_key}` references relation target `{target_type}`, which is not present in the Snapshot (known targets: {})",
+                        truth.known_targets_summary()
+                    );
+                    findings.push(DriftFinding::at_node(
+                        tp,
+                        DriftKind::MissingRelationTarget,
+                        resource_key,
+                        &target_type,
+                        format!("::<{target_type}>"),
+                        msg,
+                    ));
+                }
+            }
+        }
+    }
+
+    // Target key may also be a string literal argument (e.g. `.relation("org", "orgs")` or `.belongs_to("orgs")`).
     let target_arg = mc
         .args
         .iter()
