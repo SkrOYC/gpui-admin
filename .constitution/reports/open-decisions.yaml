@@ -21,16 +21,20 @@ decisions:
     recommendation: Keep both rejected until a future judgment
     closure: ruling
     ruler: Operator
-    waiting_on: A future operator judgment weighing compliance-driven adopter demand and a cooperating Backend that exposes revision and audit surfaces as Capabilities.
     interim:
       assumption: Both audit log and record revisions stay rejected for v1. The out-of-scope records stand until the operator judges them again.
       applied_by:
         - prd/out-of-scope/audit-log.md
         - prd/out-of-scope/record-revisions.md
-    status: open
+    status: closed
     asked:
       date: 2026-08-21
       in: reports/2026-08-21-interview-realign.md
+    ruling:
+      ref: reports/2026-12-10-wave-1-alignment.md
+      date: 2026-12-10
+      summary: "Audit log and record revisions stay rejected for v1; a later version reconsiders them only through a Stage 1 Evolution pass, as declared Capabilities."
+      chosen: "Keep both rejected until a future judgment"
   - id: OD-02
     question: "Should concurrency control be strengthened beyond the mid-edit drift warning and conditional updates?"
     blocks:
@@ -60,16 +64,20 @@ decisions:
     recommendation: Warning plus conditional updates only
     closure: ruling
     ruler: Operator
-    waiting_on: Operator revisit once the v1 design has stabilized.
     interim:
       assumption: v1 stays at the mid-edit drift warning plus ConditionalUpdate. Advisory locking stays rejected. Any later direction composes with that pair and does not replace it.
       applied_by:
         - prd/out-of-scope/record-locking.md
         - architecture/flows/flow-mutation-lifecycle.md
-    status: open
+    status: closed
     asked:
       date: 2026-08-21
       in: reports/2026-08-21-interview-realign.md
+    ruling:
+      ref: reports/2026-12-10-wave-1-alignment.md
+      date: 2026-12-10
+      summary: "v1 concurrency stays the mid-edit drift warning plus ConditionalUpdate; advisory locking and field-level merge stay rejected for v1."
+      chosen: "Warning plus conditional updates only"
   - id: OD-03
     question: "Do DataProvider filter comparisons (Eq, Neq, In, Gt, Gte, Lt, Lte) against a null operand or null field value match no row, leaving nullness to IsNull and IsNotNull?"
     blocks: [tech-spec/contracts/provider.md, GA-B006]
@@ -89,11 +97,16 @@ decisions:
     interim:
       assumption: "Filter comparisons against null match nothing; IsNull and IsNotNull test nullness."
       applied_by: [crates/gpui-admin-conformance/src/mock.rs, GA-B006]
-    status: proposed
+    status: closed
     asked:
       date: 2026-12-10
       in: EPIC-B
     proposed_by: EPIC-B @ fa7c0eb
+    ruling:
+      ref: reports/2026-12-10-wave-1-alignment.md
+      date: 2026-12-10
+      summary: "provider.md states SQL null semantics for filter comparisons; IsNull and IsNotNull are the only nullness tests."
+      chosen: "SQL semantics: null comparisons match nothing"
   - id: OD-04
     question: "May update_many/delete_many fail fast with Err(Data(UnsupportedQuery)) and write nothing only when the provider declares conditional_update (per-record preconditions required), and must they otherwise return a per-item BulkResult?"
     blocks: [tech-spec/contracts/provider.md, GA-B005]
@@ -117,8 +130,13 @@ decisions:
         - crates/gpui-admin-conformance/src/suite.rs
         - crates/gpui-admin-conformance/src/mock.rs
         - GA-B005
-    status: proposed
+    status: closed
     asked:
       date: 2026-12-10
       in: EPIC-B
     proposed_by: EPIC-B @ fa7c0eb
+    ruling:
+      ref: reports/2026-12-10-wave-1-alignment.md
+      date: 2026-12-10
+      summary: "provider.md states that update_many and delete_many may fail fast with UnsupportedQuery, writing nothing, only when conditional_update is declared."
+      chosen: "Fail fast only with conditional_update"

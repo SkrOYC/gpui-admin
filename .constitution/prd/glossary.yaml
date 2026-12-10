@@ -89,3 +89,11 @@ terms:
   - term: Conformance Suite
     definition: The public test harness any Provider implementation must pass to be considered valid
     do_not_use: ["test kit", certification]
+  - term: Conformance Obligation
+    definition: "One named, stable check in the Conformance Suite that a Provider must pass, reported with the behavior observed and the behavior required"
+    do_not_use: ["conformance rule"]
+    since: v0.2.3
+  - term: Weak-Truth Marker
+    definition: "A per-Field mark in a Schema Snapshot recording that the Schema Source understated one aspect (nullability, uniqueness, a Relation, or a kind), so the captured reading is the safer inference rather than declared truth"
+    do_not_use: ["inferred flag"]
+    since: v0.2.3
