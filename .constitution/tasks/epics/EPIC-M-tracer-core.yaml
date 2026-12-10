@@ -68,7 +68,7 @@ tickets:
         And each entry has its own window
     flows: [flow-windowed-browsing]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-M002
     title: "Form, mutation and undo seam"
     type: Feature
@@ -101,4 +101,46 @@ tickets:
         Then the overlay graduates and the list shows the canonical value
     flows: [flow-mutation-lifecycle]
     certainty: assumed
-    status: planned
+    status: done
+closeout:
+  tickets_completed: [GA-M001, GA-M002]
+  tickets_deferred: []
+  points_completed: 10
+  spec_patches: []
+  changelog_entries:
+    - directory: tasks
+      type: added
+      text: "EPIC-M delivered the hand-written tracer User Resource/FieldIdent, the pinned replica query-entry contract in gpui-admin-core::replica (QueryKey with search identity, deduplicated window demand, immutable Arc record store installed before observer notification, per-record DriftError), parse-preserving text/enum-select fields with sparse UpdatePatch + previous baseline in gpui-admin-ui::form, the minimal MutationCoordinator (optimistic overlay, undo window, confirm/rollback) in gpui-admin-core::mutation, and the tracer edit panel in examples/showcase."
+  candidate_terms: []
+  routed_upstream: []
+  follow_ups:
+    - "EPIC-C will expand replica with full LWW overlay composition, invalidation, freshness, and FIFO mutation queues."
+    - "EPIC-F will emit the normative Resource/FieldIdent shape established by examples/showcase/src/tracer/{schema,resource}.rs."
+  code_decisions:
+    - summary: "QueryEntry tracks in-flight range spans and cursor tokens independently and installs RecordSlot<R> (Result<Arc<R::Record>, DriftError>) into RecordStore before invoking observers, enforcing the pinned replica-entry contract."
+      kind: contract_shape
+      paths:
+        - crates/gpui-admin-core/src/replica/entry.rs
+        - crates/gpui-admin-core/src/replica/mod.rs
+      commit: "b272b0f"
+    - summary: "RecordStore keeps optimistic overlays in a separate per-id map overlaid on read rather than mutating canonical slots, enabling O(1) subtraction on undo or rollback per ADR-005."
+      kind: pattern
+      paths:
+        - crates/gpui-admin-core/src/replica/entry.rs
+        - crates/gpui-admin-core/src/mutation/mod.rs
+      commit: "b272b0f"
+    - summary: "MutationCoordinator uses a caller-supplied logical Duration clock for the undo window so headless tests are fully deterministic without timers, while real GPUI callers pass elapsed wall time."
+      kind: pattern
+      paths: [crates/gpui-admin-core/src/mutation/mod.rs]
+      commit: "099386a"
+    - summary: "FieldMachine<T> separates parse from domain-rule validation so domain-rule and backend errors preserve both raw input and the last parsed T; GPUI InputState/SelectState bindings subscribe to InputEvent::Change and SelectEvent::Confirm."
+      kind: pattern
+      paths:
+        - crates/gpui-admin-ui/src/form/field.rs
+        - crates/gpui-admin-ui/src/form/mod.rs
+      commit: "099386a"
+    - summary: "FormSubmitError<R> implements Clone/Debug/PartialEq/Eq manually instead of deriving so Resource implementations do not need a spurious R: Debug bound."
+      kind: pattern
+      paths: [crates/gpui-admin-ui/src/form/mod.rs]
+      commit: "099386a"
+  settled: []
