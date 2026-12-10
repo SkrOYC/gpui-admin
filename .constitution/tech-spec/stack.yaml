@@ -22,7 +22,7 @@ bill_of_materials:
       ref: Cargo.toml
       version: "2024"
       date: 2026-12-09
-      note: "workspace.package.edition"
+      note: workspace.package.edition
   - name: gpui-pre
     role: framework
     version: "0.3.16"
@@ -97,25 +97,25 @@ bill_of_materials:
       note: "Transitive lockfile entry via gpui-component 0.13.0, registry source."
   - name: reqwest
     role: library
-    version: "0.13.4"
+    version: "0.13.5"
     ecosystem: cargo
     justification: "Backing for our thin HttpClient adapter (own crate module, dedicated tokio-runtime thread — the upstream reqwest_client pattern; no published equivalent exists, verified). Uses features = [\"rustls-no-provider\", \"http2\", \"system-proxy\"] with default-features = false so the workspace shares the single ring-backed rustls crypto provider."
     certainty: settled
     evidence:
       kind: repository
       ref: Cargo.lock
-      version: "0.13.4"
+      version: "0.13.5"
       date: 2026-12-10
   - name: tokio
     role: runtime
-    version: "1.52.3"
+    version: "1.54.1"
     ecosystem: cargo
     justification: "Dedicated single-thread tokio runtime for the reqwest-backed gpui_http_client::HttpClient adapter in gpui-admin-core (ADR-003). Direct dependency with default-features = false and features = [\"rt\", \"net\", \"time\", \"sync\"]."
     certainty: settled
     evidence:
       kind: repository
       ref: Cargo.lock
-      version: "1.52.3"
+      version: "1.54.1"
       date: 2026-12-10
   - name: futures
     role: library
@@ -130,42 +130,42 @@ bill_of_materials:
       date: 2026-12-10
   - name: serde
     role: library
-    version: "1.0.228"
+    version: "1.0.230"
     ecosystem: cargo
     justification: "Record (de)serialization at the Gateway; layout persistence (R9). Paired with serde_json."
     certainty: settled
     evidence:
       kind: repository
       ref: Cargo.lock
-      version: "1.0.228"
-      date: 2026-12-09
+      version: "1.0.230"
+      date: 2026-12-10
   - name: serde_json
     role: library
-    version: "1.0.150"
+    version: "1.0.157"
     ecosystem: cargo
     justification: "JSON for layout persistence (R9) and snapshot or CLI machinery. stack.md pinned it beside serde; the migration table parser kept only serde."
     certainty: settled
     evidence:
       kind: repository
       ref: Cargo.lock
-      version: "1.0.150"
-      date: 2026-12-09
+      version: "1.0.157"
+      date: 2026-12-10
   - name: thiserror
     role: library
-    version: "2.0.18"
+    version: "2.0.21"
     ecosystem: cargo
-    justification: "Error taxonomy types (DataError, MutationError<R>). Cargo.lock also contains a transitive 1.0.69; the direct pin is 2.0.18."
+    justification: "Error taxonomy types (DataError, MutationError<R>). Cargo.lock also contains a transitive 1.0.69; the direct pin is 2.0.21."
     certainty: settled
     evidence:
       kind: repository
       ref: Cargo.lock
-      version: "2.0.18"
-      date: 2026-12-09
+      version: "2.0.21"
+      date: 2026-12-10
   - name: tracing
     role: library
     version: "0.1.44"
     ecosystem: cargo
-    justification: "R8 trace correlation (span per Operator action). No network exporter is ever added (NFC-31)."
+    justification: R8 trace correlation (span per Operator action). No network exporter is ever added (NFC-31).
     certainty: settled
     evidence:
       kind: repository
@@ -185,48 +185,48 @@ bill_of_materials:
       date: 2026-12-09
   - name: dirs
     role: library
-    version: "6.0.0"
+    version: "7.0.0"
     ecosystem: cargo
-    justification: "Platform config directory for R9. Cargo.lock also contains transitive 4.0.0 and 5.0.1; the direct pin is 6.0.0."
+    justification: "Platform config directory for R9 (dirs::config_dir). Cargo.lock also contains transitive 5.0.1 and 6.0.0; the direct pin is 7.0.0. The 7.0 breaking change touches only preference_dir on Windows, which the layout store does not use."
     certainty: settled
     evidence:
       kind: repository
       ref: Cargo.lock
-      version: "6.0.0"
-      date: 2026-12-09
+      version: "7.0.0"
+      date: 2026-12-10
   - name: schemars
     role: library
-    version: "1.2.1"
+    version: "1.2.3"
     ecosystem: cargo
     justification: "Generates the workspace-layout JSON Schema from the persisted types, keeping crates/gpui-admin-ui/workspace-layout.schema.json honest."
     certainty: settled
     evidence:
       kind: repository
       ref: Cargo.lock
-      version: "1.2.1"
-      date: 2026-12-09
+      version: "1.2.3"
+      date: 2026-12-10
   - name: clap
     role: library
-    version: "4.6.1"
+    version: "4.6.10"
     ecosystem: cargo
     justification: "CLI command tree (tech-spec/contracts/cli.md, implemented at crates/gpui-admin-cli/src/main.rs), derive API."
     certainty: settled
     evidence:
       kind: repository
       ref: Cargo.lock
-      version: "4.6.1"
-      date: 2026-12-09
+      version: "4.6.10"
+      date: 2026-12-10
   - name: postgres
     role: library
-    version: "0.19.14"
+    version: "0.19.15"
     ecosystem: cargo
     justification: "B1 catalog frontend (synchronous Rust driver — a CLI needs no async runtime). The database server is the separate PostgreSQL entry."
     certainty: settled
     evidence:
       kind: repository
       ref: Cargo.lock
-      version: "0.19.14"
-      date: 2026-12-09
+      version: "0.19.15"
+      date: 2026-12-10
   - name: tokio-postgres-rustls
     role: library
     version: "0.14.0"
@@ -253,21 +253,21 @@ bill_of_materials:
       note: "Direct workspace dependency (default-features = false, features = [ring, std, tls12]), registry source."
   - name: rustls-native-certs
     role: library
-    version: "0.8.4"
+    version: "0.8.5"
     ecosystem: cargo
-    justification: "Loads platform and enterprise root certificates for introspect postgres TLS verification alongside webpki-roots (GA-T001)."
+    justification: Loads platform and enterprise root certificates for introspect postgres TLS verification alongside webpki-roots (GA-T001).
     certainty: settled
     evidence:
       kind: repository
       ref: Cargo.lock
-      version: "0.8.4"
+      version: "0.8.5"
       date: 2026-12-10
       note: "Direct workspace dependency, registry source."
   - name: webpki-roots
     role: library
     version: "1.0.12"
     ecosystem: cargo
-    justification: "Mozilla CA root certificates shared by introspect postgres (GA-T001) and introspect openapi HTTPS via ureq (GA-T002)."
+    justification: Mozilla CA root certificates shared by introspect postgres (GA-T001) and introspect openapi HTTPS via ureq (GA-T002).
     certainty: settled
     evidence:
       kind: repository
@@ -303,7 +303,7 @@ bill_of_materials:
     role: library
     version: "2.2.0"
     ecosystem: cargo
-    justification: "B1 API-description frontend (OpenAPI 3.0/3.1 document model)."
+    justification: B1 API-description frontend (OpenAPI 3.0/3.1 document model).
     certainty: settled
     evidence:
       kind: repository
@@ -312,37 +312,37 @@ bill_of_materials:
       date: 2026-12-09
   - name: syn
     role: library
-    version: "2.0.118"
+    version: "2.0.119"
     ecosystem: cargo
-    justification: "B4 derivation proc-macros over committed schema.rs tokens. Cargo.lock also contains a transitive syn 1.0.109; the direct pin is 2.0.118."
+    justification: "B4 derivation proc-macros over committed schema.rs tokens. Cargo.lock also contains syn 3.0.10, pulled transitively by serde_derive, thiserror-impl, schemars_derive, and others; the direct pin stays on the 2.x line until the derivation macros, drift engine, and scaffold emitter migrate, which is code work outside a lockfile refresh."
     certainty: settled
     evidence:
       kind: repository
       ref: Cargo.lock
-      version: "2.0.118"
-      date: 2026-12-09
+      version: "2.0.119"
+      date: 2026-12-10
   - name: quote
     role: library
-    version: "1.0.46"
+    version: "1.0.47"
     ecosystem: cargo
     justification: "B4 derivation proc-macros, paired with syn and proc-macro2. stack.md pinned 1.0.46; the migration table parser kept only syn."
     certainty: settled
     evidence:
       kind: repository
       ref: Cargo.lock
-      version: "1.0.46"
-      date: 2026-12-09
+      version: "1.0.47"
+      date: 2026-12-10
   - name: proc-macro2
     role: library
-    version: "1.0.106"
+    version: "1.0.107"
     ecosystem: cargo
     justification: "B4 derivation proc-macros, paired with syn and quote. stack.md pinned 1.0.106."
     certainty: settled
     evidence:
       kind: repository
       ref: Cargo.lock
-      version: "1.0.106"
-      date: 2026-12-09
+      version: "1.0.107"
+      date: 2026-12-10
   - name: prettyplease
     role: library
     version: "0.2.37"
@@ -356,14 +356,14 @@ bill_of_materials:
       date: 2026-12-09
   - name: uuid
     role: library
-    version: "1.23.4"
+    version: "1.29.3"
     ecosystem: cargo
     justification: "Record ids. The Snapshot exemplar uses uuid::Uuid for User.id and User.org_id, and Provider FilterValue has a Uuid variant. The User struct derives serde::Serialize and serde::Deserialize, so the direct requirement enables feature serde and keeps default feature std. Feature v4 is not enabled on that requirement: the exemplar and the contract carry Uuid values and do not generate them. gpui-pre 0.3.16 depends on uuid ^1.1 with features serde and v4. Cargo.lock locks 1.23.4, so this pin matches it. crates.io latest stable on 2026-12-10 is 1.29.3 (edition 2021, rust-version 1.89.0, not yanked). It also satisfies those requirements, and it is not the pin, because a version other than 1.23.4 contradicts Cargo.lock. 1.23.4 is edition 2021 and rust-version 1.85.0, which builds as a dependency of the workspace edition 2024 crate on rust-version 1.100.0. GA-P001 added the direct workspace dependency at this version. No later epic edits a manifest or Cargo.lock."
     certainty: settled
     evidence:
       kind: repository
       ref: Cargo.lock
-      version: "1.23.4"
+      version: "1.29.3"
       date: 2026-12-10
       note: "Direct workspace dependency added by GA-P001, registry source; feature serde on, v4 not requested by the workspace (gpui-pre enables it transitively)."
   - name: time
@@ -406,15 +406,15 @@ bill_of_materials:
     assumption: "A test-support type of gpui-pre-http-client 0.3.16 (GA-P001 HttpClient verdict), not a lockfile package name."
   - name: insta
     role: testing
-    version: "1.48.0"
+    version: "1.49.0"
     ecosystem: cargo
     justification: "Golden tests: Scaffolder output, Snapshot generation, both frontends against shared fixtures (RSK-04)."
     certainty: settled
     evidence:
       kind: repository
       ref: Cargo.lock
-      version: "1.48.0"
-      date: 2026-12-09
+      version: "1.49.0"
+      date: 2026-12-10
   - name: rcgen
     role: testing
     version: "0.14.12"
@@ -429,15 +429,15 @@ bill_of_materials:
       note: "Dev-dependency of gpui-admin-cli, declared in workspace.dependencies, registry source."
   - name: anyhow
     role: library
-    version: "1.0.103"
+    version: "1.0.105"
     ecosystem: cargo
     justification: "Test and CLI binaries only — never in library public APIs (taxonomy types there)."
     certainty: settled
     evidence:
       kind: repository
       ref: Cargo.lock
-      version: "1.0.103"
-      date: 2026-12-09
+      version: "1.0.105"
+      date: 2026-12-10
   - name: PostgreSQL
     role: persistence
     version: "17"
@@ -449,44 +449,43 @@ bill_of_materials:
     role: infrastructure
     version: "13"
     ecosystem: other
-    justification: "Showcase data API in the compose stack (ADR-008). Serves the seeded schema and a generated OpenAPI description for the second introspection frontend."
+    justification: Showcase data API in the compose stack (ADR-008). Serves the seeded schema and a generated OpenAPI description for the second introspection frontend.
     certainty: assumed
     assumption: "Version 13 is the stack.md and ADR-008 pin. The compose file does not exist yet; GA-E003 creates it."
   - name: MinIO
     role: infrastructure
-    version: "unpinned"
+    version: unpinned
     ecosystem: other
     justification: "S3-compatible object store in the showcase compose stack so the first-party Object Store (CAP-608, crates/gpui-admin-core/src/provider/object_store.rs) can be exercised in CI. Added by the ADR-008 amendment on 2026-08-21."
     certainty: assumed
     assumption: "stack.md names MinIO and does not pin an image tag. The compose file does not exist yet; GA-E003 creates it. No tag is invented here."
   - name: GitHub Actions
     role: infrastructure
-    version: "checkout@v4"
+    version: checkout@v4
     ecosystem: other
     justification: "CI on ubuntu-latest and macos-latest (NFC-40: P0 platforms only; a Windows lane is P1). Jobs today: fmt-check (which also rejects a git dependency without a 40-hex rev), clippy -D warnings, build, test, and the informational registry-resolution lane (ADR-011 publish-gate prerequisite; continue-on-error, outcome and missing-release list in the job summary). The workflow also pins dtolnay/rust-toolchain at 1.100.0 and Swatinem/rust-cache@v2. Conformance against the compose backend is added on the Linux lane when the showcase exists. The workflow is read-only (contents: read) and is not the release path."
     certainty: settled
     evidence:
       kind: repository
-      ref: .github/workflows/ci.yml
-      version: "checkout@v4"
+      ref: ".github/workflows/ci.yml"
+      version: checkout@v4
       date: 2026-12-10
       note: "actions/checkout@v4, dtolnay/rust-toolchain toolchain 1.100.0, Swatinem/rust-cache@v2."
   - name: release-plz
     role: tooling
-    version: "unpinned"
+    version: unpinned
     ecosystem: other
-    justification: "Versions and publishes the crate family. Cargo.lock stays committed at the workspace root. Not part of the test workflow."
+    justification: Versions and publishes the crate family. Cargo.lock stays committed at the workspace root. Not part of the test workflow.
     certainty: assumed
     assumption: "Named in stack.md. .github/workflows/release-plz.yml is not in the tree. GA-A003 explicitly left that workflow out of scope, and no active ticket creates it. No release-plz version is invented here."
   - name: devenv
     role: tooling
-    version: "unpinned"
+    version: unpinned
     ecosystem: nix
     justification: "Reproducible developer shell (devenv.nix) supplying Rust 1.100.0 through rust-overlay and, on Linux, GPUI's native libraries (wayland, libxkbcommon, xorg, vulkan-loader, fontconfig, freetype). The ci script runs the same fmt, clippy, build, and test commands as ci.yml. rust-toolchain.toml remains the source of truth for non-Nix contributors."
     certainty: assumed
     assumption: "devenv.nix is in the repo and pins Rust 1.100.0, but the devenv program itself has no version pin."
 compatibility_policy:
   pinning: "1. Substrate family (gpui-pre, gpui-pre-platform, gpui-pre-http-client, gpui-pre-macros, gpui-component, gpui-base): frozen together as one coherent set (ADR-011). Each member is exact-pinned to a registry release when one carries what the product plans against, otherwise dual-location at a 40-hex git rev; the current freeze is all-registry. Upgrades are deliberate, reviewed acts: one PR refreezing every member together, moving the toolchain with the lineage, and re-exercising the tracer-bullet seams. CI rejects any git dependency without a 40-hex rev. Publishes gate on upstream registry releases satisfying declared fallback versions, after a CI lane verifies registry-only resolution. Never floated, never auto-bumped (RSK-02). 2. Commodity crates: caret ranges plus a committed Cargo.lock. Renovate-style bumps are allowed when CI is green. 3. Public API SemVer: pre-1.0, minor means breaking (documented plainly in the README). The Provider contract and builder surface are the compatibility-critical APIs: any change to either requires the paired Conformance Suite change (RSK-07) and a migration note in the release notes. 4. Snapshot format versioning: schema.rs output carries a format marker; the derivation engine rejects Snapshots from an incompatible CLI generation with a re-run capture message. CLI and library versions may drift, but never silently. 5. Layout persistence: versioned JSON (data-models/workspace-layout.md migration rules); unknown versions or panels restore via the total-restoration rule (RSK-08), never crash. The Rust toolchain is pinned at 1.100.0 in rust-toolchain.toml and mirrored by hand in workspace.package.rust-version, ci.yml, and devenv.nix. The bill of materials records the versions Cargo.lock locks, except the *(pin at planning)* rows. Shared scalar baseline, commodity crates under section 2: uuid 1.23.4, time 0.3.55, and rust_decimal 1.43.0, for the Snapshot exemplar and Provider FilterValue. Only the dependency-baseline epic edits a manifest or Cargo.lock; later epics fill modules against the dependencies it declared. ICU4X (CAP-210) and keyring (CAP-702) are P1 libraries outside the bill of materials until the ticket that adopts each adds its row with the locked version."
-  lockfiles:
-    - Cargo.lock
+  lockfiles: [Cargo.lock]
   upgrade_boundaries: "A substrate-family refreeze follows ADR-011 (one PR, every member together, both integration seams re-exercised) and does not need a new ADR. Changing that pinning rule, adopting a new contract family, or adopting a new persistence engine does need an ADR. Commodity crates move by caret ranges and the committed Cargo.lock when CI is green, with no ADR. A breaking change to the Provider contract or the builder surface follows policy section 3 (paired conformance change and a release note) and needs a new ADR only when the compatibility rule itself changes. Snapshot format-marker bumps follow policy section 4. Layout format_version bumps follow policy section 5."
