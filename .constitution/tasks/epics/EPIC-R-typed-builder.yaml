@@ -64,4 +64,32 @@ tickets:
       - flow-windowed-browsing
       - flow-mutation-lifecycle
     certainty: assumed
-    status: planned
+    status: done
+closeout:
+  tickets_completed: [GA-R001]
+  tickets_deferred: []
+  points_completed: 8
+  spec_patches: []
+  changelog_entries:
+    - directory: tasks
+      type: added
+      text: "EPIC-R delivered the normative typed resource builder authoring surface in gpui-admin-core::resource (resource::<R>(), ResourceBuilder, FieldBuilder, FormBuilder, ListBuilder, Projection, FieldRule, FieldValue, Widget, typed belongs_to/has_many/many_to_many relations, and RegistrationSet validation with cross-provider UNVERIFIED markers and startup assertions)."
+  candidate_terms: []
+  routed_upstream: []
+  follow_ups: []
+  code_decisions:
+    - summary: "Default Provider Binding key falls back to DEFAULT_PROVIDER_BINDING (\"default\") when provider() is omitted, matching schema-snapshot.md."
+      kind: contract_shape
+      paths: [crates/gpui-admin-core/src/resource/builder.rs]
+      commit: "434c02f"
+    - summary: "FieldValue mirrors every scalar variant of provider::FilterValue (excluding FilterValue::List) with lossless From<FieldValue> for FilterValue and fallible TryFrom<FilterValue> for FieldValue."
+      kind: contract_shape
+      paths: [crates/gpui-admin-core/src/resource/value.rs]
+      commit: "434c02f"
+    - summary: "Typed relation targets and foreign keys are stored via ErasedField (constructible only from FieldIdent, never raw strings) and verified in RegistrationSet::validate / assert_valid, which accepts cross-provider relations with UNVERIFIED_MARKER and detects swapped many_to_many junction FKs against the junction's belongs_to declarations."
+      kind: pattern
+      paths:
+        - crates/gpui-admin-core/src/resource/relation.rs
+        - crates/gpui-admin-core/src/resource/registration.rs
+      commit: "434c02f"
+  settled: []
