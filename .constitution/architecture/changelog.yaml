@@ -1,4 +1,13 @@
 entries:
+  - version: v0.2.2
+    date: 2026-12-09
+    changed:
+      - "Evolution pass over prd v0.2.2 (ruling: ../reports/2026-12-09-interview-realign.md, Theme C and plan step 2). No product scope and no boundary change. Flows stay assumed."
+      - "Five survivor flows now tell the whole P0 job. flow-adopter-onboarding absorbs schema capture and scaffold. flow-drift-detection-at-build absorbs schema migration reconcile. flow-windowed-browsing absorbs degraded connectivity, filter-sort-search, relations, master-detail follow, workspace persistence, and deep link. flow-provider-contract-and-capabilities absorbs conformance, multi-backend binding, and the unauthenticated session, and cites CAP-049 pointing at the upload chapter of flow-mutation-lifecycle. flow-mutation-lifecycle absorbs form rendering, the mid-edit warning, and object-upload ordering (dispatch-time, object-first, best-effort cleanup), and keeps draft persistence as its own chapter outside the lifecycle."
+      - The fifteen chapter flow files stay in place. Tickets and sidecars still cite them. A later Stage 2 patch deletes them after Stage 3 and Stage 4 cite only the five survivors.
+    by: stage
+    upstream:
+      prd: v0.2.2
   - version: v0.2.1
     date: 2026-12-09
     changed:
