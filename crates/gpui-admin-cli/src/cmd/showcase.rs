@@ -4,10 +4,14 @@
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 use super::{Showcase, exit};
+use crate::introspect::openapi::http;
 
 const COMPOSE_DIR: &str = "backends/showcase";
+/// The data API's root (compose.yaml publishes it on localhost:3000).
+const API_URL: &str = "http://127.0.0.1:3000/";
 
 pub(crate) fn run(verb: &Showcase) -> u8 {
     let Some(dir) = compose_dir() else {
@@ -17,7 +21,9 @@ pub(crate) fn run(verb: &Showcase) -> u8 {
         return exit::USAGE;
     };
     let result = match verb {
-        Showcase::Up => compose(&dir, &["up", "--detach", "--wait"], None),
+        Showcase::Up => {
+            compose(&dir, &["up", "--detach", "--wait"], None).and_then(|()| api_ready())
+        }
         Showcase::Down => compose(&dir, &["down", "--volumes", "--remove-orphans"], None),
         Showcase::Seed => seed(&dir),
     };
@@ -26,6 +32,21 @@ pub(crate) fn run(verb: &Showcase) -> u8 {
         Err(message) => {
             eprintln!("gpui-admin: showcase: {message}");
             exit::USAGE
+        }
+    }
+}
+
+/// Compose waits for the API container to run, not for PostgREST to serve its
+/// schema cache; poll the root until it answers.
+fn api_ready() -> Result<(), String> {
+    let deadline = Instant::now() + Duration::from_secs(60);
+    loop {
+        match http::get(API_URL) {
+            Ok(_) => return Ok(()),
+            Err(error) if Instant::now() >= deadline => {
+                return Err(format!("data API not ready at {API_URL}: {error}"));
+            }
+            Err(_) => std::thread::sleep(Duration::from_millis(500)),
         }
     }
 }

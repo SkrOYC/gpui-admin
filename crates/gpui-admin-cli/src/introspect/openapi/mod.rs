@@ -13,7 +13,7 @@
 //! - `Kind`: an integer or number without a format is captured as `I64` /
 //!   `Decimal`; an untyped property as `Json`.
 
-mod http;
+pub(crate) mod http;
 mod json;
 
 use json::Json;

@@ -17,7 +17,8 @@ services:
       # Applied in name order on first start: the normative DDL, then the seed rows.
       - ./init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d showcase"]
+      # TCP, not the socket: the init-time server listens on the socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d showcase"]
       interval: 2s
       timeout: 5s
       retries: 30
