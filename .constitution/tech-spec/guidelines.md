@@ -263,8 +263,7 @@ live_verification:
       kind: screenshot
       ref: "tracer window showing placeholder rows, then real rows, and a restored dock"
     cleanup: "pkill -f 'showcase --features tracer'"
-    exists: false
-    owner: GA-C002
+    exists: true
 commit_convention: "Conventional Commits, `type: subject` with an optional scope, matching the repository history (for example `docs(tech-spec): ...`). Epic branches use type/description names. An epic merges as one squash pull request (Epic A)."
 ---
 # Guidelines — Structure & Standards

@@ -28,7 +28,9 @@ tickets:
       in:
         - crates/gpui-admin-cli/src/scaffold
         - crates/gpui-admin-cli/tests/scaffold_compiles.rs
-      out: [crates/gpui-admin-core/src/resource, crates/gpui-admin-cli/src/main.rs]
+      out:
+        - crates/gpui-admin-core/src/resource
+        - crates/gpui-admin-cli/src/main.rs
     verification:
       command: "cargo insta test -p gpui-admin-cli scaffold && cargo test -p gpui-admin-cli --test scaffold_compiles"
       expected: exit 0
@@ -70,5 +72,16 @@ closeout:
         - crates/gpui-admin-cli/src/scaffold/parse.rs
         - crates/gpui-admin-cli/src/scaffold/emit.rs
         - crates/gpui-admin-cli/src/cmd/scaffold.rs
-      commit: "74c9b99"
+      commit: 74c9b99
   settled: []
+  actuals:
+    diff_lines: 9671
+    files_touched: 119
+    milestones: 2
+    review_rounds: 0
+    per_ticket:
+      - id: GA-Q001
+        diff_lines: 9671
+        review_rounds: 0
+    merged_commit: 649638b
+    measured_at: 2026-12-10
