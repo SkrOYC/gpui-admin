@@ -166,7 +166,7 @@ bill_of_materials:
     role: library
     version: "1.2.1"
     ecosystem: cargo
-    justification: "Generates the workspace-layout JSON Schema from the persisted types, keeping data-models/workspace-layout.schema.json honest."
+    justification: "Generates the workspace-layout JSON Schema from the persisted types, keeping crates/gpui-admin-ui/workspace-layout.schema.json honest."
     certainty: settled
     evidence:
       kind: repository
@@ -191,7 +191,7 @@ bill_of_materials:
     role: library
     version: "4.6.1"
     ecosystem: cargo
-    justification: "CLI command tree (contracts/cli.md), derive API."
+    justification: "CLI command tree (tech-spec/contracts/cli.md, implemented at crates/gpui-admin-cli/src/main.rs), derive API."
     certainty: settled
     evidence:
       kind: repository
@@ -311,7 +311,7 @@ bill_of_materials:
     role: persistence
     version: "17"
     ecosystem: other
-    justification: "Showcase database in the repo-contained compose stack (ADR-008 as amended). Seeded from data-models/showcase-backend.sql. Not a Cargo crate; the Rust driver is the postgres entry."
+    justification: "Showcase database in the repo-contained compose stack (ADR-008 as amended). Seeded from backends/showcase/init/showcase-backend.sql. Not a Cargo crate; the Rust driver is the postgres entry."
     certainty: assumed
     assumption: "Version 17 is the stack.md and ADR-008 pin. backends/showcase/compose.yaml does not exist yet; GA-E003 creates it."
   - name: PostgREST
@@ -325,7 +325,7 @@ bill_of_materials:
     role: infrastructure
     version: "unpinned"
     ecosystem: other
-    justification: "S3-compatible object store in the showcase compose stack so the first-party Object Store (CAP-608, contracts/object_store.rs) can be exercised in CI. Added by the ADR-008 amendment on 2026-08-21."
+    justification: "S3-compatible object store in the showcase compose stack so the first-party Object Store (CAP-608, crates/gpui-admin-core/src/provider/object_store.rs) can be exercised in CI. Added by the ADR-008 amendment on 2026-08-21."
     certainty: assumed
     assumption: "stack.md names MinIO and does not pin an image tag. The compose file does not exist yet; GA-E003 creates it. No tag is invented here."
   - name: GitHub Actions

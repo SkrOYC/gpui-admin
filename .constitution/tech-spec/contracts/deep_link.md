@@ -1,6 +1,6 @@
 # Deep Link Grammar — Adopter-Declared Scheme (CAP-505 / CAP-208)
 
-Normative format for the address form produced and consumed by the Routing airlock (R4). The scheme name itself is **declared by the Adopter application** (library principle); the framework registers nothing globally. Payloads are readable path + query parameters — never opaque blobs — so links stay reviewable in version control, chat, and diffs.
+Normative format for the address form produced and consumed by the Routing airlock (R4). The planned module is `crates/gpui-admin-core/src/registry`. Epic G owns that entry and is deferred, so no active ticket creates it. The scheme name itself is **declared by the Adopter application** (library principle); the framework registers nothing globally. Payloads are readable path + query parameters — never opaque blobs — so links stay reviewable in version control, chat, and diffs.
 
 ## Address forms
 

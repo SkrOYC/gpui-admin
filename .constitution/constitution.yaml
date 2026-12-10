@@ -8,6 +8,8 @@ archetype:
 surfaces:
   - ".constitution/tech-spec/contracts/**"
   - ".constitution/tech-spec/data-models/**"
+  - "backends/showcase/**"
+  - "crates/gpui-admin-ui/workspace-layout.schema.json"
   - "crates/gpui-admin/src/**"
   - "crates/gpui-admin-cli/src/**"
   - "crates/gpui-admin-conformance/src/**"

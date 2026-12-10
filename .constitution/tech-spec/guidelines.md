@@ -192,7 +192,7 @@ layout:
   - path: crates/gpui-admin-core/src
     purpose: "Core library sources."
   - path: crates/gpui-admin-core/src/provider
-    purpose: "Contract traits, error taxonomy, capabilities, and the reqwest HttpClient adapter on its own tokio thread."
+    purpose: "Contract traits, error taxonomy, capabilities, and the reqwest HttpClient adapter on its own tokio thread. Module root is mod.rs (tech-spec/contracts/provider.md). Object Store port is object_store.rs (tech-spec/contracts/object_store.md)."
     exists: false
   - path: crates/gpui-admin-core/src/replica
     purpose: "Record store, query entries, overlay, and invalidation."
@@ -201,10 +201,10 @@ layout:
     purpose: "Staged changes, undo window, per-Record FIFO, and settlement (R3)."
     exists: false
   - path: crates/gpui-admin-core/src/registry
-    purpose: "R4 airlocks, warmth, and boot assertions."
+    purpose: "R4 airlocks, warmth, and boot assertions. Deep-link grammar (tech-spec/contracts/deep_link.md) is implemented here. Epic G is deferred and has no ticket."
     exists: false
   - path: crates/gpui-admin-core/src/resource
-    purpose: "Typed builder authoring surface (contracts/resource_builder.rs)."
+    purpose: "Typed builder authoring surface. Planned module root is mod.rs; the shape is tech-spec/contracts/resource_builder.md."
     exists: false
   - path: crates/gpui-admin-core/src/session
     purpose: "R7 auth surface and none-mode."
@@ -225,13 +225,16 @@ layout:
     purpose: "postgres catalog frontend and openapi document frontend."
     exists: false
   - path: crates/gpui-admin-cli/src/snapshot
-    purpose: "Neutral schema.rs emission (data-models/schema-snapshot.rs)."
+    purpose: "Neutral schema.rs emission. emit.rs writes the format-2 exemplar kept in tech-spec/data-models/schema-snapshot.md."
     exists: false
   - path: crates/gpui-admin-cli/src/scaffold
     purpose: "Builder-code emission via prettyplease."
     exists: false
   - path: crates/gpui-admin-ui
     purpose: "R5 shell (dock, follow, feedback), R6 views and forms, R8 diagnostics panel, R9 layout store."
+  - path: crates/gpui-admin-ui/workspace-layout.schema.json
+    purpose: "JSON Schema 2020-12 envelope the R9 layout store reads (ADR-010). Companion rules are tech-spec/data-models/workspace-layout.md."
+    exists: true
   - path: crates/gpui-admin-conformance
     purpose: "C1 harness: obligations, scripted backend, and fixtures."
   - path: crates/gpui-admin-provider-supabase
@@ -244,10 +247,13 @@ layout:
     exists: false
   - path: backends
     purpose: "Repo-contained backend fixtures."
-    exists: false
+    exists: true
   - path: backends/showcase
-    purpose: "compose.yaml for PostgreSQL 17, PostgREST 13, and MinIO (ADR-008 as amended), seeded from data-models/showcase-backend.sql."
-    exists: false
+    purpose: "compose.yaml for PostgreSQL 17, PostgREST 13, and MinIO (ADR-008 as amended). GA-E003 adds compose.yaml. The seed DDL is backends/showcase/init/showcase-backend.sql."
+    exists: true
+  - path: backends/showcase/init
+    purpose: "PostgreSQL init directory. showcase-backend.sql is the normative seed GA-E003 applies."
+    exists: true
   - path: docs
     purpose: "getting-started (CAP-1002 30-minute path) and provider-authoring."
     exists: false
@@ -279,7 +285,7 @@ gpui-admin/
 │   │   │   ├── replica/            #   record store, query entries, overlay, invalidation
 │   │   │   ├── mutation/           #   staged/undo/FIFO/settlement (R3)
 │   │   │   ├── registry/           #   R4 airlocks, warmth, boot assertions
-│   │   │   ├── resource/           #   typed builder authoring surface (contracts/resource_builder.rs)
+│   │   │   ├── resource/           #   typed builder authoring surface (resource/mod.rs)
 │   │   │   ├── session/            #   R7 auth surface, none-mode
 │   │   │   └── diag/               #   R8 introspection traits + tracing helpers
 │   │   └── tests/                  #   headless #[gpui::test] state-machine suites
@@ -287,7 +293,7 @@ gpui-admin/
 │   ├── gpui-admin-cli/             # B1+B3; [[bin]] name = "gpui-admin" (ADR-007)
 │   │   └── src/
 │   │       ├── introspect/         #   postgres/ (catalog), openapi/ (document) frontends
-│   │       ├── snapshot/           #   neutral schema.rs emission (data-models/schema-snapshot.rs)
+│   │       ├── snapshot/           #   neutral schema.rs emission (snapshot/emit.rs)
 │   │       └── scaffold/           #   builder-code emission via prettyplease
 │   ├── gpui-admin-ui/              # R5 Shell (dock, follow, feedback), R6 Views & Forms,
 │   │                               # R8 diagnostics panel, R9 layout store
@@ -297,8 +303,9 @@ gpui-admin/
 ├── examples/
 │   └── showcase/                   # CAP-1001 app: composition of everything above
 ├── backends/
-│   └── showcase/                   # compose.yaml (PostgreSQL 17 + PostgREST 13 + MinIO),
-│                                   # seed from data-models/showcase-backend.sql
+│   └── showcase/                   # compose.yaml (PostgreSQL 17 + PostgREST 13 + MinIO)
+│       └── init/
+│           └── showcase-backend.sql  # normative seed DDL
 ├── docs/                           # getting-started (CAP-1002 30-min path), provider-authoring
 └── .github/workflows/              # ci.yml (fmt, clippy, test, conformance), release-plz.yml
 ```
@@ -321,9 +328,9 @@ Contribution CI is those behavior checks. There is no coverage quota and no test
 
 Moved here from `stack.md` (the bill of materials and ADRs hold the pins and the decisions):
 
-- **Object Store (P0, CAP-608):** first-party implementation against the S3-compatible API (operator preference appendix), exercised in CI against the compose MinIO; contract at `contracts/object_store.rs`.
+- **Object Store (P0, CAP-608):** first-party implementation against the S3-compatible API (operator preference appendix), exercised in CI against the compose MinIO; contract at `crates/gpui-admin-core/src/provider/object_store.rs` (shape in `tech-spec/contracts/object_store.md`).
 - **CI:** GitHub Actions on `ubuntu-latest` and `macos-latest` (NFC-40: P0 platforms only; the Windows lane is P1). Jobs: fmt-check, clippy `-D warnings`, tests, and showcase build. The conformance suite runs against the compose backend on the Linux lane once that backend exists.
-- **Showcase backend:** repo-contained `docker compose` — PostgreSQL 17 + PostgREST 13 + **MinIO** (S3-compatible Object Store for CAP-608) with the seeded schema (`data-models/showcase-backend.sql`) (ADR-008 as amended). Reproducible on any contributor machine; a hosted demo instance is a later, separate concern.
+- **Showcase backend:** repo-contained `docker compose` — PostgreSQL 17 + PostgREST 13 + **MinIO** (S3-compatible Object Store for CAP-608) with the seeded schema (`backends/showcase/init/showcase-backend.sql`) (ADR-008 as amended). Reproducible on any contributor machine; a hosted demo instance is a later, separate concern.
 - **Release:** `release-plz` for versioning and publishing the crate family; `Cargo.lock` is committed at the workspace root.
 - **License:** `MIT` (operator decision, 2026-07-10; supersedes the earlier `MIT OR Apache-2.0`). MIT is compatible with the Apache-2.0-licensed substrate.
 
@@ -335,7 +342,7 @@ Pins were verified against crates.io and upstream source on 2026-07-09; substrat
 - **Linting:** workspace-level `[workspace.lints]`: clippy `all` + `pedantic` (curated allows), `-D warnings` in CI. Library crates additionally deny `clippy::unwrap_used`, `clippy::expect_used` (structured errors only); binaries/tests exempt.
 - **Unsafe:** `#![forbid(unsafe_code)]` in every crate. No exceptions at v0.x.
 - **Public API docs:** `#![deny(missing_docs)]` in `gpui-admin`, `gpui-admin-core`, `gpui-admin-conformance` — the surfaces Adopters and Contributors read.
-- **Errors:** the taxonomy in `contracts/provider.rs` (+ `contracts/object_store.rs` for R10) is the only error currency crossing crate boundaries; `anyhow` confined to binaries.
+- **Errors:** the taxonomy in `crates/gpui-admin-core/src/provider` (shape in `tech-spec/contracts/provider.md`, plus `object_store.rs` for R10) is the only error currency crossing crate boundaries; `anyhow` confined to binaries.
 - **Naming discipline:** code identifiers follow `.constitution/prd/glossary.md` (Vocabulary Drift Rule): `Provider`, `Replica`, `PendingChange`, `Snapshot`, `Scaffold`, `Workspace`, `Panel` — never the prohibited synonyms.
 
 ### Testing expectations

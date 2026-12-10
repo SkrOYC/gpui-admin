@@ -15,7 +15,7 @@ The derivation engine (B4) needs schema truth at build time. Three mechanisms ex
 
 ## Decision
 
-The CLI emits a **committed Rust module** (`schema.rs` per the format in `data-models/schema-snapshot.rs`); the derivation macros operate purely on those tokens. Proc-macro filesystem reads are rejected (untracked I/O breaks cargo's incremental model and hermeticity); `build.rs` generation is rejected (invisible, non-reviewable, runs on every consumer machine).
+The CLI emits a **committed Rust module** (`schema.rs` per the format in `tech-spec/data-models/schema-snapshot.md`, written by `crates/gpui-admin-cli/src/snapshot/emit.rs`); the derivation macros operate purely on those tokens. Proc-macro filesystem reads are rejected (untracked I/O breaks cargo's incremental model and hermeticity); `build.rs` generation is rejected (invisible, non-reviewable, runs on every consumer machine).
 
 This is the `sqlx`-offline / `prost` workflow: capture is explicit and online-once; the build is hermetic.
 

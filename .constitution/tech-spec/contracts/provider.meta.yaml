@@ -1,4 +1,4 @@
-artifact: provider.rs
+artifact_path: crates/gpui-admin-core/src/provider/mod.rs
 surface: library
 flows:
   - flow-conformance-validation
@@ -14,6 +14,7 @@ flows:
 boundaries:
   - BND-05
   - BND-06
+companion: provider.md
 certainty: assumed
-assumption: "Normative Provider, query, mutation, capability, and auth traits. Surface is library because adopters implement the Rust traits. Not yet exercised by the conformance suite. The file stays beside this sidecar until the artifact-move phase."
+assumption: "Normative Provider, query, mutation, capability, and auth traits. Surface is library because adopters implement the Rust traits. Not yet exercised by the conformance suite. The planned shape is in the companion. GA-B001 creates the module root; GA-B002 and GA-B003 land the sibling files."
 settles_when: "The conformance suite (cargo test -p gpui-admin-conformance) exercises these signatures through a Provider, including declared capabilities and the error taxonomy."

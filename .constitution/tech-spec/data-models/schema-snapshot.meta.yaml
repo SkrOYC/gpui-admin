@@ -1,4 +1,4 @@
-artifact: schema-snapshot.rs
+artifact_path: crates/gpui-admin-cli/src/snapshot/emit.rs
 surface: data-model
 flows:
   - flow-drift-detection-at-build
@@ -9,5 +9,5 @@ boundaries:
   - BND-04
 companion: schema-snapshot.md
 certainty: assumed
-assumption: "Normative format-2 Snapshot module shape. The companion states the invariants the Rust exemplar cannot. Not yet exercised by a golden test. The file stays beside this sidecar until the artifact-move phase."
+assumption: "Normative format-2 Snapshot module shape. The companion states the invariants and keeps the Rust exemplar. Not yet exercised by a golden test. GA-E001's emitter is the code that writes this shape."
 settles_when: "Snapshot goldens (cargo insta test -p gpui-admin-cli snapshot) match this shape, and a format-marker mismatch fails derivation with the re-run capture diagnostic."

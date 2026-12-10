@@ -1,3 +1,8 @@
+# Typed builder surface — planned shape
+
+Normative signatures for `crates/gpui-admin-core/src/resource/mod.rs` (GA-F001). The block below is that planned shape, verbatim. It is not built yet.
+
+```rust
 //! NORMATIVE CONTRACT — Typed builder authoring surface (ADR-002).
 //!
 //! What Adopters write and what the Scaffolder emits. This is the product's
@@ -150,3 +155,4 @@ pub struct ResourceDecl<R: Resource> { _marker: std::marker::PhantomData<R> }
 //             .default_sort(UserField::Name, SortDir::Asc))
 //         .build()
 // }
+```

@@ -17,7 +17,7 @@ Analysis through three personas converged: the idiomatic Rust developer gets ord
 
 ## Decision
 
-**Typed builders are THE authoring surface** (`contracts/resource_builder.rs`): the Scaffolder emits them, documentation teaches them, v1 ships only them. A sugar macro that expands to builders remains a possible post-v1 addition if adopters ask — zero commitment now. The `gpui-admin-macros` crate serves only derivation (Snapshot consumption, typed artifact emission), not authoring syntax.
+**Typed builders are THE authoring surface** (`crates/gpui-admin-core/src/resource/mod.rs`; shape in `tech-spec/contracts/resource_builder.md`): the Scaffolder emits them, documentation teaches them, v1 ships only them. A sugar macro that expands to builders remains a possible post-v1 addition if adopters ask — zero commitment now. The `gpui-admin-macros` crate serves only derivation (Snapshot consumption, typed artifact emission), not authoring syntax.
 
 ## Consequences
 

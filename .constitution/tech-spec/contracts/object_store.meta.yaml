@@ -1,10 +1,11 @@
-artifact: object_store.rs
+artifact_path: crates/gpui-admin-core/src/provider/object_store.rs
 surface: library
 flows:
   - flow-object-upload-lifecycle
 boundaries:
   - BND-07
   - BND-09
+companion: object_store.md
 certainty: assumed
-assumption: "Rust port for the Object Store (put, get, delete). Surface is library because the shipped shape is the crate trait, not an HTTP document. The S3-compatible behavior is the first-party implementation behind this port. Not yet exercised by a contract test. The file stays beside this sidecar until the artifact-move phase."
+assumption: "Rust port for the Object Store (put, get, delete). Surface is library because the shipped shape is the crate trait, not an HTTP document. The S3-compatible behavior is the first-party implementation behind this port. Not yet exercised by a contract test. The planned shape is in the companion. GA-B003 creates the file."
 settles_when: "A conformance or contract test drives put, get, and delete through the port, including object-first ordering and best-effort cleanup on the failure paths."

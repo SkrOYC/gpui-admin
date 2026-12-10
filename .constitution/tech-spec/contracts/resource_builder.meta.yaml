@@ -1,4 +1,4 @@
-artifact: resource_builder.rs
+artifact_path: crates/gpui-admin-core/src/resource/mod.rs
 surface: library
 flows:
   - flow-form-rendering-and-validation
@@ -11,6 +11,7 @@ boundaries:
   - BND-03
   - BND-10
   - BND-12
+companion: resource_builder.md
 certainty: assumed
-assumption: "Canonical typed-builder authoring surface (ADR-002), including the provider binding key, relations, and form layout. Master-detail follow is shell behavior with no separate wire contract; it is attached here because the builder is the declaration surface for list and edit views. Not yet exercised by a contract test. The file stays beside this sidecar until the artifact-move phase."
+assumption: "Canonical typed-builder authoring surface (ADR-002), including the provider binding key, relations, and form layout. Master-detail follow is shell behavior with no separate wire contract; it is attached here because the builder is the declaration surface for list and edit views. Not yet exercised by a contract test. The planned shape is in the companion. GA-F001 creates the module."
 settles_when: "Scaffolder goldens and resource builder tests show emitted declarations typecheck against this surface, including provider(), relations, and form layout."

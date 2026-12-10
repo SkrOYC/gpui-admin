@@ -1,3 +1,8 @@
+# Object Store port — planned shape
+
+Normative signatures for `crates/gpui-admin-core/src/provider/object_store.rs` (GA-B003). The block below is that planned shape, verbatim. It is not built yet.
+
+```rust
 //! NORMATIVE CONTRACT — ObjectStore port (R10 / CAP-608).
 //!
 //! Independent of the data Provider by design: binary objects are
@@ -84,3 +89,4 @@ impl UploadHandle {
     pub fn observe(&self) -> UploadProgress { unimplemented!() } // event stream for R6 UX
 }
 pub struct UploadStats { pub bytes: u64, pub duration: std::time::Duration }
+```

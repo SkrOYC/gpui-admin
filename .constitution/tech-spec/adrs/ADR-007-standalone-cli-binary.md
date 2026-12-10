@@ -15,7 +15,7 @@ The toolchain (B1/B3) needs a CLI entry point. A cargo subcommand (`cargo admin 
 
 ## Decision
 
-A standalone binary: `[[bin]] name = "gpui-admin"` in the `gpui-admin-cli` crate, installed via `cargo install gpui-admin-cli` (or distributed binaries later). Command tree in `contracts/cli.md`.
+A standalone binary: `[[bin]] name = "gpui-admin"` in the `gpui-admin-cli` crate, installed via `cargo install gpui-admin-cli` (or distributed binaries later). Command tree in `tech-spec/contracts/cli.md`, implemented at `crates/gpui-admin-cli/src/main.rs`.
 
 ## Consequences
 

@@ -1,4 +1,17 @@
 entries:
+  - version: v0.2.2
+    date: 2026-12-09
+    changed:
+      - "Artifact move. Machine-readable files copied byte-identical into the code tree: showcase-backend.sql to backends/showcase/init/showcase-backend.sql, and workspace-layout.schema.json to crates/gpui-admin-ui/workspace-layout.schema.json. Sidecars now set artifact_path and no longer use the legacy artifact field."
+      - "Planned Rust shapes stay in companion markdown, verbatim, and are not added as product code. provider, object_store, and resource_builder companions are new. schema-snapshot.md keeps its invariants and now includes the exemplar. artifact_path values are the planned files the owning tickets create: provider/mod.rs (GA-B001), provider/object_store.rs (GA-B003), resource/mod.rs (GA-F001), snapshot/emit.rs (GA-E001)."
+      - "cli.md and deep_link.md are companions. The CLI artifact_path is crates/gpui-admin-cli/src/main.rs (GA-E002). The deep-link artifact_path is crates/gpui-admin-core/src/registry. Epic G is deferred and has no ticket, so none was added. Certainty stays assumed."
+      - "Guidelines layout marks backends, backends/showcase, and backends/showcase/init as existing, and names the layout schema. Body, ADR, and stack citations of the old tech-spec artifact paths now name the code paths or the companions. constitution.yaml surfaces add the new code paths and keep the tech-spec contract and data-model globs because the companions live there."
+    removed:
+      - "Raw copies under tech-spec/contracts and tech-spec/data-models: provider.rs, object_store.rs, resource_builder.rs, schema-snapshot.rs, showcase-backend.sql, workspace-layout.schema.json."
+    by: patch-lane
+    upstream:
+      prd: v0.2.1
+      architecture: v0.2.1
   - version: v0.2.1
     date: 2026-12-09
     changed:

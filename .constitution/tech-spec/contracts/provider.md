@@ -1,3 +1,8 @@
+# Provider contract — planned shape
+
+Normative signatures for the Provider module (`crates/gpui-admin-core/src/provider/mod.rs`). GA-B001 creates the module root. GA-B002 and GA-B003 land the error taxonomy, traits, capabilities, and auth in the sibling files that epic already names. The block below is that planned shape, verbatim. It is not built yet.
+
+```rust
 //! NORMATIVE CONTRACT — Provider surface (R1 / C1).
 //!
 //! This file is the source-of-truth signature set for `gpui-admin-core::provider`.
@@ -275,3 +280,4 @@ pub struct ResourcePermissions {
 /// Bitset keyed by the generated field enum (same machinery as FieldSet):
 /// read-allowed and write-allowed masks per Field. Advisory only.
 pub struct FieldPermissionMask { /* opaque */ }
+```

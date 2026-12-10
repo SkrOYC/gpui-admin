@@ -27,7 +27,7 @@ gpui-admin
 │
 └── showcase                        # contributor convenience (ADR-008)
     ├── up / down                   # compose lifecycle for backends/showcase
-    └── seed                        # (re)apply data-models/showcase-backend.sql
+    └── seed                        # (re)apply backends/showcase/init/showcase-backend.sql
 ```
 
 ## Exit codes
