@@ -597,12 +597,36 @@ fn find_struct_field<'a>(
     canonical_name: &str,
 ) -> Option<&'a syn::Field> {
     named_fields.iter().find(|f| {
+        if serde_rename_value(&f.attrs).as_deref() == Some(canonical_name) {
+            return true;
+        }
         f.ident.as_ref().is_some_and(|ident| {
             let s = ident.to_string();
             let clean = s.strip_prefix("r#").unwrap_or(&s);
             clean == canonical_name
         })
     })
+}
+
+fn serde_rename_value(attrs: &[Attribute]) -> Option<String> {
+    let mut renamed = None;
+    for attr in attrs {
+        if !attr.path().is_ident("serde") {
+            continue;
+        }
+        let _ = attr.parse_nested_meta(|meta| {
+            if meta.path.is_ident("rename") {
+                let value = meta.value()?;
+                let lit: LitStr = value.parse()?;
+                renamed = Some(lit.value());
+            }
+            Ok(())
+        });
+        if renamed.is_some() {
+            return renamed;
+        }
+    }
+    None
 }
 
 fn extract_resource_key_from_docs(attrs: &[Attribute]) -> Option<String> {
@@ -775,7 +799,8 @@ mod tests {
                 pub const SNAPSHOT_FORMAT: u32 = 1;
             }
         };
-        let err = expand_snapshot(SnapshotArgs::default(), module).expect_err("format mismatch");
+        let err = expand_snapshot(SnapshotArgs::default(), module)
+            .expect_err("incompatible snapshot format");
         let msg = err.to_string();
         assert!(msg.contains('1'), "expected found version in `{msg}`");
         assert!(msg.contains('2'), "expected expected version in `{msg}`");
@@ -813,5 +838,29 @@ mod tests {
         assert!(code.contains("impl :: gpui_admin_core :: provider :: FieldIdent for UserField"));
         assert!(code.contains("impl :: gpui_admin_core :: provider :: Resource for Users"));
         assert!(code.contains("impl :: gpui_admin_core :: derived :: DerivedResource for Users"));
+    }
+
+    #[test]
+    fn expands_create_payload_for_serde_renamed_camelcase_fields() {
+        let args: ResourceSnapshotArgs =
+            syn::parse_quote!(format = 2, key = "users", resource = Users);
+        let module: ItemMod = syn::parse_quote! {
+            pub mod user {
+                pub struct User {
+                    pub id: uuid::Uuid,
+                    #[serde(rename = "displayName")]
+                    pub display_name: String,
+                }
+                pub enum UserField { Id, DisplayName }
+                pub const FIELDS: &[FieldMeta] = &[
+                    FieldMeta { field: UserField::Id, name: "id", nullable: false, server_owned: true, unique: true, kind: FieldKind::Uuid },
+                    FieldMeta { field: UserField::DisplayName, name: "displayName", nullable: false, server_owned: false, unique: false, kind: FieldKind::Text },
+                ];
+            }
+        };
+        let expanded = expand_resource_snapshot(args, module).expect("expand camelCase field");
+        let code = expanded.to_string();
+        assert!(code.contains("pub struct CreateUser"));
+        assert!(code.contains("pub display_name : String"));
     }
 }
