@@ -99,13 +99,35 @@ bill_of_materials:
     role: library
     version: "0.13.4"
     ecosystem: cargo
-    justification: "Backing for our thin HttpClient adapter (own crate module, dedicated tokio-runtime thread — the upstream reqwest_client pattern; no published equivalent exists, verified)."
+    justification: "Backing for our thin HttpClient adapter (own crate module, dedicated tokio-runtime thread — the upstream reqwest_client pattern; no published equivalent exists, verified). Uses features = [\"rustls-no-provider\", \"http2\", \"system-proxy\"] with default-features = false so the workspace shares the single ring-backed rustls crypto provider."
     certainty: settled
     evidence:
       kind: repository
       ref: Cargo.lock
       version: "0.13.4"
-      date: 2026-12-09
+      date: 2026-12-10
+  - name: tokio
+    role: runtime
+    version: "1.52.3"
+    ecosystem: cargo
+    justification: "Dedicated single-thread tokio runtime for the reqwest-backed gpui_http_client::HttpClient adapter in gpui-admin-core (ADR-003). Direct dependency with default-features = false and features = [\"rt\", \"net\", \"time\", \"sync\"]."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: Cargo.lock
+      version: "1.52.3"
+      date: 2026-12-10
+  - name: futures
+    role: library
+    version: "0.3.34"
+    ecosystem: cargo
+    justification: "AsyncRead and BoxFuture traits required by the gpui_http_client::HttpClient trait and AsyncBody in gpui-admin-core (ADR-003). Direct dependency with default-features = false and features = [\"std\"]."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: Cargo.lock
+      version: "0.3.34"
+      date: 2026-12-10
   - name: serde
     role: library
     version: "1.0.228"
