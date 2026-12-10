@@ -304,7 +304,10 @@ layout:
   - path: backends/showcase
     purpose: "compose.yaml for postgres:17.7, postgrest/postgrest:v13.0.7, and Chainguard MinIO by digest (ADR-008 as amended): the introspection source, the PostgreSQL Provider's CI Backend, and the Object Store test target."
   - path: backends/showcase/init
-    purpose: "PostgreSQL init directory, applied in filename order: billing-backend.sql (database billing, planned), showcase-backend.sql (normative DDL), then showcase-seed.sql."
+    purpose: "PostgreSQL init directory for database showcase, applied in filename order on first start and by showcase seed in one transaction: showcase-backend.sql (normative DDL), then showcase-seed.sql. Planned: a first-start .sh script, skipped by seed, that creates database billing and applies init-billing/ in its own session."
+  - path: backends/showcase/init-billing
+    purpose: "Planned DDL and seed for database billing (R19, tech-spec/data-models/billing-backend.md), mounted read-only outside the entrypoint directory, applied on first start by the init script and reset by showcase seed in its own session, never inside the showcase transaction."
+    exists: false
   - path: docs
     purpose: "Onboarding guide (CAP-060): the getting-started path an Adopter, or a fresh agent in a clean container (R13), follows verbatim to a working admin over a PostgreSQL schema in under 30 minutes, including the split schema crate advice for large schemas (SPK-GA-F006); and provider-authoring."
     exists: false
@@ -442,8 +445,9 @@ gpui-admin/
 │   └── showcase/                   # tracer today; final CAP-059 composition later
 ├── backends/
 │   └── showcase/                   # compose.yaml (PostgreSQL 17.7, PostgREST 13.0.7, MinIO)
-│       └── init/                   # showcase-backend.sql, showcase-seed.sql;
-│                                   # planned: billing-backend.sql
+│       ├── init/                   # showcase-backend.sql, showcase-seed.sql;
+│       │                           # planned: first-start script creating billing
+│       └── init-billing/           # planned: billing-backend.sql (R19)
 ├── docs/                           # planned: onboarding guide (CAP-060), provider-authoring
 └── .github/workflows/              # ci.yml
 ```
@@ -470,7 +474,7 @@ The product is open source from the first release (`prd/vision.md`) and accepts 
 
 Contribution CI is those behavior checks. There is no coverage quota and no test-per-ticket rule. The testing expectations below are the ones the source guidelines require. The showcase probe `cargo run -p gpui-admin-cli -- showcase up && curl -sf localhost:3000/users?limit=1` is a verification command and passes since EPIC-E (evidence: `.constitution/evidence/GA-E003-live/`).
 
-**Linux lane: live stack required, skips forbidden (adopted from EPIC-T, reconciliation-3).** The Linux job starts the compose stack with `docker compose -f backends/showcase/compose.yaml up --detach --wait` as a required step, runs `cargo test --workspace --locked -- --nocapture`, and fails when the output contains a `SKIPPED` marker (`.github/workflows/ci.yml`). macOS runners have no Docker and run the halves that need no stack. Every live suite follows the same shape: it reads its endpoint from an environment variable, prints `SKIPPED` and passes when the endpoint is unreachable and its `GPUI_ADMIN_REQUIRE_*` variable is unset, and fails when that variable is set, as the Linux lane sets it. The PostgreSQL Provider conformance (`GPUI_ADMIN_TEST_PG_URL`, `GPUI_ADMIN_REQUIRE_PG`) and the S3 port suite (`GPUI_ADMIN_TEST_S3_ENDPOINT` and companions, `GPUI_ADMIN_REQUIRE_S3`) join the Linux lane under this rule. Timing measurements (NFC-10 build trend, the 10M-row probe) are local benchmarks recorded as evidence, not CI gates, because shared runners give unreliable timings.
+**Linux lane: live stack required, skips forbidden (adopted from EPIC-T, reconciliation-3).** The Linux job starts the compose stack with `docker compose -f backends/showcase/compose.yaml up --detach --wait` as a required step, runs `cargo test --workspace --locked -- --nocapture`, and fails when the output contains a `SKIPPED` marker (`.github/workflows/ci.yml`). macOS runners have no Docker and run the halves that need no stack. Every live suite follows the same shape: it reads its endpoint from an environment variable (`GPUI_ADMIN_TEST_PG_URL` for the PostgreSQL Provider, `GPUI_ADMIN_TEST_S3_ENDPOINT` and companions for the S3 port suite) and prints `SKIPPED` and passes when the endpoint is unreachable, so the existing grep gate is what fails the Linux run. Decided, not built: a `GPUI_ADMIN_REQUIRE_*` variable per suite (`GPUI_ADMIN_REQUIRE_PG`, `GPUI_ADMIN_REQUIRE_S3`) that makes the test itself fail instead of skipping, set by the Linux job; nothing in `ci.yml` or `crates/` defines one today. The PostgreSQL Provider work and the S3 Object Store work each add their variable to their test and to the Linux job in `ci.yml` (owners assigned by Stage 4); until then the grep gate alone enforces the rule. Timing measurements (NFC-10 build trend, the 10M-row probe) are local benchmarks recorded as evidence, not CI gates, because shared runners give unreliable timings.
 
 ## Live verification
 
@@ -484,7 +488,7 @@ Recipes are declared in the front matter. Stage 4 cites a recipe from `live_prob
 
 `deep-link-entry` (surface native, planned) covers in-app Deep Link entry. Gap: `registry::deep_link` tests cover the grammar, not the Shell opening one primary Panel in a fresh Workspace. OS-level scheme handling is P1 (CAP-040) and has no recipe.
 
-`postgres-conformance` (surface library, planned) runs the PostgreSQL Provider's conformance and live probes against compose PostgreSQL. Gap: translator goldens and `MockProvider` cannot show the wire behavior, SQLSTATE attribution, or cancellation. Skips are forbidden (`GPUI_ADMIN_REQUIRE_PG=1`). The hosted-PostgreSQL run of the same suite is deferred with release (R7b) and has no recipe here.
+`postgres-conformance` (surface library, planned) runs the PostgreSQL Provider's conformance and live probes against compose PostgreSQL. Gap: translator goldens and `MockProvider` cannot show the wire behavior, SQLSTATE attribution, or cancellation. Skips are forbidden: the drive sets `GPUI_ADMIN_REQUIRE_PG=1`, which the owning work defines, and the evidence must show no `SKIPPED` marker. The hosted-PostgreSQL run of the same suite is deferred with release (R7b) and has no recipe here.
 
 `s3-port-suite` (surface library, planned) runs the generic Object Store port suite against compose MinIO. Gap: the signing vectors and `MemoryStore` cannot show multipart settlement, abort, or credential handling against a real S3-compatible server. The doctor uses MinIO's liveness endpoint because the image has no compose healthcheck; the owning work adds the bucket creation step (ADR-014).
 
@@ -518,7 +522,7 @@ Pins were verified against crates.io and upstream source on 2026-07-09; substrat
 - **Errors:** the taxonomy in `crates/gpui-admin-core/src/provider` (shape in `tech-spec/contracts/provider.md`, plus `object_store.rs` for R10) is the only error currency crossing crate boundaries; `anyhow` confined to binaries.
 - **Credentials (S1):** credentials reach the framework only as values the Adopter's code passes in, as core `Secret<T>` once it lands (ADR-016). Library code never reads environment variables, `.pgpass`, AWS profiles, or instance metadata for them, never persists them, and redacts them in every `Debug`, `Display`, error chain, and span. Drafts and layouts cannot represent them by type.
 - **Local state at rest (S2):** Drafts live under the per-user local data directory, `0700` directories and `0600` files on Unix, plaintext, deleted on save or discard (ADR-015). Layouts live under the config directory (ADR-010).
-- **CLI dependencies:** the CLI reads API descriptions with its order-preserving JSON reader (`introspect/openapi/json.rs`) and `yaml-rust2` (`hashlink::LinkedHashMap`) so JSON and YAML inputs emit byte-identical Snapshots, and uses pure-Rust `rustls` (`ureq` for HTTPS OpenAPI specs, `tokio-postgres-rustls` for PostgreSQL TLS, normalizing libpq `sslmode` values onto `postgres::Config`) with no system OpenSSL. `gpui-admin scaffold` (`crates/gpui-admin-cli/src/scaffold/`) emits `prettyplease`-formatted declarations with explicit inferred defaults (CAP-103) and exit-4 overwrite refusal; `gpui-admin check` (`crates/gpui-admin-cli/src/cmd/check.rs`) shares the AST drift engine with the macros, today by including `crates/gpui-admin-macros/src/drift.rs` through `#[path]`, which `cargo package` cannot include, and after R17 through the `gpui-admin-drift` crate.
+- **CLI dependencies:** the CLI reads API descriptions with its order-preserving JSON reader (`introspect/openapi/json.rs`) and `yaml-rust2` (`hashlink::LinkedHashMap`) so JSON and YAML inputs emit byte-identical Snapshots, and uses pure-Rust `rustls` (`ureq` for HTTPS OpenAPI specs, `tokio-postgres-rustls` for PostgreSQL TLS, normalizing libpq `sslmode` values onto `postgres::Config`) with no system OpenSSL. `gpui-admin scaffold` (`crates/gpui-admin-cli/src/scaffold/`) emits `prettyplease`-formatted declarations with explicit inferred defaults (CAP-003) and exit-4 overwrite refusal; `gpui-admin check` (`crates/gpui-admin-cli/src/cmd/check.rs`) shares the AST drift engine with the macros, today by including `crates/gpui-admin-macros/src/drift.rs` through `#[path]`, which `cargo package` cannot include, and after R17 through the `gpui-admin-drift` crate.
 - **Naming discipline:** code identifiers follow `.constitution/prd/glossary.yaml` (Vocabulary Drift Rule): `Provider`, `Replica`, `PendingChange`, `Snapshot`, `Scaffold`, `Workspace`, `Panel` — never the prohibited synonyms.
 
 ### Implemented subsystem patterns

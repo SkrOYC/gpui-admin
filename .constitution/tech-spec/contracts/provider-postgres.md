@@ -25,4 +25,4 @@ Companion to `provider-postgres.meta.yaml`. Decision: ADR-012. The crate is `cra
 
 ## Verification hooks
 
-The conformance test reads its database URL from `GPUI_ADMIN_TEST_PG_URL`; with `GPUI_ADMIN_REQUIRE_PG=1`, as the Linux CI lane sets, an unreachable database fails the test instead of printing `SKIPPED`. Each factory call creates a fresh schema and drops it afterwards. The live recipe is `postgres-conformance` in `guidelines.md`.
+The conformance test reads its database URL from `GPUI_ADMIN_TEST_PG_URL`; an unreachable database prints `SKIPPED`, which the Linux lane's existing SKIPPED gate fails. Decided, not built: with `GPUI_ADMIN_REQUIRE_PG=1` the test itself fails instead of skipping; nothing defines the variable yet, and the Provider work adds it to the test and to the Linux job in `ci.yml`. Each factory call creates a fresh schema and drops it afterwards. The live recipe is `postgres-conformance` in `guidelines.md`.

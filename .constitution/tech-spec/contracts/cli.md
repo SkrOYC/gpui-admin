@@ -28,7 +28,8 @@ gpui-admin
 │
 └── showcase                        # contributor convenience (ADR-008)
     ├── up / down                   # compose lifecycle for backends/showcase
-    └── seed                        # (re)apply backends/showcase/init/*.sql in filename order
+    └── seed                        # (re)apply init/*.sql to database showcase in one
+                                    # transaction; planned: reset billing in its own session
 ```
 
 ## Exit codes
@@ -59,3 +60,4 @@ None exists in the code yet; each is additive and owned by the work that adopts 
 - **Facade paths (X4, ADR-016).** Scaffolded declarations import through the facade `gpui_admin` rather than `gpui_admin_core`, and `introspect` emits Snapshot format 3 (`tech-spec/data-models/schema-snapshot.md`), whose scalar and serde paths go through the facade, so an Adopter adds no other dependency.
 - **One Snapshot per binding (R19, ADR-016).** `check` gains `--snapshot <PATH>` and `--declarations <DIR>` with today's paths as defaults, so a second Provider Binding's Snapshot and declarations are checked by a second invocation; `scaffold` already takes `--snapshot` and `--out-dir`.
 - **Drift engine crate (R17).** `cmd/check.rs` stops including `crates/gpui-admin-macros/src/drift.rs` through `#[path]` and depends on the internal `gpui-admin-drift` crate, which the macros crate also depends on, so `cargo package` can build both.
+- **Billing reset (R19, `tech-spec/data-models/billing-backend.md`).** `showcase seed` keeps its one-transaction run of `init/*.sql` against database `showcase`, then resets database `billing` in its own sessions: it creates the database when absent, outside any transaction, and applies `backends/showcase/init-billing/*.sql` in one `--single-transaction` session against `billing`. Running `seed` twice succeeds both times.
