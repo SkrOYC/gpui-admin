@@ -69,7 +69,13 @@ pub(crate) fn parse(text: &str) -> Result<Snapshot, String> {
     };
     let objects: Vec<(&str, &Json, String)> = schemas
         .iter()
-        .filter(|(_, s)| s.str("type") == Some("object") || s.get("properties").is_some())
+        .filter(|(_, s)| {
+            s.str("type") == Some("object")
+                || reader
+                    .members(s, 0)
+                    .iter()
+                    .any(|m| m.get("properties").is_some())
+        })
         .map(|(name, schema)| (name.as_str(), schema, reader.resource_key(name)))
         .collect();
     for (_, schema, key) in &objects {
@@ -177,18 +183,41 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn resource(&self, key: &str, schema: &Json, enums: &mut Vec<EnumType>) -> Resource {
-        let required: Vec<&str> = schema
-            .array("required")
+    /// The schema and every member it composes through `allOf` (following
+    /// `$ref`), outermost first; depth-bounded against reference cycles.
+    fn members(&self, schema: &'a Json, depth: usize) -> Vec<&'a Json> {
+        let mut out = vec![schema];
+        if depth < 16 {
+            for part in schema.array("allOf") {
+                let part = part
+                    .str("$ref")
+                    .and_then(|r| self.lookup(r))
+                    .map_or(part, |(_, target)| target);
+                out.extend(self.members(part, depth + 1));
+            }
+        }
+        out
+    }
+
+    fn resource(&self, key: &str, schema: &'a Json, enums: &mut Vec<EnumType>) -> Resource {
+        let members = self.members(schema, 0);
+        let required: Vec<&str> = members
             .iter()
+            .flat_map(|m| m.array("required"))
             .filter_map(Json::as_str)
             .collect();
+        let mut properties: Vec<&(String, Json)> = Vec::new();
+        for entry in members.iter().flat_map(|m| m.entries("properties")) {
+            if !properties.iter().any(|(name, _)| *name == entry.0) {
+                properties.push(entry);
+            }
+        }
         let mut resource = Resource {
             key: key.to_string(),
             fields: Vec::new(),
             relations: Vec::new(),
         };
-        for (name, raw) in schema.entries("properties") {
+        for (name, raw) in properties {
             let property = self.property(raw);
             let description = raw.str("description").unwrap_or_default();
             let mut inferred = Vec::new();
@@ -448,6 +477,26 @@ mod tests {
         let field = &s.resources[0].fields[0];
         assert!(field.nullable && !field.inferred.contains(&Aspect::Nullable));
         assert_eq!(field.kind, FieldKind::TimestampAware);
+    }
+
+    #[test]
+    fn composed_resources_keep_every_member() {
+        let text = r##"{"openapi": "3.0.3", "info": {"title": "T", "version": "1"}, "components": {"schemas": {
+            "Base": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string", "format": "uuid"}}},
+            "Widget": {"allOf": [{"$ref": "#/components/schemas/Base"},
+                                 {"type": "object", "required": ["label"], "properties": {"label": {"type": "string"}}}]}}}}"##;
+        let s = snapshot(text);
+        let widget = s
+            .resources
+            .iter()
+            .find(|r| r.key == "widget")
+            .unwrap_or_else(|| panic!("widget"));
+        let fields: Vec<(&str, bool)> = widget
+            .fields
+            .iter()
+            .map(|f| (f.name.as_str(), f.nullable))
+            .collect();
+        assert_eq!(fields, [("label", false), ("id", false)]);
     }
 
     #[test]
