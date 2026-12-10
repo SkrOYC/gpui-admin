@@ -93,13 +93,3 @@ closeout:
         - crates/gpui-admin-core/src/resource/registration.rs
       commit: "434c02f"
   settled: []
-  actuals:
-    diff_lines: 3397
-    files_touched: 7
-    milestones: 1
-    review_rounds: 0
-    per_ticket:
-      - id: GA-R001
-        diff_lines: 3397
-        review_rounds: 0
-    measured_at: 2026-12-10

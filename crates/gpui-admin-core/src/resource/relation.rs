@@ -80,9 +80,9 @@ impl fmt::Display for ErasedField {
 /// Discriminant for relation cardinality / shape.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum RelationKind {
-    /// Many-to-one foreign key on the declaring Resource.
+    /// Many-to-one Relation key on the declaring Resource.
     BelongsTo,
-    /// One-to-many inverse foreign key on the target Resource.
+    /// One-to-many inverse Relation key on the target Resource.
     HasMany,
     /// Many-to-many mediated by a Junction Resource.
     ManyToMany,
@@ -100,22 +100,22 @@ impl fmt::Display for RelationKind {
 
 /// A typed relation declared on `ResourceDecl<R>`.
 pub enum RelationDecl<R: Resource> {
-    /// Foreign key `via` on `R` referencing `Target`.
+    /// Relation key `via` on `R` referencing `Target`.
     BelongsTo {
-        /// Foreign-key Field on `R`.
+        /// Relation Field on `R`.
         via: R::Field,
         /// Target Resource key (`Target::KEY`).
         target_key: &'static str,
         /// Target Resource `TypeId`.
         target_type_id: TypeId,
     },
-    /// Foreign key `target_fk` on `Target` referencing `R`.
+    /// Relation key `target_fk` on `Target` referencing `R`.
     HasMany {
         /// Target Resource key (`Target::KEY`).
         target_key: &'static str,
         /// Target Resource `TypeId`.
         target_type_id: TypeId,
-        /// Foreign-key Field on `Target`.
+        /// Relation Field on `Target`.
         target_fk: ErasedField,
     },
     /// Many-to-many through a Junction Resource `J` to `Target`.
@@ -128,9 +128,9 @@ pub enum RelationDecl<R: Resource> {
         target_key: &'static str,
         /// Target Resource `TypeId`.
         target_type_id: TypeId,
-        /// Foreign-key Field on `J` referencing `R`.
+        /// Relation Field on `J` referencing `R`.
         via_self: ErasedField,
-        /// Foreign-key Field on `J` referencing `Target`.
+        /// Relation Field on `J` referencing `Target`.
         via_target: ErasedField,
     },
 }

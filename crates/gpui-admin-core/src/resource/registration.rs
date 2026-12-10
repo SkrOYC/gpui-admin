@@ -145,19 +145,19 @@ pub enum RegistrationError {
         field: &'static str,
     },
 
-    /// `many_to_many` junction FK field points to the wrong Resource (e.g.
+    /// `many_to_many` junction Field points to the wrong Resource (e.g.
     /// `via_self` and `via_target` were swapped, CAP-404).
     #[error(
-        "junction field mismatch in resource `{resource}` (many_to_many via `{junction}` to `{target}`): `{role}` field `{field}` references `{actual_target}` instead of `{expected_target}`"
+        "wrong junction target in resource `{resource}` (many_to_many via `{junction}` to `{target}`): `{role}` field `{field}` references `{actual_target}` instead of `{expected_target}`"
     )]
-    JunctionFieldMismatch {
+    WrongJunctionTarget {
         /// Declaring Resource key.
         resource: &'static str,
         /// Junction Resource key.
         junction: &'static str,
         /// Target Resource key.
         target: &'static str,
-        /// Which role was mismatched (`"via_self"` or `"via_target"`).
+        /// Which role pointed to the wrong target (`"via_self"` or `"via_target"`).
         role: &'static str,
         /// Field name on the Junction Resource.
         field: &'static str,
@@ -773,7 +773,7 @@ fn check_junction_fk(
             && via.index() == fk.index()
             && *actual_target != expected_target
         {
-            errors.push(RegistrationError::JunctionFieldMismatch {
+            errors.push(RegistrationError::WrongJunctionTarget {
                 resource: source_key,
                 junction: junction.key,
                 target: target_key,

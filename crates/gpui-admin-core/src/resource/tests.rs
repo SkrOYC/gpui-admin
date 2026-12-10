@@ -823,7 +823,7 @@ fn registration_rejects_missing_relation_targets_and_swapped_junction_fields() {
     assert_eq!(
         errs,
         vec![
-            RegistrationError::JunctionFieldMismatch {
+            RegistrationError::WrongJunctionTarget {
                 resource: "users",
                 junction: "user_roles",
                 target: "roles",
@@ -832,7 +832,7 @@ fn registration_rejects_missing_relation_targets_and_swapped_junction_fields() {
                 expected_target: "users",
                 actual_target: "roles",
             },
-            RegistrationError::JunctionFieldMismatch {
+            RegistrationError::WrongJunctionTarget {
                 resource: "users",
                 junction: "user_roles",
                 target: "roles",
