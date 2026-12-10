@@ -1,4 +1,12 @@
 entries:
+  - version: v0.4.7
+    date: 2026-12-10
+    fixed:
+      - "stack.yaml: the gpui-pre-platform evidence note quotes the workspace row with features x11 and wayland, which the Linux windowing fix enabled, and records why they are required."
+    upstream:
+      prd: v0.2.3
+      architecture: v0.2.5
+    by: stage
   - version: v0.4.6
     date: 2026-12-10
     changed:
