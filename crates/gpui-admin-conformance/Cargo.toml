@@ -11,6 +11,9 @@ authors.workspace = true
 [dependencies]
 gpui-admin-core.workspace = true
 gpui_http_client.workspace = true
+uuid.workspace = true
+time.workspace = true
+rust_decimal.workspace = true
 
 [dev-dependencies]
 gpui.workspace = true

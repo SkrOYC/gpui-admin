@@ -5,3 +5,16 @@
 //! lives in `gpui-admin-ui`. Implementation lands in Epics B-D.
 #![deny(missing_docs)]
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+
+/// Items emitted by derivation.
+pub mod derived;
+/// The Mutation lifecycle (R3).
+pub mod mutation;
+/// The Provider contract and Gateway (R1).
+pub mod provider;
+/// The resource registry.
+pub mod registry;
+/// The Replica record store (R2).
+pub mod replica;
+/// Resource definitions.
+pub mod resource;

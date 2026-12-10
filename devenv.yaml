@@ -1,5 +1,5 @@
 # devenv inputs. `languages.rust` is backed by rust-overlay, which must be
-# declared explicitly so a specific stable toolchain (1.95.0) can be resolved.
+# declared explicitly so a specific stable toolchain (1.100.0) can be resolved.
 inputs:
   nixpkgs:
     url: github:cachix/devenv-nixpkgs/rolling
