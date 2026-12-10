@@ -1,4 +1,33 @@
 entries:
+  - version: v0.4.6
+    date: 2026-12-10
+    changed:
+      - "stack.yaml: thiserror 2.0.18 -> 2.0.21, syn 2.0.118 -> 2.0.119, and dirs 6.0.0 -> 7.0.0. derive cannot pick these because the lockfile holds several versions of each (thiserror 1.0.69 and 2.0.21; syn 2.0.119 and 3.0.10; dirs 5.0.1, 6.0.0, and 7.0.0); the pins name the versions the workspace depends on directly. Justifications updated to the current transitive sets, and the syn row records why the direct pin stays on 2.x."
+      - "guidelines.md: the scalar-baseline paragraph keeps the uuid 1.23.4 manifest requirement and notes the 1.29.3 the dependency refresh locked; the 2026-12-10 verification note keeps its original uuid 1.23.4 reading and adds the refreshed one."
+    upstream:
+      prd: v0.2.3
+      architecture: v0.2.5
+    by: stage
+  - version: v0.4.5
+    date: 2026-12-10
+    changed:
+      - "stack.yaml: reqwest 0.13.4 -> 0.13.5 (from the lockfile)"
+      - "stack.yaml: tokio 1.52.3 -> 1.54.1 (from the lockfile)"
+      - "stack.yaml: serde 1.0.228 -> 1.0.230 (from the lockfile)"
+      - "stack.yaml: serde_json 1.0.150 -> 1.0.157 (from the lockfile)"
+      - "stack.yaml: schemars 1.2.1 -> 1.2.3 (from the lockfile)"
+      - "stack.yaml: clap 4.6.1 -> 4.6.10 (from the lockfile)"
+      - "stack.yaml: postgres 0.19.14 -> 0.19.15 (from the lockfile)"
+      - "stack.yaml: rustls-native-certs 0.8.4 -> 0.8.5 (from the lockfile)"
+      - "stack.yaml: quote 1.0.46 -> 1.0.47 (from the lockfile)"
+      - "stack.yaml: proc-macro2 1.0.106 -> 1.0.107 (from the lockfile)"
+      - "stack.yaml: uuid 1.23.4 -> 1.29.3 (from the lockfile)"
+      - "stack.yaml: insta 1.48.0 -> 1.49.0 (from the lockfile)"
+      - "stack.yaml: anyhow 1.0.103 -> 1.0.105 (from the lockfile)"
+    upstream:
+      prd: v0.2.3
+      architecture: v0.2.5
+    by: derive
   - version: v0.4.4
     date: 2026-12-10
     changed:
