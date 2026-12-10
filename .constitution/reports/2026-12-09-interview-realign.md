@@ -307,3 +307,11 @@ Each pass is Evolution. One pull request, stage commits in this order, review lo
 ## Open decisions
 
 OD-01 and OD-02 remain open. See `reports/open-decisions.yaml`. This interview added none and closed none.
+
+## Addendum
+
+Review round 1. Two corrections. OD-01 and OD-02 stay open and unanswered. Their ids, questions, options, recommendations, and interim assumption text are unchanged. This addendum adds no register entry.
+
+**Query key.** D-Q1 listed the replica-entry query key as (filter, sort). That list omitted Provider `Query.search` (`Option<String>`, distinct from filters). The omission was an oversight, not a decision. The pinned key is (filter, sort, search). The file is not in the tree, and no consumer has used the pin, so the correction is a patch of an unused pin (tech-spec v0.3.2). `flow-windowed-browsing`, chapter "Typed filters, sort, and search", already treats a supported search term as part of the query key.
+
+**Register paths.** OD-02 `blocks` and `applied_by` named `architecture/flows/flow-mid-edit-drift-warning.md`. That chapter is "Chapter: Mid-edit drift warning" of `architecture/flows/flow-mutation-lifecycle.md` (Absorbed from: `flow-mid-edit-drift-warning`). Both fields now name the survivor. The survivor was not already on either list, so each field holds it once.

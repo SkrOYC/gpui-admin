@@ -36,7 +36,7 @@ decisions:
     blocks:
       - CAP-023
       - CAP-026
-      - architecture/flows/flow-mid-edit-drift-warning.md
+      - architecture/flows/flow-mutation-lifecycle.md
       - prd/out-of-scope/record-locking.md
     options:
       - name: "Warning plus conditional updates only"
@@ -65,7 +65,7 @@ decisions:
       assumption: "v1 stays at the mid-edit drift warning plus ConditionalUpdate. Advisory locking stays rejected. Any later direction composes with that pair and does not replace it."
       applied_by:
         - prd/out-of-scope/record-locking.md
-        - architecture/flows/flow-mid-edit-drift-warning.md
+        - architecture/flows/flow-mutation-lifecycle.md
     status: open
     asked:
       date: 2026-08-21
