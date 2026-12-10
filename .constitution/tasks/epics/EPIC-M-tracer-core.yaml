@@ -122,38 +122,25 @@ closeout:
       paths:
         - crates/gpui-admin-core/src/replica/entry.rs
         - crates/gpui-admin-core/src/replica/mod.rs
-      commit: "e239c7b"
+      commit: "b272b0f"
     - summary: "RecordStore keeps optimistic overlays in a separate per-id map overlaid on read rather than mutating canonical slots, enabling O(1) subtraction on undo or rollback per ADR-005."
       kind: pattern
       paths:
         - crates/gpui-admin-core/src/replica/entry.rs
         - crates/gpui-admin-core/src/mutation/mod.rs
-      commit: "e239c7b"
+      commit: "b272b0f"
     - summary: "MutationCoordinator uses a caller-supplied logical Duration clock for the undo window so headless tests are fully deterministic without timers, while real GPUI callers pass elapsed wall time."
       kind: pattern
       paths: [crates/gpui-admin-core/src/mutation/mod.rs]
-      commit: "5d93df4"
+      commit: "099386a"
     - summary: "FieldMachine<T> separates parse from domain-rule validation so domain-rule and backend errors preserve both raw input and the last parsed T; GPUI InputState/SelectState bindings subscribe to InputEvent::Change and SelectEvent::Confirm."
       kind: pattern
       paths:
         - crates/gpui-admin-ui/src/form/field.rs
         - crates/gpui-admin-ui/src/form/mod.rs
-      commit: "5d93df4"
+      commit: "099386a"
     - summary: "FormSubmitError<R> implements Clone/Debug/PartialEq/Eq manually instead of deriving so Resource implementations do not need a spurious R: Debug bound."
       kind: pattern
       paths: [crates/gpui-admin-ui/src/form/mod.rs]
-      commit: "5d93df4"
+      commit: "099386a"
   settled: []
-  actuals:
-    diff_lines: 3538
-    files_touched: 9
-    milestones: 2
-    review_rounds: 0
-    per_ticket:
-      - id: GA-M001
-        diff_lines: 1708
-        review_rounds: 0
-      - id: GA-M002
-        diff_lines: 1830
-        review_rounds: 0
-    measured_at: 2026-12-10
