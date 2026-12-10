@@ -10,7 +10,7 @@ entries:
       - "EPIC-D delivered the full Replica & Mutation Core: normalized Arc RecordStore with DriftError containment, RangeSet/Generation/MemoizedView/coalescing QueryEntry, per-record OverlayStack + ProvisionalBand + PerRecordFifo + settlement routing, FieldSet invalidation with coarse fallback, 2x2 freshness with RAII ObservationGuard and eviction sweep, unordered at-least-once FeedReconciler + reconnect staleness, and the deterministic RSK-01 adversarial interleaving suite."
       - "EPIC-Q delivered the offline Snapshot-to-builder Scaffolder (gpui-admin scaffold) parsing format-2 schema.rs via syn, emitting prettyplease-formatted gpui_admin_core::resource declarations with explicit inferred defaults (CAP-103) and REVIEW comments for weak-truth markers, preserving exit 4 overwrite refusal without --force, golden-tested with insta and compile-tested in scaffold_compiles."
     by: reconcile
-    fast_lane_through: 649638b4acb903e58eda66b71bfefdfd41d6b974
+    fast_lane_through: 00004780b77128966f2a9a3894a4063e60b94259
     upstream:
       prd: v0.2.3
       architecture: v0.2.5
