@@ -1,4 +1,14 @@
 entries:
+  - version: v0.3.8
+    date: 2026-12-10
+    changed:
+      - "guidelines.md aligned to the merged EPIC-P code (routed by reports/2026-12-10-reconciliation.yaml): Rust 1.100.0 in the toolchain row, layout tree, and devenv section; substrate sourcing restated per ADR-011's revision; the pins note no longer says ADR-011 git revs are missing from the lockfile."
+    added:
+      - "guidelines.md records the convention the code adopted at b11c681: the workspace allows the cargo unused_dependencies lint because only the dependency-baseline epic edits manifests."
+    by: patch-lane
+    upstream:
+      prd: v0.2.2
+      architecture: v0.2.5
   - version: v0.3.7
     date: 2026-12-10
     changed:
