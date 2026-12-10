@@ -1,4 +1,14 @@
 entries:
+  - version: v0.4.4
+    date: 2026-12-10
+    changed:
+      - "guidelines.md aligned to reconciled EPIC-C, EPIC-D, EPIC-Q, and EPIC-F code decisions (routed by reports/2026-12-10-reconciliation-4.yaml and reports/2026-12-10-reconciliation-5.yaml); CLI dependencies rule updated to reflect merged EPIC-T rustls/YAML transport, EPIC-Q scaffolder, and EPIC-F offline check."
+    added:
+      - "guidelines.md Implemented subsystem patterns section recording EPIC-C windowed list/dock/SPK-GA-C005, EPIC-D Replica & Mutation Core, and EPIC-F token-only derivation, shared AST drift engine, deterministic boot assertions, and SPK-GA-F006 200-resource build-budget recommendation."
+    by: stage
+    upstream:
+      prd: v0.2.3
+      architecture: v0.2.5
   - version: v0.4.3
     date: 2026-12-10
     changed: ["guidelines.md: layout crates/gpui-admin-core/tests now exists"]
