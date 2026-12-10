@@ -42,7 +42,8 @@ tickets:
       expected: exit 0
     stop_conditions:
       - "STOP if implementing requires widening any signature in `tech-spec/contracts/provider.md`; trigger a Stage 3 pass instead."
-    description: "Implement the contract's foundation exactly as specified: Resource/FieldIdent traits, FieldSet (fixed-width mask; intersection is one bitwise AND), UpdatePatch (dirty-set + values), the typed Query model (closed FilterOp set, first-class search, extension escape hatch), Window/OpaqueCursor, GetListParams/GetListResult with total: Option. This ticket does not declare mod http. Epic H adds that line in provider/mod.rs."
+      - "STOP if a needed dependency is missing from the manifests P committed; route to a Stage 3 then Stage 4 pass, do not edit a manifest or Cargo.lock."
+    description: "Implement the contract's foundation exactly as specified: Resource/FieldIdent traits, FieldSet (fixed-width mask; intersection is one bitwise AND), UpdatePatch (dirty-set + values), the typed Query model (closed FilterOp set, first-class search, extension escape hatch), Window/OpaqueCursor, GetListParams/GetListResult with total: Option. GA-P001 declared mod provider in core lib.rs and created empty provider/mod.rs. This ticket fills that file and declares mod types and mod query. It does not declare mod http, mod error, or the GA-B003 modules. It does not edit lib.rs. Epic H adds mod http."
     acceptance:
       mode: gherkin
       evidence: |
@@ -63,14 +64,16 @@ tickets:
     depends_on: [GA-B001]
     category: Correctness
     scope:
-      in: [crates/gpui-admin-core/src/provider/error.rs]
+      in:
+        - crates/gpui-admin-core/src/provider/error.rs
+        - crates/gpui-admin-core/src/provider/mod.rs
       out: [crates/gpui-admin-core/src/replica]
     verification:
       command: "cargo test -p gpui-admin-core error::"
       expected: exit 0
     stop_conditions:
       - "STOP if a needed error case has no taxonomy variant; trigger a Stage 3 pass rather than adding ad-hoc variants."
-    description: "DataError and MutationError<R> per contract: unauthenticated/forbidden/not-found/unsupported-query/transport{retryable}/provider, plus typed per-Field Validation and Conflict. These are the only error types crossing crate boundaries (guidelines rule)"
+    description: "DataError and MutationError<R> per contract: unauthenticated/forbidden/not-found/unsupported-query/transport{retryable}/provider, plus typed per-Field Validation and Conflict. These are the only error types crossing crate boundaries (guidelines rule). This ticket adds mod error in provider/mod.rs so error:: tests compile. It does not edit a manifest, Cargo.lock, or core lib.rs."
     acceptance:
       mode: gherkin
       evidence: |
@@ -94,13 +97,14 @@ tickets:
       in:
         - "crates/gpui-admin-core/src/provider/{traits.rs,capabilities.rs,auth.rs,object_store.rs}"
         - crates/gpui-admin-core/src/provider/object_store.rs
+        - crates/gpui-admin-core/src/provider/mod.rs
       out: [crates/gpui-admin-provider-supabase]
     verification:
       command: "cargo test -p gpui-admin-core provider:: && cargo doc -p gpui-admin-core --no-deps"
       expected: exit 0 (docs build proves missing_docs compliance)
     stop_conditions:
       - "STOP if async-fn-in-trait forces a dyn-compat workaround anywhere; providers are generic-only by contract (ADR-003)."
-    description: "The DataProvider trait including the bulk forms (create_many/update_many/delete_many with loop-fallback semantics and the singular-only ConditionalUpdate rule), the independent ObjectStore port trait per tech-spec/contracts/object_store.md, landing at crates/gpui-admin-core/src/provider/object_store.rs (put/get/delete, UploadHandle semantics; implementation adapters arrive in Epic J), Capabilities/PaginationMode declarations, SyncProvider signature (stub semantics; exercised in Epic D), the typed PermissionHints vocabulary (ResourcePermissions + FieldPermissionMask; advisory only), AuthProvider + shipping NoAuth (every method succeeds with anonymous identity — CAP-701)"
+    description: "The DataProvider trait including the bulk forms (create_many/update_many/delete_many with loop-fallback semantics and the singular-only ConditionalUpdate rule), the independent ObjectStore port trait per tech-spec/contracts/object_store.md, landing at crates/gpui-admin-core/src/provider/object_store.rs (put/get/delete, UploadHandle semantics; implementation adapters arrive in Epic J), Capabilities/PaginationMode declarations, SyncProvider signature (stub semantics; exercised in Epic D), the typed PermissionHints vocabulary (ResourcePermissions + FieldPermissionMask; advisory only), AuthProvider + shipping NoAuth (every method succeeds with anonymous identity — CAP-701). This ticket adds mod traits, mod capabilities, mod auth, and mod object_store in provider/mod.rs. It does not edit a manifest, Cargo.lock, or core lib.rs."
     acceptance:
       mode: gherkin
       evidence: |
@@ -153,14 +157,16 @@ tickets:
     depends_on: [GA-B005]
     category: Feature-Evolution
     scope:
-      in: [crates/gpui-admin-conformance/src/mock.rs]
+      in:
+        - crates/gpui-admin-conformance/src/mock.rs
+        - crates/gpui-admin-conformance/src/lib.rs
       out: [crates/gpui-admin-provider-supabase]
     verification:
       command: cargo test -p gpui-admin-conformance mock_passes_conformance
       expected: exit 0
     stop_conditions:
       - "STOP if passing requires weakening an obligation; obligations only change with a Stage 3 contract pass (RSK-07)."
-    description: "Full in-memory DataProvider with every Capability toggleable, deterministic scripted latency/failure/feed-event injection — plus bulk behaviors exercising loop-fallback and partial-failure reporting, and permission-vocabulary shapes for affordance tests — the test double for every later epic (tracer bullet, replica suites, interleaving tests). Passes the whole suite in both pagination modes"
+    description: "Full in-memory DataProvider with every Capability toggleable, deterministic scripted latency/failure/feed-event injection — plus bulk behaviors exercising loop-fallback and partial-failure reporting, and permission-vocabulary shapes for affordance tests — the test double for every later epic (tracer bullet, replica suites, interleaving tests). Passes the whole suite in both pagination modes. This ticket declares mod mock in crates/gpui-admin-conformance/src/lib.rs so mock_passes_conformance is compiled. It does not edit a manifest or Cargo.lock."
     acceptance:
       mode: gherkin
       evidence: |

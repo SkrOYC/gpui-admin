@@ -5,10 +5,14 @@ priority: 4
 capabilities: [CAP-003]
 depends_on: [R, E]
 scope:
-  paths: [crates/gpui-admin-cli/src/scaffold]
+  paths:
+    - crates/gpui-admin-cli/src/scaffold
+    - crates/gpui-admin-cli/tests/scaffold_compiles.rs
   out_of_scope:
     - Cargo.toml
+    - Cargo.lock
     - ".github/workflows/ci.yml"
+    - crates/gpui-admin-cli/src/main.rs
     - crates/gpui-admin-core/src/resource
   tech_spec_patchable: [tech-spec/contracts/cli.meta.yaml]
 estimated_diff_lines: 1250
@@ -21,14 +25,17 @@ tickets:
     depends_on: []
     category: DX
     scope:
-      in: [crates/gpui-admin-cli/src/scaffold]
-      out: [crates/gpui-admin-core/src/resource]
+      in:
+        - crates/gpui-admin-cli/src/scaffold
+        - crates/gpui-admin-cli/tests/scaffold_compiles.rs
+      out: [crates/gpui-admin-core/src/resource, crates/gpui-admin-cli/src/main.rs]
     verification:
       command: "cargo insta test -p gpui-admin-cli scaffold && cargo test -p gpui-admin-cli --test scaffold_compiles"
       expected: exit 0
     stop_conditions:
       - "STOP if inferred defaults would be applied invisibly; materialization means every default is written as explicit code (CAP-103)."
-    description: "Snapshot → one owned declaration file per Resource in canonical builder style (the normative example in the contract): inferred labels, widget mapping from types, required from nullability, relations from FK metadata, default projections; weak-truth markers surface as review comments. Emitted code is formatted, compiles, and is golden-tested; overwrite refusal without --force (exit 4). Formerly GA-F004."
+      - "STOP if a needed dependency is missing from the manifests P committed; route to a Stage 3 then Stage 4 pass, do not edit a manifest or Cargo.lock."
+    description: "Snapshot → one owned declaration file per Resource in canonical builder style (the normative example in the contract): inferred labels, widget mapping from types, required from nullability, relations from FK metadata, default projections; weak-truth markers surface as review comments. Emitted code is formatted, compiles, and is golden-tested; overwrite refusal without --force (exit 4). Formerly GA-F004. GA-P001 declared mod scaffold in main.rs and created empty scaffold/mod.rs. This ticket fills that module and creates crates/gpui-admin-cli/tests/scaffold_compiles.rs, the integration target in the verification command. Epic E owns tests/equivalence.rs and tests/fixtures only. This ticket does not edit main.rs, a manifest, or Cargo.lock."
     acceptance:
       mode: gherkin
       evidence: |

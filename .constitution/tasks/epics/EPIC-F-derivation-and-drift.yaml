@@ -9,15 +9,21 @@ scope:
     - crates/gpui-admin-macros/src
     - crates/gpui-admin-macros/src/drift.rs
     - crates/gpui-admin-macros/tests/ui
+    - crates/gpui-admin-macros/tests/ui.rs
+    - crates/gpui-admin-core/src/derived.rs
     - crates/gpui-admin-cli/src/cmd/check.rs
     - ".constitution/spikes/SPK-GA-F006.md"
     - crates/gpui-admin-core/src/registry/assert.rs
+    - crates/gpui-admin-core/src/registry/mod.rs
     - examples/showcase/src/tracer/schema.rs
     - examples/showcase/src/tracer/resource.rs
   out_of_scope:
     - Cargo.toml
+    - Cargo.lock
     - ".github/workflows/ci.yml"
+    - crates/gpui-admin-core/src/lib.rs
     - crates/gpui-admin-core/src/resource
+    - crates/gpui-admin-core/src/registry
   tech_spec_patchable:
     - tech-spec/adrs/ADR-001-committed-snapshot-module.md
     - tech-spec/adrs/ADR-002-typed-builders-canonical.md
@@ -34,6 +40,7 @@ tickets:
     scope:
       in:
         - crates/gpui-admin-macros/src
+        - crates/gpui-admin-core/src/derived.rs
         - examples/showcase/src/tracer/schema.rs
         - examples/showcase/src/tracer/resource.rs
       out: [crates/gpui-admin-cli]
@@ -43,7 +50,8 @@ tickets:
     stop_conditions:
       - "STOP if derivation would read any file at expansion time; token-only operation is ADR-001's hermeticity guarantee."
       - "STOP if the derived tracer resource behaves differently from the hand-written one in any Epic M suite (replica::minimal, mutation::minimal), Epic C test, or Epic D test; that divergence is the epic's failure signal."
-    description: "The B4 engine: macros consuming committed Snapshot tokens to derive Resource/FieldIdent implementations, FieldSet widths, CreatePayload (server-owned exclusion), and registration glue — exactly the code Epic M wrote by hand. Format-marker check with the \"re-run introspect\" diagnostic. The tracer's hand-written derivation code is deleted and replaced; Epic M's replica::minimal and mutation::minimal suites and all Epic C and Epic D suites must pass unchanged"
+      - "STOP if a needed dependency is missing from the manifests P committed; route to a Stage 3 then Stage 4 pass, do not edit a manifest or Cargo.lock."
+    description: "The B4 engine: macros consuming committed Snapshot tokens to derive Resource/FieldIdent implementations, FieldSet widths, CreatePayload (server-owned exclusion), and registration glue — exactly the code Epic M wrote by hand. Format-marker check with the \"re-run introspect\" diagnostic. The tracer's hand-written derivation code is deleted and replaced; Epic M's replica::minimal and mutation::minimal suites and all Epic C and Epic D suites must pass unchanged. GA-P001 declared mod derived in core lib.rs and created empty derived.rs. This ticket fills that file so derived:: tests compile. It does not edit lib.rs, showcase lib.rs, a manifest, or Cargo.lock."
     acceptance:
       mode: gherkin
       evidence: |
@@ -67,13 +75,14 @@ tickets:
       in:
         - crates/gpui-admin-macros/src/drift.rs
         - crates/gpui-admin-macros/tests/ui
+        - crates/gpui-admin-macros/tests/ui.rs
       out: [crates/gpui-admin-cli/src/cmd/check.rs]
     verification:
       command: cargo test -p gpui-admin-macros --test ui
       expected: exit 0 (every fixture fails compilation with the expected pointed message)
     stop_conditions:
       - "STOP if any drift case produces a generic mismatch error; NFC-12 requires the exact stale declaration and location."
-    description: "The flow-drift-detection contract: each drift class (removed field referenced in config, nullability change contradicting required, relation target gone, projection over a vanished field) fails compilation with a span pointing at the stale declaration line. Compile-failure fixture tests lock the message quality"
+    description: "The flow-drift-detection contract: each drift class (removed field referenced in config, nullability change contradicting required, relation target gone, projection over a vanished field) fails compilation with a span pointing at the stale declaration line. Compile-failure fixture tests lock the message quality. This ticket creates crates/gpui-admin-macros/tests/ui.rs, the integration target the verification command runs. crates/gpui-admin-macros/tests/ui holds the fixtures."
     acceptance:
       mode: gherkin
       evidence: |
@@ -98,7 +107,7 @@ tickets:
       expected: exit 0
     stop_conditions:
       - "STOP if check's verdicts can disagree with the build's drift verdicts; one logic, two reporters."
-    description: "gpui-admin check: offline dry-run comparing Snapshot vs declarations, human and --format json output, exit 3 on drift with file:line per stale declaration — the CI-friendly face of GA-F003"
+    description: "gpui-admin check: offline dry-run comparing Snapshot vs declarations, human and --format json output, exit 3 on drift with file:line per stale declaration — the CI-friendly face of GA-F003. GA-E002 declared mod check in cmd/mod.rs. This ticket fills cmd/check.rs so cmd::check tests compile. It does not edit cmd/mod.rs, main.rs, a manifest, or Cargo.lock."
     acceptance:
       mode: gherkin
       evidence: |
@@ -142,14 +151,16 @@ tickets:
     depends_on: [GA-F002]
     category: Correctness
     scope:
-      in: [crates/gpui-admin-core/src/registry/assert.rs]
-      out: ["Full Registry/shell wiring (Epic G, deferred)"]
+      in:
+        - crates/gpui-admin-core/src/registry/assert.rs
+        - crates/gpui-admin-core/src/registry/mod.rs
+      out: ["Full Registry/shell wiring (Epic G, deferred)", crates/gpui-admin-core/src/registry]
     verification:
       command: "cargo test -p gpui-admin-core registry::assert"
       expected: exit 0
     stop_conditions:
       - "STOP if any assertion failure can surface later than startup; fail-fast is the contract (CAP-402; `.constitution/architecture/containers.md`, R4 startup completeness assertions)."
-    description: "The startup completeness sweep over derived registrations: every declared relation target registered, every panel kind string claimed exactly once, duplicate resource keys rejected — each failure a clear, named panic at launch, never a mid-session surprise. This ticket keeps crates/gpui-admin-core/src/registry/assert.rs only. It does not take the registry directory and does not implement deep links."
+    description: "The startup completeness sweep over derived registrations: every declared relation target registered, every panel kind string claimed exactly once, duplicate resource keys rejected — each failure a clear, named panic at launch, never a mid-session surprise. GA-P001 declared mod registry in core lib.rs and created empty registry/mod.rs. This ticket adds only the mod assert line in that file and creates assert.rs. It does not take the registry directory and does not implement deep links. It does not edit core lib.rs, a manifest, or Cargo.lock."
     acceptance:
       mode: gherkin
       evidence: |

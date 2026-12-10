@@ -19,11 +19,14 @@ scope:
     - crates/gpui-admin-cli/src/introspect/openapi
     - crates/gpui-admin-cli/tests/equivalence.rs
     - crates/gpui-admin-cli/tests/fixtures
-    - crates/gpui-admin-cli/Cargo.toml
+    - crates/gpui-admin-cli/src/snapshot/mod.rs
+    - crates/gpui-admin-cli/src/introspect/mod.rs
+  out_of_scope:
+    - Cargo.toml
     - Cargo.lock
-  out_of_scope: [Cargo.toml, rust-toolchain.toml]
+    - rust-toolchain.toml
+    - crates/gpui-admin-cli/Cargo.toml
   tech_spec_patchable:
-    - tech-spec/stack.yaml
     - tech-spec/contracts/cli.meta.yaml
     - tech-spec/adrs/ADR-007-standalone-cli-binary.md
     - tech-spec/adrs/ADR-008-compose-showcase-backend.md
@@ -42,15 +45,15 @@ tickets:
       in:
         - "crates/gpui-admin-cli/src/snapshot/{model.rs,emit.rs}"
         - crates/gpui-admin-cli/src/snapshot/emit.rs
-        - crates/gpui-admin-cli/Cargo.toml
-        - Cargo.lock
-      out: [crates/gpui-admin-cli/src/introspect, Cargo.toml]
+        - crates/gpui-admin-cli/src/snapshot/mod.rs
+      out: [crates/gpui-admin-cli/src/introspect, Cargo.toml, Cargo.lock]
     verification:
       command: cargo insta test -p gpui-admin-cli snapshot
       expected: exit 0 (golden outputs match)
     stop_conditions:
       - "STOP if emission needs source-dialect concepts in the neutral model; the model's neutrality is the CAP-102 guarantee."
-    description: "The single emitter both frontends feed: neutral model (types incl. the format-2 scalar taxonomy — Decimal exact, temporal kinds naive/aware —, nullability, server-owned, unique, enums, relations with self_ref flags, Junction candidates) → generation banner (incl. binding namespace) + format marker + Record structs + field enums + metadata tables, formatted for human review. Golden-tested from hand-built model fixtures. Choosing the rust_decimal pin is part of this ticket. The dependency is declared only in crates/gpui-admin-cli/Cargo.toml. Cargo.lock, the generated lockfile, records the resolved version. The workspace-root Cargo.toml stays out of this ticket: Epic P owns that file, adds the examples/showcase member, and commits Cargo.lock for that member because CI runs cargo build --workspace --locked and cargo test --workspace --locked. This ticket adds no workspace member and no [workspace.dependencies] entry. After that commit, this ticket owns Cargo.lock for the rust_decimal pin. This epic may patch tech-spec/stack.yaml so the rust_decimal row replaces the planning pin with the locked version. The TS-004 warning for that row ends when the pin matches the lockfile."
+      - "STOP if a needed dependency is missing from the manifests P committed; route to a Stage 3 then Stage 4 pass, do not edit a manifest or Cargo.lock."
+    description: "The single emitter both frontends feed: neutral model (types incl. the format-2 scalar taxonomy — Decimal exact, temporal kinds naive/aware —, nullability, server-owned, unique, enums, relations with self_ref flags, Junction candidates) → generation banner (incl. binding namespace) + format marker + Record structs + field enums + metadata tables, formatted for human review. Golden-tested from hand-built model fixtures. The rust_decimal, uuid, and time pins are the baseline GA-P001 committed (rust_decimal 1.43.0, uuid 1.23.4, time 0.3.55). This ticket does not choose them and does not edit a manifest, Cargo.lock, or tech-spec/stack.yaml. GA-P001 declared mod snapshot in main.rs and created empty snapshot/mod.rs. This ticket adds mod model and mod emit there so the snapshot tests compile."
     acceptance:
       mode: gherkin
       evidence: |
@@ -76,7 +79,7 @@ tickets:
       expected: exit 0
     stop_conditions:
       - "STOP if any flag or exit code diverges from `tech-spec/contracts/cli.md`; the command tree is contract."
-    description: "The full command tree (introspect postgres|openapi, scaffold, check, showcase up|down|seed) with the contract's flags, help texts, exit codes 0–4, stderr/stdout separation, and credential-never-persisted handling"
+    description: "The full command tree (introspect postgres|openapi, scaffold, check, showcase up|down|seed) with the contract's flags, help texts, exit codes 0–4, stderr/stdout separation, and credential-never-persisted handling. GA-P001 already wrote mod cmd, mod snapshot, mod introspect, and mod scaffold in main.rs and created empty cmd/mod.rs. This ticket extends main.rs and fills cmd/mod.rs, including mod check, and does not remove those module lines. It does not edit a manifest or Cargo.lock."
     acceptance:
       mode: gherkin
       evidence: |
@@ -131,14 +134,16 @@ tickets:
     depends_on: [GA-E001, GA-E003]
     category: Feature-Evolution
     scope:
-      in: [crates/gpui-admin-cli/src/introspect/postgres]
+      in:
+        - crates/gpui-admin-cli/src/introspect/postgres
+        - crates/gpui-admin-cli/src/introspect/mod.rs
       out: [crates/gpui-admin-cli/src/introspect/openapi]
     verification:
       command: "cargo test -p gpui-admin-cli introspect::postgres"
       expected: exit 0 (integration against the compose fixture)
     stop_conditions:
       - "STOP if a catalog concept has no neutral-model representation; extend the model via a Stage 3 data-model pass, never with a dialect leak."
-    description: "Read the catalog (tables, columns, types, nullability, defaults→server-owned classification, unique constraints, enums, FK relations) for the selected schema/globs into the neutral model → emitter. Connection credentials from flags/env only, never persisted (CLI contract)"
+    description: "Read the catalog (tables, columns, types, nullability, defaults→server-owned classification, unique constraints, enums, FK relations) for the selected schema/globs into the neutral model → emitter. Connection credentials from flags/env only, never persisted (CLI contract). GA-P001 created empty introspect/mod.rs and declared mod introspect in main.rs. This ticket adds mod postgres so introspect::postgres tests compile. It does not edit main.rs, a manifest, or Cargo.lock."
     acceptance:
       mode: gherkin
       evidence: |
@@ -156,14 +161,16 @@ tickets:
     depends_on: [GA-E001]
     category: Feature-Evolution
     scope:
-      in: [crates/gpui-admin-cli/src/introspect/openapi]
+      in:
+        - crates/gpui-admin-cli/src/introspect/openapi
+        - crates/gpui-admin-cli/src/introspect/mod.rs
       out: [crates/gpui-admin-cli/src/introspect/postgres]
     verification:
       command: "cargo test -p gpui-admin-cli introspect::openapi"
       expected: exit 0
     stop_conditions:
       - "STOP if weak-truth cases (missing nullability/relations) tempt silent guessing; conservatism must be visible in the model (Snapshot invariant 5)."
-    description: "Parse 3.0/3.1 documents (file or URL) into the same neutral model: schemas→Records, formats→types, required→nullability (conservative when unstated), reference-shaped fields→relations where expressible, weak-truth markers for Scaffolder visibility. Fixture set includes a document generated by the showcase data-API layer"
+    description: "Parse 3.0/3.1 documents (file or URL) into the same neutral model: schemas→Records, formats→types, required→nullability (conservative when unstated), reference-shaped fields→relations where expressible, weak-truth markers for Scaffolder visibility. Fixture set includes a document generated by the showcase data-API layer. This ticket adds mod openapi in introspect/mod.rs so introspect::openapi tests compile. It does not edit main.rs, a manifest, or Cargo.lock."
     acceptance:
       mode: gherkin
       evidence: |

@@ -10,7 +10,7 @@ scope:
     - "crates/gpui-admin-core/src/replica/{mod.rs,entry.rs}"
     - crates/gpui-admin-core/src/replica/mod.rs
     - crates/gpui-admin-core/src/replica/entry.rs
-    - examples/showcase/src/lib.rs
+    - examples/showcase/src/tracer/mod.rs
     - "crates/gpui-admin-ui/src/form/{mod.rs,field.rs}"
     - crates/gpui-admin-core/src/mutation/mod.rs
     - examples/showcase/src/tracer/edit_panel.rs
@@ -18,7 +18,10 @@ scope:
     - ".github/workflows/ci.yml"
     - Cargo.toml
     - examples/showcase/Cargo.toml
+    - examples/showcase/src/lib.rs
     - Cargo.lock
+    - crates/gpui-admin-core/src/lib.rs
+    - crates/gpui-admin-ui/src/lib.rs
     - crates/gpui-admin-core/src/provider/http.rs
     - crates/gpui-admin-core/src/provider/mod.rs
   tech_spec_patchable: []
@@ -37,7 +40,7 @@ tickets:
         - "crates/gpui-admin-core/src/replica/{mod.rs,entry.rs}"
         - crates/gpui-admin-core/src/replica/mod.rs
         - crates/gpui-admin-core/src/replica/entry.rs
-        - examples/showcase/src/lib.rs
+        - examples/showcase/src/tracer/mod.rs
       out:
         - "crates/gpui-admin-core/src/replica/{overlay.rs,invalidation.rs,freshness.rs}"
         - crates/gpui-admin-macros
@@ -49,8 +52,8 @@ tickets:
       expected: exit 0
     stop_conditions:
       - "STOP if the minimal slice needs an API the contract lacks; trigger a Stage 3 pass."
-      - "STOP if the tracer modules need a dependency examples/showcase/Cargo.toml does not already list. Do not edit that manifest, the workspace Cargo.toml, or Cargo.lock."
-    description: "Hand-implement the Resource/FieldIdent traits for the tracer User (exactly the Snapshot exemplar shape) and the smallest honest replica: query entry keyed by (filter, sort, search), the key pinned in tech-spec/contracts/replica-entry.md, windowed fetch through the mock, record store install, change notification. Headless deterministic tests. No derivation macros in this epic; this hand-written code is the normative target Epic F must emit. Both substrate integration seams are proven here before deeper investment. Formerly GA-C001. This ticket creates crates/gpui-admin-core/src/replica/entry.rs, the pinned replica-entry artifact. It does not add a workspace member and it does not edit Cargo.toml, examples/showcase/Cargo.toml, or Cargo.lock. GA-P001 owns those files. This ticket edits examples/showcase/src/lib.rs only to declare the tracer modules. Epic C does not edit that file or the manifest."
+      - "STOP if a needed dependency is missing from the manifests P committed; route to a Stage 3 then Stage 4 pass, do not edit a manifest or Cargo.lock."
+    description: "Hand-implement the Resource/FieldIdent traits for the tracer User (exactly the Snapshot exemplar shape) and the smallest honest replica: query entry keyed by (filter, sort, search), the key pinned in tech-spec/contracts/replica-entry.md, windowed fetch through the mock, record store install, change notification. Headless deterministic tests. No derivation macros in this epic; this hand-written code is the normative target Epic F must emit. Both substrate integration seams are proven here before deeper investment. Formerly GA-C001. This ticket creates crates/gpui-admin-core/src/replica/entry.rs, the pinned replica-entry artifact, and declares mod entry in replica/mod.rs. GA-P001 created that mod.rs empty and declared mod replica in core lib.rs and mod tracer in examples/showcase/src/lib.rs. This ticket declares mod schema and mod resource in tracer/mod.rs and creates those leaf files. It does not edit either crate root, a manifest, or Cargo.lock."
     acceptance:
       mode: gherkin
       evidence: |
@@ -58,6 +61,11 @@ tickets:
         When rows 200..250 are demanded
         Then exactly one window fetch is issued for the missing range
         And observers are notified once the rows install
+
+        Given two query entries whose filter and sort are equal and whose search terms differ
+        When both entries are installed
+        Then they are distinct entries
+        And each entry has its own window
     flows: [flow-windowed-browsing]
     certainty: assumed
     status: planned
@@ -72,14 +80,14 @@ tickets:
         - "crates/gpui-admin-ui/src/form/{mod.rs,field.rs}"
         - crates/gpui-admin-core/src/mutation/mod.rs
         - examples/showcase/src/tracer/edit_panel.rs
-        - examples/showcase/src/lib.rs
+        - examples/showcase/src/tracer/mod.rs
       out: [crates/gpui-admin-core/src/mutation/fifo.rs]
     verification:
       command: "cargo test -p gpui-admin-core mutation::minimal && cargo test -p gpui-admin-ui form::"
       expected: exit 0
     stop_conditions:
       - "STOP if entity-held input state cannot host the parse-preserving field machine; capture the exact limitation before any workaround."
-    description: "Two typed fields (text + enum-select) over the substrate's input states, keeping parsed values through domain-rule failures; save produces a sparse patch + previous; the minimal mutation coordinator stages the overlay (visible next frame — NFC-03), runs an undo window (revoke = never dispatched), dispatches to the mock, settles confirm/rollback. Formerly GA-C003. This ticket creates crates/gpui-admin-core/src/mutation/mod.rs. It declares the edit-panel module in examples/showcase/src/lib.rs, the library root GA-P001 created and the file GA-M001 uses to declare the tracer modules. This ticket does not edit a manifest or Cargo.lock."
+    description: "Two typed fields (text + enum-select) over the substrate's input states, keeping parsed values through domain-rule failures; save produces a sparse patch + previous; the minimal mutation coordinator stages the overlay (visible next frame — NFC-03), runs an undo window (revoke = never dispatched), dispatches to the mock, settles confirm/rollback. Formerly GA-C003. GA-P001 created empty mutation/mod.rs and form/mod.rs and declared those modules in the crate roots. This ticket fills both files, creates edit_panel.rs, and declares mod edit_panel in tracer/mod.rs. It does not edit a crate root, a manifest, or Cargo.lock."
     acceptance:
       mode: gherkin
       evidence: |

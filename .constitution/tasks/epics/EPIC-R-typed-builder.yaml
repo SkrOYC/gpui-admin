@@ -12,7 +12,9 @@ scope:
     - examples/showcase
     - crates/gpui-admin-core/src/replica
     - crates/gpui-admin-core/src/mutation
+    - crates/gpui-admin-core/src/lib.rs
     - Cargo.toml
+    - Cargo.lock
     - ".github/workflows/ci.yml"
   tech_spec_patchable:
     - tech-spec/contracts/resource_builder.meta.yaml
@@ -40,7 +42,8 @@ tickets:
       expected: exit 0
     stop_conditions:
       - "STOP if any builder method would accept a stringly field reference; typed field identity is the surface's reason to exist (ADR-002)."
-    description: "Implement the normative builder API in full: resource::<R>(), Provider Binding key (default-binding fallback), undo_window(Duration) override, per-field config closures with the closed declarative FieldRule set plus closure escape hatch and quick_edit() restriction, relation declarations (belongs_to/has_many with typed targets; cross-binding accepted and marked UNVERIFIED; many_to_many over junction declarations), per-view projections with FormBuilder layout primitives (sections/columns), build() → ResourceDecl. Declarations are plain values: constructible in tests, iterable, registrable. The tracer declaration is reconstructed in a resource test, not by editing the showcase tracer. This ticket does not edit examples/showcase, replica, or mutation. GA-F002 deletes the hand-written impls. Formerly GA-F001."
+      - "STOP if a needed dependency is missing from the manifests P committed; route to a Stage 3 then Stage 4 pass, do not edit a manifest or Cargo.lock."
+    description: "Implement the normative builder API in full: resource::<R>(), Provider Binding key (default-binding fallback), undo_window(Duration) override, per-field config closures with the closed declarative FieldRule set plus closure escape hatch and quick_edit() restriction, relation declarations (belongs_to/has_many with typed targets; cross-binding accepted and marked UNVERIFIED; many_to_many over junction declarations), per-view projections with FormBuilder layout primitives (sections/columns), build() → ResourceDecl. Declarations are plain values: constructible in tests, iterable, registrable. The tracer declaration is reconstructed in a resource test, not by editing the showcase tracer. GA-P001 declared mod resource in core lib.rs and created empty resource/mod.rs. This ticket fills that file. It does not edit lib.rs, examples/showcase, replica, mutation, a manifest, or Cargo.lock. GA-F002 deletes the hand-written impls. Formerly GA-F001."
     acceptance:
       mode: gherkin
       evidence: |

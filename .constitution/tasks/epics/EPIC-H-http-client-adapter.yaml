@@ -13,6 +13,7 @@ scope:
     - Cargo.lock
     - rust-toolchain.toml
     - ".github/workflows/ci.yml"
+    - crates/gpui-admin-core/src/lib.rs
     - crates/gpui-admin-conformance/src
   tech_spec_patchable: [tech-spec/adrs/ADR-003-provider-async-fn-httpclient.md]
 estimated_diff_lines: 750
@@ -34,7 +35,8 @@ tickets:
       expected: exit 0
     stop_conditions:
       - "STOP if clean shutdown cannot be guaranteed without substrate changes; document the ordering hazard (ADR-003 notes it) and report."
-    description: "The thin adapter implementing the injected HTTP trait over the pinned HTTP stack, running on a dedicated runtime thread (ADR-003). Redaction of secret-classified header values at this boundary (RSK-10). Tested against an in-process TCP fixture: request/response lifecycle, timeout mapping to the retryable transport error, clean shutdown. Formerly GA-B004. Scope is crates/gpui-admin-core/src/provider/http.rs and crates/gpui-admin-core/src/provider/mod.rs. The edit in provider/mod.rs is the mod http declaration and no other line of that file. It does not edit the workspace manifests. Epic M does not own either path."
+      - "STOP if a needed dependency is missing from the manifests P committed; route to a Stage 3 then Stage 4 pass, do not edit a manifest or Cargo.lock."
+    description: "The thin adapter implementing the injected HTTP trait over the pinned HTTP stack, running on a dedicated runtime thread (ADR-003). Redaction of secret-classified header values at this boundary (RSK-10). Tested against an in-process TCP fixture: request/response lifecycle, timeout mapping to the retryable transport error, clean shutdown. Formerly GA-B004. Scope is crates/gpui-admin-core/src/provider/http.rs and crates/gpui-admin-core/src/provider/mod.rs. GA-P001 created that mod.rs empty and declared mod provider in core lib.rs. The edit in provider/mod.rs is the mod http declaration and no other line of that file. It does not edit lib.rs, a manifest, or Cargo.lock. Epic M does not own either path."
     acceptance:
       mode: gherkin
       evidence: |
