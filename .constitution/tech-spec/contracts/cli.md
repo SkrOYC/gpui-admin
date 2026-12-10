@@ -24,10 +24,11 @@ gpui-admin
 │
 ├── check                           # dry-run drift report: Snapshot vs declarations
 │   --format <human|json>           # CI-friendly; exit code carries the verdict
+│                                   # reads src/schema.rs and src/admin/ (fixed paths today)
 │
 └── showcase                        # contributor convenience (ADR-008)
     ├── up / down                   # compose lifecycle for backends/showcase
-    └── seed                        # (re)apply backends/showcase/init/showcase-backend.sql
+    └── seed                        # (re)apply backends/showcase/init/*.sql in filename order
 ```
 
 ## Exit codes
@@ -47,5 +48,14 @@ gpui-admin
 - Both introspection frontends emit byte-identical Snapshot structure for equivalent sources (golden-tested against the shared fixture corpus, RSK-04).
 - Connection credentials are read from flags/env at invocation and never written to any file, log, or Snapshot.
 - All human output goes to stderr; `--format json` payloads go to stdout (pipe-safe).
-- clap usage errors exit 1. A verb whose epic has not landed (`scaffold` generation, `check`) prints `not yet implemented` and exits 1; `scaffold`'s overwrite refusal (exit 4) already holds.
+- clap usage errors exit 1. Every verb is implemented: `scaffold` generation since EPIC-Q (exit 4 on refused overwrite, all-or-nothing) and `check` since EPIC-F, which shares the AST drift engine with the derivation macros and exits 3 on drift. The `not_yet_implemented` helper remains in `cmd/mod.rs` with no caller.
 - `introspect openapi` reads OpenAPI 3.0/3.1 JSON or YAML and the Swagger 2.0 description PostgREST 13 serves, from a file or an `http://` / `https://` URL (rustls with webpki roots). `introspect postgres` supports TLS via rustls (`tokio-postgres-rustls` with webpki and native platform roots), honoring `sslmode` and `PGSSLMODE` (`disable`, `allow`/`prefer`, `require`/`verify-ca`/`verify-full`) and refusing plaintext downgrade on `require` or stronger (exit 2).
+
+## Decided changes (2026-12-10)
+
+None exists in the code yet; each is additive and owned by the work that adopts it.
+
+- **Undo Window inheritance (X4, ADR-016).** `scaffold` emits `.inherit_undo_window()` instead of `.undo_window(Duration::from_secs(5))`, so the application default applies; the goldens re-baseline in the same change.
+- **Facade paths (X4, ADR-016).** Scaffolded declarations import through the facade `gpui_admin` rather than `gpui_admin_core`, and `introspect` emits Snapshot format 3 (`tech-spec/data-models/schema-snapshot.md`), whose scalar and serde paths go through the facade, so an Adopter adds no other dependency.
+- **One Snapshot per binding (R19, ADR-016).** `check` gains `--snapshot <PATH>` and `--declarations <DIR>` with today's paths as defaults, so a second Provider Binding's Snapshot and declarations are checked by a second invocation; `scaffold` already takes `--snapshot` and `--out-dir`.
+- **Drift engine crate (R17).** `cmd/check.rs` stops including `crates/gpui-admin-macros/src/drift.rs` through `#[path]` and depends on the internal `gpui-admin-drift` crate, which the macros crate also depends on, so `cargo package` can build both.

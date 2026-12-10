@@ -7,6 +7,7 @@ boundaries:
   - BND-02
   - BND-04
 companion: schema-snapshot.md
+validate_with: "cargo insta test -p gpui-admin-cli snapshot"
 certainty: assumed
-assumption: "Normative format-2 Snapshot module shape. The companion states the invariants and keeps the Rust exemplar. GA-E001's emitter writes this shape and its insta goldens pass; the format-marker rejection at derivation is EPIC-F work, so the model is not settled yet. The exemplar's scalar crates are the stack.yaml baseline: uuid::Uuid, time::OffsetDateTime, and rust_decimal::Decimal."
-settles_when: "Snapshot goldens (cargo insta test -p gpui-admin-cli snapshot) match this shape, and a format-marker mismatch fails derivation with the re-run capture diagnostic."
+assumption: "Normative Snapshot module shape. Format 2 is emitted by GA-E001 (insta goldens pass) and its marker is checked at derivation (EPIC-F macro UI fixture). Format 3 (ordered primary key, numeric precision and scale, facade paths) is decided by ruling T2 in reports/2026-12-10-interview-techspec.md and not emitted, so the model is not settled. The exemplar's scalar crates are the stack.yaml baseline: uuid::Uuid, time::OffsetDateTime, and rust_decimal::Decimal."
+settles_when: "Format-3 Snapshot goldens (cargo insta test -p gpui-admin-cli snapshot) show PRIMARY_KEY tables, Decimal precision and scale, and facade paths, the equivalence test passes over the grown showcase schema including the composite-key junction, and a format-2 Snapshot fails derivation with the re-run capture diagnostic."

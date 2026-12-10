@@ -2,11 +2,11 @@
 
 Pinned contract for `crates/gpui-admin-core/src/replica/entry.rs`. This is an entity list under ADR-005, not a new decision (`reports/2026-12-09-interview-realign.md`, D-Q1). No raw artifact is copied here.
 
-GA-M001 creates the file. Its scope.in names `crates/gpui-admin-core/src/replica/entry.rs` literally, so the creator check is that path and this sidecar sets no `owner`. Wave 4 runs the tracer shell and Epic D against this surface. Epic D may extend the file. Epic D may not break the entities below. A later break of these entities is a contract change under the existing compatibility policy.
+GA-M001 created the file and Epic D extended it; `replica::minimal` and `replica::entry` tests exercise the entities below. Epic D kept them intact: `RecordStore` lives in `replica::store` (re-exported from `replica::entry`), each installed row is a `RecordSlot<R>` (`Result<Arc<R::Record>, DriftError>`) written into the store before observers run, in-flight range spans and cursor tokens are tracked separately, and optimistic overlays sit in a separate per-id map read over the canonical slots so rollback is subtraction (ADR-005). A later break of these entities is a contract change under the existing compatibility policy.
 
-Tech-spec v0.3.2 corrects the query key before that file exists. No consumer has used the pin. Compatibility policy section 3 (a paired conformance change and a release note) covers a change to a Provider contract or builder surface a consumer already uses. This correction owes no migration note.
+Tech-spec v0.3.2 corrected the query key before the file existed, so that correction owed no migration note.
 
-The mutation coordinator (`mutation/mod.rs`) is not this pin. Generation counters, range-set internals, overlay, totals, cursor continuation, the memoized joined view, and per-frame coalescing are Epic D extensions. They must preserve the five entities.
+The mutation coordinator (`mutation/mod.rs`) is not this pin. Generation counters, range-set internals, overlay, totals, cursor continuation, the memoized joined view, and per-frame coalescing are Epic D extensions that preserve the five entities.
 
 ## Query key
 

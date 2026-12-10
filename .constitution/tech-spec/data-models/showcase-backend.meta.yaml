@@ -3,15 +3,13 @@ surface: data-model
 flows:
   - flow-adopter-onboarding
   - flow-provider-contract-and-capabilities
+  - flow-windowed-browsing
+  - flow-mutation-lifecycle
 boundaries:
   - BND-01
   - BND-05
-certainty: settled
-evidence:
-  kind: repository
-  ref: .constitution/evidence/GA-E003-live
-  version: "7307160"
-  date: 2026-12-10
-  note: "showcase-stack live probe: showcase up applied this DDL and showcase-seed.sql, and curl -sf localhost:3000/users?limit=1 returned HTTP 200 with a seeded row."
-assumption: "PostgreSQL 17 DDL for the showcase backend. It is the introspection fixture, the conformance dataset, and the demo seed (ADR-008). compose applies it through backends/showcase/init, followed by showcase-seed.sql."
-settles_when: "showcase up applies this DDL and the data API serves the seeded resources (GA-E003)."
+  - BND-06
+companion: showcase-backend.md
+certainty: assumed
+assumption: "PostgreSQL 17 DDL for the default showcase database. The three-table form is verified: .constitution/evidence/GA-E003-live (2026-12-10, 7307160) shows showcase up applying it and serving a seeded row. Ruling R9 (reports/2026-12-10-interview-tasks.md) grows it with tags, a composite-key junction, Object-Store-backed attachments, and field-attributable CHECK constraints, decided in the companion and not yet in the DDL, so the record returns to assumed until the grown form is applied."
+settles_when: "showcase up applies the grown DDL and seed, the PostgreSQL Provider reads tags through the ticket_tags junction and lands a CHECK violation on its Field, an attachment round-trips through compose MinIO, and the equivalence test passes over the grown schema."

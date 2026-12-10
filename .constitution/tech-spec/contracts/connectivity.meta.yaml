@@ -1,0 +1,15 @@
+artifact_path: crates/gpui-admin-core/src/provider/connectivity.rs
+pinned: true
+surface: library
+flows:
+  - flow-windowed-browsing
+  - flow-provider-contract-and-capabilities
+boundaries:
+  - BND-06
+  - BND-11
+  - BND-08
+companion: connectivity.md
+validate_with: "cargo test --locked -p gpui-admin-core provider::connectivity"
+certainty: assumed
+assumption: "Per-binding connectivity state machine for CAP-064 (P0, ruling R11 in reports/2026-12-10-interview-tasks.md). BND-06 owns it and BND-11 surfaces it (architecture/resilience.md). The file does not exist. Pinned because the Provider work feeds it and the shell work renders it; the companion names the states, inputs, and outputs both may rely on. Thresholds are assumed defaults, tunable."
+settles_when: "provider::connectivity tests drive the machine with scripted taxonomy outcomes through every transition, including recovery triggering the staleness pass, and a feature example over MockProvider shows the indicator, stale-marked rows, and a fail-fast save while the scripted Backend is unreachable."

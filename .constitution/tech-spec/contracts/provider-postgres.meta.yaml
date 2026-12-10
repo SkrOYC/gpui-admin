@@ -1,0 +1,15 @@
+artifact_path: crates/gpui-admin-provider-postgres/src/lib.rs
+surface: library
+flows:
+  - flow-provider-contract-and-capabilities
+  - flow-windowed-browsing
+  - flow-mutation-lifecycle
+  - flow-adopter-onboarding
+boundaries:
+  - BND-06
+  - BND-05
+companion: provider-postgres.md
+validate_with: "cargo test --locked -p gpui-admin-provider-postgres"
+certainty: assumed
+assumption: "Public surface of the first-party PostgreSQL Provider decided by ADR-012 (reports/2026-12-10-interview-techspec.md, ruling T2, A1 synthesis). The crate does not exist; it replaces crates/gpui-admin-provider-supabase, a four-line stub. Not pinned: only the Provider epic and the final showcase composition consume it, and the composition API (composition.md) consumes it through the pinned DataProvider contract."
+settles_when: "gpui_admin_conformance::run(make) passes every applicable obligation against compose PostgreSQL on the Linux lane with skips forbidden (window.cursor and feed obligations accounted for as undeclared), driven under futures::executor::block_on, and the live probes show a CHECK violation landing on its Field as MutationError::Validation."

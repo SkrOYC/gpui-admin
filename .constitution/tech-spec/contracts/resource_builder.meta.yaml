@@ -10,6 +10,13 @@ boundaries:
   - BND-10
   - BND-12
 companion: resource_builder.md
-certainty: assumed
-assumption: "Canonical typed-builder authoring surface (ADR-002), including the provider binding key, relations, and form layout. Master-detail follow is shell behavior with no separate wire contract; it is attached here because the builder is the declaration surface for list and edit views. Not yet exercised by a contract test. The planned shape is in the companion. GA-R001 creates the module."
+validate_with: "cargo test --locked -p gpui-admin-core resource::"
+certainty: settled
+evidence:
+  kind: repository
+  ref: crates/gpui-admin-core/src/resource/tests.rs
+  version: 507bf7eb370a4a7d84b9adfe6b1f4eb0fded3f84
+  date: 2026-12-10
+  note: "cargo test --locked -p gpui-admin-core (87 unit tests including 15 resource:: tests, plus 7 interleavings) and cargo test --locked -p gpui-admin-cli (scaffold::tests goldens and tests/scaffold_compiles.rs, which compiles and registers the scaffolded showcase declarations) passed at this revision. They cover provider() with the DEFAULT_PROVIDER_BINDING fallback, relations with the UNVERIFIED marker and swapped junction keys, and form sections and columns. The companion's 2026-12-10 additive changes are not built and are not part of this settlement."
+assumption: "Canonical typed-builder authoring surface (ADR-002), including the provider binding key, relations, and form layout."
 settles_when: "Scaffolder goldens and resource builder tests show emitted declarations typecheck against this surface, including provider(), relations, and form layout."

@@ -1,4 +1,4 @@
-artifact_path: crates/gpui-admin-core/src/registry
+artifact_path: crates/gpui-admin-core/src/registry/deep_link.rs
 surface: native
 flows:
   - flow-windowed-browsing
@@ -6,6 +6,7 @@ boundaries:
   - BND-10
   - BND-11
 companion: deep_link.md
+validate_with: "cargo test --locked -p gpui-admin-core registry::deep_link"
 certainty: assumed
-assumption: "Adopter-declared scheme grammar for Deep Link entry and typed Query serialization. Surface is native because the address is an OS and in-app entry scheme, not an HTTP API. Not yet exercised by a contract test. The grammar stays in the companion. The Routing airlock (R4) is the planned module. Epic G owns deep links and is deferred, with no ticket, so no ticket scope was added for this path."
-settles_when: "A test parses and emits the path and query forms in this grammar, including exact Decimal values and the delimiter percent-encoding rule, through the Routing airlock."
+assumption: "Adopter-declared scheme grammar for Deep Link entry and typed Query serialization (CAP-039, CAP-013). Surface is native because the address is an in-app and OS entry scheme, not an HTTP API. The parser and emitter are planned as a pure module of the Routing airlock in gpui-admin-core's registry; the file does not exist, and no parser exists anywhere in the tree. The grammar stays in the companion."
+settles_when: "registry::deep_link tests parse and emit the path and query forms, round-trip exact Decimal and aware timestamp values through the canonical text of the present module, apply the delimiter percent-encoding rule, and report unparseable parts without altering the query; and the deep-link-entry recipe opens a pasted link as one primary panel in a fresh Workspace."
