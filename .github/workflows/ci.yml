@@ -81,14 +81,25 @@ jobs:
       - name: build
         run: cargo build --workspace --locked
 
-      # Showcase backend (ADR-008) for the live introspection tests. Optional:
-      # those tests skip with a message when the stack is unreachable.
+      # Showcase backend (ADR-008) for the live introspection tests. Required on
+      # Linux so live postgres and equivalence halves always run; macOS runners
+      # have no Docker and exercise the API halves only.
       - name: Start showcase backend (Linux)
         if: runner.os == 'Linux'
-        continue-on-error: true
         run: docker compose -f backends/showcase/compose.yaml up --detach --wait
 
-      - name: test
+      - name: test (Linux — live showcase required)
+        if: runner.os == 'Linux'
+        run: |
+          set -o pipefail
+          cargo test --workspace --locked -- --nocapture 2>&1 | tee "$RUNNER_TEMP/test-output.log"
+          if grep -Eq 'SKIPPED[: ]' "$RUNNER_TEMP/test-output.log"; then
+            echo "::error::Live showcase introspection tests skipped on ubuntu-latest; showcase DB must be reachable"
+            exit 1
+          fi
+
+      - name: test (macOS — API halves only)
+        if: runner.os != 'Linux'
         run: cargo test --workspace --locked
 
   # Publish-gate prerequisite (ADR-011): resolve and compile the workspace from

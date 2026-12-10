@@ -23,7 +23,7 @@ use crate::snapshot::model::{
     Aspect, EnumType, Field, FieldKind, Relation, Resource, Snapshot, Source, singular, snake,
 };
 
-/// Reads the document at `spec` (a file path or an `http://` URL).
+/// Reads the document at `spec` (a file path or an `http://` / `https://` URL).
 pub(crate) fn introspect(spec: &str) -> Result<Snapshot, Error> {
     let text = if spec.contains("://") {
         http::get(spec)?
@@ -34,10 +34,9 @@ pub(crate) fn introspect(spec: &str) -> Result<Snapshot, Error> {
     parse(&text).map_err(|e| Error::Source(format!("{spec}: {e}")))
 }
 
-/// Parses an API description document (JSON).
+/// Parses an API description document (JSON or YAML).
 pub(crate) fn parse(text: &str) -> Result<Snapshot, String> {
-    let doc: Json =
-        serde_json::from_str(text).map_err(|e| format!("not a JSON API description: {e}"))?;
+    let doc = Json::parse(text)?;
     let schemas = match (doc.str("openapi"), doc.str("swagger")) {
         (Some(v), _) if v.starts_with("3.0") || v.starts_with("3.1") => doc
             .get("components")
@@ -646,19 +645,161 @@ mod tests {
     #[test]
     fn unsupported_documents_are_rejected() {
         assert!(parse(r#"{"openapi": "4.0.0"}"#).is_err());
-        assert!(parse("openapi: 3.1.0").is_err());
+        assert!(parse("openapi: 4.0.0").is_err());
+        assert!(parse("openapi: [unclosed").is_err());
         assert!(matches!(
             introspect("/nonexistent/openapi.json"),
             Err(Error::Source(_))
         ));
         assert!(matches!(
-            introspect("https://example.invalid/openapi.json"),
+            introspect("ftp://example.invalid/openapi.json"),
             Err(Error::Usage(_))
+        ));
+        assert!(matches!(
+            introspect("https://127.0.0.1:1/openapi.json"),
+            Err(Error::Source(_))
         ));
         assert!(matches!(
             introspect("http://127.0.0.1:1/"),
             Err(Error::Source(_))
         ));
+    }
+
+    #[test]
+    fn json_and_yaml_emit_byte_identical_snapshots() {
+        const JSON_DOC: &str = r##"{
+            "openapi": "3.1.0",
+            "info": {"title": "Catalog", "version": "1.2.0"},
+            "paths": {"/widgets": {"get": {"responses": {"200": {
+                "description": "ok",
+                "content": {"application/json": {"schema": {
+                    "type": "array",
+                    "items": {"$ref": "#/components/schemas/Widget"}
+                }}}
+            }}}}},
+            "components": {"schemas": {
+                "WidgetStatus": {"type": "string", "enum": ["draft", "active", "archived"]},
+                "Widget": {
+                    "type": "object",
+                    "required": ["id", "zeta", "alpha", "status", "created_at"],
+                    "properties": {
+                        "id": {"type": "string", "format": "uuid", "readOnly": true},
+                        "zeta": {"type": "string"},
+                        "alpha": {"type": "number", "format": "decimal"},
+                        "status": {"$ref": "#/components/schemas/WidgetStatus"},
+                        "note": {"type": ["string", "null"]},
+                        "created_at": {"type": "string", "format": "date-time", "readOnly": true}
+                    }
+                }
+            }}
+        }"##;
+        const YAML_DOC: &str = r##"
+openapi: "3.1.0"
+info: { title: Catalog, version: "1.2.0" }
+paths:
+  /widgets:
+    get:
+      responses:
+        200:
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Widget" }
+components:
+  schemas:
+    WidgetStatus: { type: string, enum: [draft, active, archived] }
+    Widget:
+      type: object
+      required: [id, zeta, alpha, status, created_at]
+      properties:
+        id: { type: string, format: uuid, readOnly: true }
+        zeta: { type: string }
+        alpha: { type: number, format: decimal }
+        status: { $ref: "#/components/schemas/WidgetStatus" }
+        note: { type: [string, "null"] }
+        created_at: { type: string, format: date-time, readOnly: true }
+"##;
+        let mut from_json = parse(JSON_DOC).expect("parse json");
+        from_json.canonicalize();
+        let mut from_yaml = parse(YAML_DOC).expect("parse yaml");
+        from_yaml.canonicalize();
+
+        let emitted_json = crate::snapshot::emit::emit(&from_json);
+        let emitted_yaml = crate::snapshot::emit::emit(&from_yaml);
+        assert_eq!(emitted_json, emitted_yaml);
+        let field_names: Vec<&str> = from_yaml.resources[0]
+            .fields
+            .iter()
+            .map(|f| f.name.as_str())
+            .collect();
+        assert_eq!(
+            field_names,
+            ["id", "zeta", "alpha", "status", "note", "created_at"]
+        );
+    }
+
+    #[test]
+    fn https_spec_url_succeeds_with_trusted_cert_and_rejects_untrusted() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        use std::sync::Arc;
+        use std::thread;
+
+        let certified =
+            rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).expect("rcgen");
+        let cert_der = certified.cert.der().clone();
+        let key_der =
+            rustls::pki_types::PrivateKeyDer::Pkcs8(certified.signing_key.serialize_der().into());
+        let server_config = Arc::new(
+            rustls::ServerConfig::builder()
+                .with_no_client_auth()
+                .with_single_cert(vec![cert_der.clone()], key_der)
+                .expect("server cert"),
+        );
+
+        let body = "openapi: '3.1.0'\ninfo:\n  title: Secure\n  version: '1'\ncomponents:\n  schemas:\n    Item:\n      type: object\n      required: [id]\n      properties:\n        id:\n          type: string\n          format: uuid\n";
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind https");
+        let port = listener.local_addr().expect("local addr").port();
+
+        let server_cfg_clone = Arc::clone(&server_config);
+        let handle = thread::spawn(move || {
+            for _ in 0..2 {
+                let Ok((tcp, _)) = listener.accept() else {
+                    return;
+                };
+                let conn =
+                    rustls::ServerConnection::new(Arc::clone(&server_cfg_clone)).expect("conn");
+                let mut stream = rustls::StreamOwned::new(conn, tcp);
+                let mut req = [0u8; 2048];
+                if stream.read(&mut req).is_err() {
+                    continue;
+                }
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/yaml\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = stream.write_all(response.as_bytes());
+                let _ = stream.flush();
+            }
+        });
+
+        let url = format!("https://localhost:{port}/openapi.yaml");
+        let trusted = ureq::tls::RootCerts::new_with_certs(&[ureq::tls::Certificate::from_der(
+            cert_der.as_ref(),
+        )
+        .to_owned()]);
+        let fetched = super::http::get_with_roots(&url, trusted).expect("https fetch");
+        let snap = parse(&fetched).expect("parse fetched yaml");
+        assert_eq!(snap.resources.len(), 1);
+        assert_eq!(snap.resources[0].key, "item");
+
+        // Untrusted (default webpki roots) must fail with Error::Source (exit 2).
+        let untrusted_err = introspect(&url).expect_err("self-signed cert must be rejected");
+        assert!(matches!(untrusted_err, Error::Source(_)));
+
+        let _ = handle.join();
     }
 
     /// The PostgREST-generated description of the showcase backend reads

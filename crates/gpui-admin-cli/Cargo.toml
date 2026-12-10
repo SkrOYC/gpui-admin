@@ -16,6 +16,12 @@ path = "src/main.rs"
 gpui-admin-core.workspace = true
 clap.workspace = true
 postgres.workspace = true
+tokio-postgres-rustls.workspace = true
+rustls.workspace = true
+rustls-native-certs.workspace = true
+webpki-roots.workspace = true
+ureq.workspace = true
+yaml-rust2.workspace = true
 openapiv3.workspace = true
 syn.workspace = true
 quote.workspace = true
@@ -31,6 +37,7 @@ rust_decimal.workspace = true
 
 [dev-dependencies]
 insta.workspace = true
+rcgen.workspace = true
 
 [lints]
 workspace = true
