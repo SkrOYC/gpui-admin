@@ -177,18 +177,16 @@ impl<'a> Reader<'a> {
         let ignored_siblings = schema.str("$ref").is_some() && !self.siblings;
         if let Some((name, target)) = reference.and_then(|r| self.lookup(r)) {
             ref_name = Some(name);
+            let own = schema;
             schema = target;
             let (target_ty, target_null) = type_of(target);
-            // Siblings of `$ref` narrow it: a stated type admits null only if
-            // both do; without one, either side's nullable marker counts.
-            // An untyped, unenumerated target constrains nothing, null included.
-            let target_admits_null =
-                target_null || (target_ty.is_none() && target.array("enum").is_empty());
-            explicit_null = if ignored_siblings {
+            explicit_null = if self.siblings {
+                // 3.1: keywords beside `$ref` intersect with the target.
+                admits_null(own) && admits_null(target)
+            } else if ignored_siblings {
                 target_null
-            } else if ty.is_some() {
-                explicit_null && target_admits_null
             } else {
+                // 3.0 idiom: `nullable` on an `allOf: [$ref]` wrapper widens it.
                 explicit_null || target_null
             };
             ty = if ignored_siblings {
@@ -320,6 +318,22 @@ fn type_of(schema: &Json) -> (Option<&str>, bool) {
             null || schema.array("enum").iter().any(|v| matches!(v, Json::Null)),
         ),
     }
+}
+
+/// Whether a schema's own `type`, `enum` and `const` all accept null; a schema
+/// that constrains none of them accepts anything.
+fn admits_null(schema: &Json) -> bool {
+    let typed = schema.flag("nullable")
+        || schema.flag("x-nullable")
+        || match schema.get("type") {
+            Some(Json::String(t)) => t == "null",
+            Some(Json::Array(types)) => types.iter().any(|t| t.as_str() == Some("null")),
+            _ => true,
+        };
+    let null = |v: &Json| matches!(v, Json::Null);
+    typed
+        && (schema.get("enum").is_none() || schema.array("enum").iter().any(null))
+        && schema.get("const").is_none_or(null)
 }
 
 /// PostgREST's reference annotation: `<fk table='organizations' column='id'/>`.
@@ -601,6 +615,32 @@ mod tests {
             })
             .collect();
         assert_eq!(fields, [("id", false, false), ("at", true, true)]);
+    }
+
+    #[test]
+    fn reference_siblings_intersect_on_null() {
+        let field = |target: &str, sibling: &str| {
+            let text = format!(
+                r##"{{"openapi": "3.1.0", "info": {{"title": "T", "version": "1"}}, "components": {{"schemas": {{
+                    "Target": {target},
+                    "Widget": {{"type": "object", "required": ["at"],
+                               "properties": {{"at": {{"$ref": "#/components/schemas/Target"{sibling}}}}}}}}}}}}}"##
+            );
+            snapshot(&text).resources[0].fields[0].nullable
+        };
+        assert!(!field(
+            r#"{"const": "x"}"#,
+            r#", "type": ["string", "null"]"#
+        ));
+        assert!(!field(
+            r#"{"type": "string"}"#,
+            r#", "enum": ["draft", null]"#
+        ));
+        assert!(field(
+            r#"{"type": ["string", "null"]}"#,
+            r#", "enum": ["draft", null]"#
+        ));
+        assert!(!field(r#"{"type": "string", "enum": ["a", "b"]}"#, ""));
     }
 
     #[test]
