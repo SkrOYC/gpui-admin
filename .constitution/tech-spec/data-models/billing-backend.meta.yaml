@@ -1,4 +1,4 @@
-artifact_path: backends/showcase/init/billing-backend.sql
+artifact_path: backends/showcase/init-billing/billing-backend.sql
 surface: data-model
 flows:
   - flow-provider-contract-and-capabilities
@@ -8,5 +8,5 @@ boundaries:
   - BND-06
 companion: billing-backend.md
 certainty: assumed
-assumption: "Second compose database billing for the two-binding proof of CAP-048 (ruling R19 in reports/2026-12-10-interview-tasks.md; ADR-008 amendment), carrying R9's organization invoices with numeric, date, and local-time columns. The file does not exist."
-settles_when: "showcase up creates database billing and applies this DDL, introspect postgres against it emits a Snapshot whose banner names the billing binding with Decimal precision and scale, Date, Time, and TimestampNaive kinds, and the showcase binds invoices to a second PostgreSQL Provider instance while the default binding keeps serving."
+assumption: "Second compose database billing for the two-binding proof of CAP-048 (ruling R19 in reports/2026-12-10-interview-tasks.md; ADR-008 amendment): one self-contained Resource, exchange_rates, with no link to the showcase database. The directory backends/showcase/init-billing/ and the file do not exist, and showcase seed does not yet reset billing."
+settles_when: "showcase up on a fresh volume creates database billing and applies this DDL in its own session; showcase seed run twice in a row succeeds both times, resetting showcase and billing each in its own session; introspect postgres against billing emits a Snapshot whose banner names the billing binding, with Decimal precision 18 and scale 8 and a Date kind; and the showcase binds exchange_rates to a second PostgreSQL Provider instance while the default binding keeps serving."

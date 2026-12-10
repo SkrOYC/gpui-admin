@@ -31,7 +31,7 @@ R1's contract could return the substrate's `Task` type (coupling every Provider 
 
 ## Consequences
 
-- Providers are UI-framework-free: testable as plain async with `FakeHttpClient`, implementable by Contributors who never touch the substrate (CAP-1003).
+- Providers are UI-framework-free: testable as plain async with `FakeHttpClient`, implementable by Contributors who never touch the substrate (CAP-061).
 - The Conformance Suite runs Providers without any UI runtime.
 - We own ~100 lines of adapter and its runtime-lifecycle care (shutdown ordering documented — upstream notes the tokio-shutdown hazard).
 - The contract is transport-agnostic: HTTP is a convenience, not an assumption. Since the 2026-12-10 amendment a non-HTTP Provider takes no `HttpClient` at all rather than ignoring an injected one, and one audited runtime type carries the shutdown hazard for every adapter. These amended consequences are assumed until the PostgreSQL Provider passes conformance under `block_on`.

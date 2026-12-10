@@ -1,4 +1,18 @@
 entries:
+  - version: v0.5.1
+    date: 2026-12-10
+    changed:
+      - "Invoices move to the showcase database with a belongs-to Relation to organizations, numeric amount, date due date, local-time and naive-timestamp Fields, and a non-negative CHECK (lead ruling, fidelity to R9 organization invoices); data-models/showcase-backend.md and its sidecar updated."
+      - "The billing database holds one self-contained Resource, exchange_rates (numeric(18,8) rate with CHECK rate > 0, effective_on date, three-letter currency), proving the second binding (R19) with no cross-database link; data-models/billing-backend.* and ADR-008's amendment updated."
+      - "Billing DDL moves to backends/showcase/init-billing/, created and applied on first start by a .sh init script in its own session and reset by showcase seed in its own session, never inside the one-transaction seed of database showcase; the billing sidecar's settles_when adds a repeated-seed check; guidelines.md layout and tree and contracts/cli.md (seed line and a decided-change entry) follow."
+      - "Compatibility Policy section 3 in stack.yaml names the composition surface (ADR-016) beside the Provider contract and builder surface."
+    fixed:
+      - "GPUI_ADMIN_REQUIRE_PG and GPUI_ADMIN_REQUIRE_S3 were written as current; guidelines.md, provider-postgres.md, and object-store-s3.md now keep the existing SKIPPED grep gate as the adopted pattern and mark the variables decided, not built, added to the tests and the Linux job in ci.yml by the PostgreSQL Provider and S3 Object Store work."
+      - "Legacy capability ids in rewritten lines: stack.yaml ICU4X CAP-210 to CAP-015, keyring CAP-702 to CAP-053, rust_decimal CAP-312 to CAP-027; guidelines.md CAP-103 to CAP-003; ADR-008 front matter CAP-608 to CAP-049; ADR-003 CAP-1003 to CAP-061."
+    upstream:
+      prd: v0.3.0
+      architecture: v0.3.1
+    by: stage
   - version: v0.5.0
     date: 2026-12-10
     added:
