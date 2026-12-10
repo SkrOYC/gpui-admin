@@ -287,7 +287,8 @@ impl<'a> Reader<'a> {
 }
 
 /// The scalar `type` and whether the schema itself admits null
-/// (`nullable`, `x-nullable`, or a 3.1 `type` array containing `"null"`).
+/// (`nullable`, `x-nullable`, a 3.1 `type` array containing `"null"`, or an
+/// untyped `enum` listing `null`).
 fn type_of(schema: &Json) -> (Option<&str>, bool) {
     let null = schema.flag("nullable") || schema.flag("x-nullable");
     match schema.get("type") {
@@ -296,7 +297,10 @@ fn type_of(schema: &Json) -> (Option<&str>, bool) {
             types.iter().filter_map(Json::as_str).find(|t| *t != "null"),
             null || types.iter().any(|t| t.as_str() == Some("null")),
         ),
-        _ => (None, null),
+        _ => (
+            None,
+            null || schema.array("enum").iter().any(|v| matches!(v, Json::Null)),
+        ),
     }
 }
 
@@ -535,6 +539,13 @@ mod tests {
             .map(|f| (f.name.as_str(), f.nullable))
             .collect();
         assert_eq!(fields, [("id", false), ("label", false)]);
+    }
+
+    #[test]
+    fn untyped_enum_listing_null_admits_null() {
+        let s = snapshot(&doc("3.1.0", r#""s": {"enum": ["draft", null]}"#, r#""s""#));
+        let field = &s.resources[0].fields[0];
+        assert!(field.nullable && field.kind == FieldKind::Enum);
     }
 
     #[test]
