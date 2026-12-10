@@ -109,6 +109,16 @@ fn read(client: &mut Client, schema: &str) -> Result<Snapshot, Error> {
             .query(sql, &[&schema])
             .map_err(|e| Error::Source(format!("reading the catalog: {e}")))
     };
+    let found: bool = client
+        .query_one(
+            "select exists(select 1 from pg_namespace where nspname = $1)",
+            &[&schema],
+        )
+        .map_err(|e| Error::Source(format!("reading the catalog: {e}")))?
+        .get(0);
+    if !found {
+        return Err(Error::Usage(format!("schema {schema:?} does not exist")));
+    }
     let mut snapshot = Snapshot {
         source: Source::Postgres {
             schema: schema.to_string(),
@@ -300,6 +310,17 @@ mod tests {
             !field("status").server_owned,
             "a constant default stays client-settable"
         );
+    }
+
+    #[test]
+    fn missing_schema_is_a_usage_error_not_an_empty_capture() {
+        let Some(_) = showcase() else { return };
+        let url = std::env::var("GPUI_ADMIN_TEST_PG_URL").unwrap_or_else(|_| SHOWCASE_URL.into());
+        let config = config(Some(&url)).unwrap_or_else(|e| panic!("{e}"));
+        assert!(matches!(
+            introspect(&config, "no_such_schema"),
+            Err(super::Error::Usage(_))
+        ));
     }
 
     #[test]
