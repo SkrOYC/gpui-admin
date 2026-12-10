@@ -396,13 +396,18 @@ impl MockProvider {
             .unwrap_or_default()
     }
 
-    /// Stores `record` directly, bypassing validation and the call log.
+    /// Stores `record` directly (replacing any Record with its identity),
+    /// bypassing validation and the call log.
     ///
     /// # Errors
     /// When `R` is not registered.
     pub fn insert<R: Resource>(&self, record: R::Record) -> Result<(), DataError> {
         let mut state = self.lock()?;
-        state.table::<R>()?.rows.push(record);
+        let table = state.table::<R>()?;
+        match table.position(&(table.binding.id_of)(&record)) {
+            Some(pos) => table.rows[pos] = record,
+            None => table.rows.push(record),
+        }
         Ok(())
     }
 
@@ -507,9 +512,14 @@ impl MockProvider {
                 .begin::<R>(MockOp::Create, None)
                 .map_err(MockFailure::into_mutation)?;
             let table = state.table::<R>()?;
-            let record = (table.binding.create)(table.next_seq, payload)
-                .map_err(MutationError::Validation)?;
-            table.next_seq += 1;
+            let record = loop {
+                let candidate = (table.binding.create)(table.next_seq, payload)
+                    .map_err(MutationError::Validation)?;
+                table.next_seq += 1;
+                if table.position(&(table.binding.id_of)(&candidate)).is_none() {
+                    break candidate;
+                }
+            };
             table.rows.push(record.clone());
             record
         };

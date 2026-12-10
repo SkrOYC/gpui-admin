@@ -492,3 +492,19 @@ fn null_operands_match_no_comparison() {
     assert_eq!(names(FilterOp::Eq, FilterValue::Null), Vec::<String>::new());
     assert_eq!(names(FilterOp::IsNull, FilterValue::Null), vec!["bare"]);
 }
+
+#[test]
+fn created_ids_skip_inserted_records() {
+    let mock = MockProvider::conformance(Capabilities::minimal());
+    mock.insert::<Widgets>((1, "fixture".into(), 0, None))
+        .expect("insert");
+    mock.insert::<Widgets>((1, "replaced".into(), 0, None))
+        .expect("replace");
+    let created = block_on(mock.create::<Widgets>(&("new".into(), 1, None))).expect("create");
+    assert_eq!(created.0, 2);
+    assert_eq!(
+        block_on(mock.get_one::<Widgets>(1)).expect("fixture").1,
+        "replaced"
+    );
+    assert_eq!(mock.records::<Widgets>().len(), 2);
+}
