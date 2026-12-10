@@ -1,0 +1,18 @@
+date: 2026-12-10
+commit: 0667ab8
+epics: [F]
+routed:
+  - stage: tech-spec
+    item: "code decision (pattern): Token-only #[snapshot] and #[resource_snapshot] derive Create<Record> (excluding server_owned fields, honoring #[serde(rename)]), <Record>Field::ALL, FieldIdent, Resource, compile-time 128-field FieldSet width assertion, DERIVED_META, and DerivedResource without filesystem reads at expansion time. [crates/gpui-admin-macros/src/snapshot.rs, crates/gpui-admin-core/src/derived.rs, examples/showcase/src/tracer/schema.rs, examples/showcase/src/tracer/resource.rs] at d9ee483"
+    from: F
+  - stage: tech-spec
+    item: "code decision (pattern): One shared AST-only drift engine (crates/gpui-admin-macros/src/drift.rs) powers both #[check_drift] spanned compile errors (locked by 6 rustc UI fixtures) and gpui-admin check (included directly in cmd/check.rs to keep manifests untouched), validating removed fields, nullability contradictions, string and turbofish belongs_to::<Target> relation targets, vanished projection fields, and nested or missing SNAPSHOT_FORMAT markers. [crates/gpui-admin-macros/src/drift.rs, crates/gpui-admin-macros/tests/ui.rs, crates/gpui-admin-cli/src/cmd/check.rs] at d9ee483"
+    from: F
+  - stage: tech-spec
+    item: "code decision (contract_shape): Boot assertion sweep (check_boot_registrations / assert_boot_registrations) validates derived resource keys, relation targets, panel kind uniqueness, snapshot format, and FieldSet width deterministically at startup via BTreeMap/BTreeSet. [crates/gpui-admin-core/src/registry/assert.rs, crates/gpui-admin-core/src/registry/mod.rs] at d9ee483"
+    from: F
+  - stage: tech-spec
+    item: "code decision (pattern): SPK-GA-F006 measured a 200-resource (2,400-field) Snapshot at 0.24 s split-crate vs 3.87 s monolithic single-declaration rebuild (both well under NFC-10's 30 s budget) and recommended a split schema crate for large adopters while retaining single-crate support for small adopters, defining CI trend metrics derivation_incremental_check_ms_200_resources and derivation_cold_check_ms_200_resources. [.constitution/spikes/SPK-GA-F006.md] at d9ee483"
+    from: F
+proposed_decisions: []
+candidate_terms: []

@@ -65,7 +65,7 @@ tickets:
         Then it fails with the re-run-introspect diagnostic naming both versions
     flows: [flow-adopter-onboarding, flow-drift-detection-at-build]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-F003
     title: Drift build-failure diagnostics
     type: Feature
@@ -93,7 +93,7 @@ tickets:
         And the message names the field and both truths
     flows: [flow-drift-detection-at-build]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-F005
     title: Drift check command
     type: Feature
@@ -118,7 +118,7 @@ tickets:
         And the exit code is 3
     flows: [flow-drift-detection-at-build]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-F006
     title: "Spike: incremental build budget at envelope scale"
     type: Spike
@@ -143,7 +143,7 @@ tickets:
         And a chosen option with downstream ticket impact listed
     flows: [flow-adopter-onboarding]
     certainty: assumed
-    status: planned
+    status: done
     spike: SPK-GA-F006
   - id: GA-F007
     title: Boot assertion sweep for derived registrations
@@ -155,7 +155,9 @@ tickets:
       in:
         - crates/gpui-admin-core/src/registry/assert.rs
         - crates/gpui-admin-core/src/registry/mod.rs
-      out: ["Full Registry/shell wiring (Epic G, deferred)", crates/gpui-admin-core/src/registry]
+      out:
+        - "Full Registry/shell wiring (Epic G, deferred)"
+        - crates/gpui-admin-core/src/registry
     verification:
       command: "cargo test -p gpui-admin-core registry::assert"
       expected: exit 0
@@ -170,4 +172,74 @@ tickets:
         Then startup fails naming the source resource, the relation and the missing target
     flows: [flow-windowed-browsing]
     certainty: assumed
-    status: planned
+    status: done
+closeout:
+  tickets_completed: [GA-F002, GA-F003, GA-F005, GA-F006, GA-F007]
+  tickets_deferred: []
+  points_completed: 17
+  spec_patches: []
+  changelog_entries:
+    - directory: tasks
+      type: added
+      text: "Derivation and drift (GA-F002, GA-F003, GA-F005, GA-F006, GA-F007): token-only #[snapshot]/#[resource_snapshot] derivation macros and DerivedResource metadata replacing tracer hand-written impls, shared AST drift engine with #[check_drift] compile-fail UI fixtures and offline gpui-admin check (exit 3, JSON/human), fail-fast boot registration assertions, and 200-resource incremental build spike SPK-GA-F006."
+  candidate_terms: []
+  routed_upstream: []
+  follow_ups: []
+  obligation_resolutions:
+    - source: "EPIC-M#follow-up:db9384d5ae59"
+      outcome: delivered
+      evidence:
+        kind: repository
+        ref: crates/gpui-admin-macros/src/snapshot.rs
+        version: d9ee483
+        date: 2026-12-10
+  code_decisions:
+    - summary: "Token-only #[snapshot] and #[resource_snapshot] derive Create<Record> (excluding server_owned fields, honoring #[serde(rename)]), <Record>Field::ALL, FieldIdent, Resource, compile-time 128-field FieldSet width assertion, DERIVED_META, and DerivedResource without filesystem reads at expansion time."
+      kind: pattern
+      paths:
+        - crates/gpui-admin-macros/src/snapshot.rs
+        - crates/gpui-admin-core/src/derived.rs
+        - examples/showcase/src/tracer/schema.rs
+        - examples/showcase/src/tracer/resource.rs
+      commit: d9ee483
+    - summary: "One shared AST-only drift engine (crates/gpui-admin-macros/src/drift.rs) powers both #[check_drift] spanned compile errors (locked by 6 rustc UI fixtures) and gpui-admin check (included directly in cmd/check.rs to keep manifests untouched), validating removed fields, nullability contradictions, string and turbofish belongs_to::<Target> relation targets, vanished projection fields, and nested or missing SNAPSHOT_FORMAT markers."
+      kind: pattern
+      paths:
+        - crates/gpui-admin-macros/src/drift.rs
+        - crates/gpui-admin-macros/tests/ui.rs
+        - crates/gpui-admin-cli/src/cmd/check.rs
+      commit: d9ee483
+    - summary: "Boot assertion sweep (check_boot_registrations / assert_boot_registrations) validates derived resource keys, relation targets, panel kind uniqueness, snapshot format, and FieldSet width deterministically at startup via BTreeMap/BTreeSet."
+      kind: contract_shape
+      paths:
+        - crates/gpui-admin-core/src/registry/assert.rs
+        - crates/gpui-admin-core/src/registry/mod.rs
+      commit: d9ee483
+    - summary: "SPK-GA-F006 measured a 200-resource (2,400-field) Snapshot at 0.24 s split-crate vs 3.87 s monolithic single-declaration rebuild (both well under NFC-10's 30 s budget) and recommended a split schema crate for large adopters while retaining single-crate support for small adopters, defining CI trend metrics derivation_incremental_check_ms_200_resources and derivation_cold_check_ms_200_resources."
+      kind: pattern
+      paths: [".constitution/spikes/SPK-GA-F006.md"]
+      commit: d9ee483
+  settled: []
+  actuals:
+    diff_lines: 11936
+    files_touched: 129
+    milestones: 2
+    review_rounds: 0
+    per_ticket:
+      - id: GA-F002
+        diff_lines: 11936
+        review_rounds: 0
+      - id: GA-F003
+        diff_lines: 0
+        review_rounds: 0
+      - id: GA-F005
+        diff_lines: 0
+        review_rounds: 0
+      - id: GA-F006
+        diff_lines: 0
+        review_rounds: 0
+      - id: GA-F007
+        diff_lines: 0
+        review_rounds: 0
+    merged_commit: 0667ab8
+    measured_at: 2026-12-10
