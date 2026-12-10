@@ -1,0 +1,172 @@
+---
+source: crates/gpui-admin-cli/src/scaffold/tests.rs
+expression: out
+---
+//! Admin declaration for `categories` (scaffolded from Schema Snapshot; Adopter-owned).
+
+// REVIEW (self-reference): `ParentId` references `categories` itself (hierarchy cue).
+
+use std::time::Duration;
+use gpui_admin_core::provider::SortDir;
+use gpui_admin_core::resource::{ResourceDecl, Widget, resource};
+use crate::schema::category::{Category, CategoryField};
+pub fn categories() -> ResourceDecl<Category> {
+    resource::<Category>()
+        .label("Category", "Categories")
+        .provider("default")
+        .undo_window(Duration::from_secs(5))
+        .field(
+            CategoryField::Id,
+            |f| { f.label("Id").widget(Widget::Text).required(true).filterable() },
+        )
+        .field(
+            CategoryField::Type,
+            |f| {
+                f.label("Type")
+                    .widget(Widget::Text)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        .field(
+            CategoryField::ParentId,
+            |f| {
+                f.label("Parent Id")
+                    .widget(Widget::RelationSelect)
+                    .required(false)
+                    .filterable()
+            },
+        )
+        .field(
+            CategoryField::Position,
+            |f| {
+                f.label("Position")
+                    .widget(Widget::Number)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        .field(
+            CategoryField::Views,
+            |f| {
+                f.label("Views")
+                    .widget(Widget::Number)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        .field(
+            CategoryField::Score,
+            |f| {
+                f.label("Score")
+                    .widget(Widget::Number)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        .field(
+            CategoryField::PublishedOn,
+            |f| {
+                f.label("Published On")
+                    .widget(Widget::Date)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        .field(
+            CategoryField::OpensAt,
+            |f| {
+                f.label("Opens At")
+                    .widget(Widget::Time)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        .field(
+            CategoryField::ImportedAt,
+            |f| {
+                f.label("Imported At")
+                    .widget(Widget::DateTime)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        .field(
+            CategoryField::Visible,
+            |f| {
+                f.label("Visible")
+                    .widget(Widget::Switch)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        .field(
+            CategoryField::Attributes,
+            |f| { f.label("Attributes").widget(Widget::TextArea).required(false) },
+        )
+        .belongs_to::<Category>(CategoryField::ParentId)
+        .list(|l| {
+            l.projection([
+                    CategoryField::Type,
+                    CategoryField::ParentId,
+                    CategoryField::Position,
+                    CategoryField::Views,
+                    CategoryField::Score,
+                    CategoryField::PublishedOn,
+                ])
+                .default_sort(CategoryField::Type, SortDir::Asc)
+                .page_hint(50)
+        })
+        .show([
+            CategoryField::Id,
+            CategoryField::Type,
+            CategoryField::ParentId,
+            CategoryField::Position,
+            CategoryField::Views,
+            CategoryField::Score,
+            CategoryField::PublishedOn,
+            CategoryField::OpensAt,
+            CategoryField::ImportedAt,
+            CategoryField::Visible,
+            CategoryField::Attributes,
+        ])
+        .create(|f| {
+            f
+                .projection([
+                    CategoryField::Type,
+                    CategoryField::ParentId,
+                    CategoryField::Position,
+                    CategoryField::Views,
+                    CategoryField::Score,
+                    CategoryField::PublishedOn,
+                    CategoryField::OpensAt,
+                    CategoryField::ImportedAt,
+                    CategoryField::Visible,
+                    CategoryField::Attributes,
+                ])
+        })
+        .edit(|f| {
+            f
+                .projection([
+                    CategoryField::Type,
+                    CategoryField::ParentId,
+                    CategoryField::Position,
+                    CategoryField::Views,
+                    CategoryField::Score,
+                    CategoryField::PublishedOn,
+                    CategoryField::OpensAt,
+                    CategoryField::ImportedAt,
+                    CategoryField::Visible,
+                    CategoryField::Attributes,
+                ])
+        })
+        .build()
+}
