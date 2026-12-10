@@ -1,0 +1,67 @@
+---
+source: crates/gpui-admin-cli/src/scaffold/tests.rs
+expression: out
+---
+//! Admin declaration for `organizations` (scaffolded from Schema Snapshot; Adopter-owned).
+
+use std::time::Duration;
+use gpui_admin_core::provider::SortDir;
+use gpui_admin_core::resource::{ResourceDecl, Widget, resource};
+use crate::schema::organization::{Organization, OrganizationField};
+pub fn organizations() -> ResourceDecl<Organization> {
+    resource::<Organization>()
+        .label("Organization", "Organizations")
+        .provider("default")
+        .undo_window(Duration::from_secs(5))
+        .field(
+            OrganizationField::Id,
+            |f| { f.label("Id").widget(Widget::Text).required(true).filterable() },
+        )
+        // REVIEW (weak truth): uniqueness unstated (captured as non-unique)
+        .field(
+            OrganizationField::Name,
+            |f| {
+                f.label("Name")
+                    .widget(Widget::Text)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        // REVIEW (weak truth): uniqueness unstated (captured as non-unique)
+        .field(
+            OrganizationField::Plan,
+            |f| {
+                f.label("Plan")
+                    .widget(Widget::Text)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        // REVIEW (weak truth): uniqueness unstated (captured as non-unique)
+        .field(
+            OrganizationField::CreatedAt,
+            |f| {
+                f.label("Created At")
+                    .widget(Widget::DateTime)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        .list(|l| {
+            l.projection([OrganizationField::Name, OrganizationField::Plan])
+                .default_sort(OrganizationField::Name, SortDir::Asc)
+                .page_hint(50)
+        })
+        .show([
+            OrganizationField::Id,
+            OrganizationField::Name,
+            OrganizationField::Plan,
+            OrganizationField::CreatedAt,
+        ])
+        .create(|f| f.projection([OrganizationField::Name, OrganizationField::Plan]))
+        .edit(|f| f.projection([OrganizationField::Name, OrganizationField::Plan]))
+        .build()
+}

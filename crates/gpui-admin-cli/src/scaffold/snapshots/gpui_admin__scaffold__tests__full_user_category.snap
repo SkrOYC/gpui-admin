@@ -1,0 +1,53 @@
+---
+source: crates/gpui-admin-cli/src/scaffold/tests.rs
+expression: out
+---
+//! Admin declaration for `user_categories` (scaffolded from Schema Snapshot; Adopter-owned).
+
+// REVIEW (junction candidate): `user_categories` links `users` (`user_id`) and `categories` (`category_id`); wire `.many_to_many::<...>(...)` on the two sides if this is a pure junction.
+
+use std::time::Duration;
+use gpui_admin_core::provider::SortDir;
+use gpui_admin_core::resource::{ResourceDecl, Widget, resource};
+use crate::schema::category::Category;
+use crate::schema::user::User;
+use crate::schema::user_category::{UserCategory, UserCategoryField};
+pub fn user_categories() -> ResourceDecl<UserCategory> {
+    resource::<UserCategory>()
+        .label("User Category", "User Categories")
+        .provider("default")
+        .undo_window(Duration::from_secs(5))
+        .field(
+            UserCategoryField::UserId,
+            |f| {
+                f.label("User Id")
+                    .widget(Widget::RelationSelect)
+                    .required(true)
+                    .filterable()
+            },
+        )
+        .field(
+            UserCategoryField::CategoryId,
+            |f| {
+                f.label("Category Id")
+                    .widget(Widget::RelationSelect)
+                    .required(true)
+                    .filterable()
+            },
+        )
+        .belongs_to::<User>(UserCategoryField::UserId)
+        .belongs_to::<Category>(UserCategoryField::CategoryId)
+        .list(|l| {
+            l.projection([UserCategoryField::UserId, UserCategoryField::CategoryId])
+                .default_sort(UserCategoryField::UserId, SortDir::Asc)
+                .page_hint(50)
+        })
+        .show([UserCategoryField::UserId, UserCategoryField::CategoryId])
+        .create(|f| {
+            f.projection([UserCategoryField::UserId, UserCategoryField::CategoryId])
+        })
+        .edit(|f| {
+            f.projection([UserCategoryField::UserId, UserCategoryField::CategoryId])
+        })
+        .build()
+}

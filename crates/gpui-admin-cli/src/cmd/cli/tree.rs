@@ -167,7 +167,6 @@ fn usage_errors_exit_one() {
 #[test]
 fn unfinished_verbs_exit_one() {
     assert_eq!(run(["gpui-admin", "check"]), exit::USAGE);
-    assert_eq!(run(["gpui-admin", "scaffold", "--all"]), exit::USAGE);
 }
 
 fn scratch(name: &str) -> std::path::PathBuf {
@@ -198,11 +197,21 @@ fn scaffold_refuses_owned_file_without_force() {
 }
 
 #[test]
-fn scaffold_without_owned_file_creates_nothing_yet() {
-    let dir = scratch("fresh");
+fn scaffold_with_missing_snapshot_exits_usage_without_writing() {
+    let dir = scratch("missing-snap");
     let out_dir = dir.to_string_lossy().into_owned();
+    let missing = dir.join("nonexistent-schema.rs");
+    let snapshot = missing.to_string_lossy().into_owned();
     assert_eq!(
-        run(["gpui-admin", "scaffold", "Ticket", "--out-dir", &out_dir]),
+        run([
+            "gpui-admin",
+            "scaffold",
+            "Ticket",
+            "--snapshot",
+            &snapshot,
+            "--out-dir",
+            &out_dir,
+        ]),
         exit::USAGE
     );
     assert_eq!(std::fs::read_dir(&dir).map_or(0, Iterator::count), 0);

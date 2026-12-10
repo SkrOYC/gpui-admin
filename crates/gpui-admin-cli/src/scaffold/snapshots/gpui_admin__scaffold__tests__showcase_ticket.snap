@@ -1,0 +1,151 @@
+---
+source: crates/gpui-admin-cli/src/scaffold/tests.rs
+expression: out
+---
+//! Admin declaration for `tickets` (scaffolded from Schema Snapshot; Adopter-owned).
+
+// REVIEW (junction candidate): `tickets` links `organizations` (`org_id`) and `users` (`assignee_id`); wire `.many_to_many::<...>(...)` on the two sides if this is a pure junction.
+
+use std::time::Duration;
+use gpui_admin_core::provider::SortDir;
+use gpui_admin_core::resource::{ResourceDecl, Widget, resource};
+use crate::schema::organization::Organization;
+use crate::schema::user::User;
+use crate::schema::ticket::{Ticket, TicketField};
+pub fn tickets() -> ResourceDecl<Ticket> {
+    resource::<Ticket>()
+        .label("Ticket", "Tickets")
+        .provider("default")
+        .undo_window(Duration::from_secs(5))
+        .field(
+            TicketField::Id,
+            |f| { f.label("Id").widget(Widget::Text).required(true).filterable() },
+        )
+        // REVIEW (weak truth): uniqueness unstated (captured as non-unique)
+        .field(
+            TicketField::OrgId,
+            |f| {
+                f.label("Org Id")
+                    .widget(Widget::RelationSelect)
+                    .required(true)
+                    .filterable()
+            },
+        )
+        // REVIEW (weak truth): nullability unstated (captured as optional; verify required()); uniqueness unstated (captured as non-unique)
+        .field(
+            TicketField::AssigneeId,
+            |f| {
+                f.label("Assignee Id")
+                    .widget(Widget::RelationSelect)
+                    .required(false)
+                    .filterable()
+            },
+        )
+        // REVIEW (weak truth): uniqueness unstated (captured as non-unique)
+        .field(
+            TicketField::Title,
+            |f| {
+                f.label("Title")
+                    .widget(Widget::Text)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        // REVIEW (weak truth): nullability unstated (captured as optional; verify required()); uniqueness unstated (captured as non-unique)
+        .field(
+            TicketField::Body,
+            |f| { f.label("Body").widget(Widget::TextArea).required(false) },
+        )
+        // REVIEW (weak truth): uniqueness unstated (captured as non-unique)
+        .field(
+            TicketField::Priority,
+            |f| {
+                f.label("Priority")
+                    .widget(Widget::EnumSelect)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        // REVIEW (weak truth): uniqueness unstated (captured as non-unique)
+        .field(
+            TicketField::Open,
+            |f| {
+                f.label("Open")
+                    .widget(Widget::Switch)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        // REVIEW (weak truth): uniqueness unstated (captured as non-unique)
+        .field(
+            TicketField::CreatedAt,
+            |f| {
+                f.label("Created At")
+                    .widget(Widget::DateTime)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        // REVIEW (weak truth): uniqueness unstated (captured as non-unique)
+        .field(
+            TicketField::UpdatedAt,
+            |f| {
+                f.label("Updated At")
+                    .widget(Widget::DateTime)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        .belongs_to::<Organization>(TicketField::OrgId)
+        .belongs_to::<User>(TicketField::AssigneeId)
+        .list(|l| {
+            l.projection([
+                    TicketField::OrgId,
+                    TicketField::AssigneeId,
+                    TicketField::Title,
+                    TicketField::Priority,
+                    TicketField::Open,
+                ])
+                .default_sort(TicketField::Title, SortDir::Asc)
+                .page_hint(50)
+        })
+        .show([
+            TicketField::Id,
+            TicketField::OrgId,
+            TicketField::AssigneeId,
+            TicketField::Title,
+            TicketField::Body,
+            TicketField::Priority,
+            TicketField::Open,
+            TicketField::CreatedAt,
+            TicketField::UpdatedAt,
+        ])
+        .create(|f| {
+            f
+                .projection([
+                    TicketField::OrgId,
+                    TicketField::AssigneeId,
+                    TicketField::Title,
+                    TicketField::Body,
+                    TicketField::Priority,
+                    TicketField::Open,
+                ])
+        })
+        .edit(|f| {
+            f
+                .projection([
+                    TicketField::OrgId,
+                    TicketField::AssigneeId,
+                    TicketField::Title,
+                    TicketField::Body,
+                    TicketField::Priority,
+                    TicketField::Open,
+                ])
+        })
+        .build()
+}

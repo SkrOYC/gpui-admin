@@ -1,0 +1,128 @@
+---
+source: crates/gpui-admin-cli/src/scaffold/tests.rs
+expression: out
+---
+//! Admin declaration for `users` (scaffolded from Schema Snapshot; Adopter-owned).
+
+use std::time::Duration;
+use gpui_admin_core::provider::SortDir;
+use gpui_admin_core::resource::{ResourceDecl, Widget, resource};
+use crate::schema::organization::Organization;
+use crate::schema::user::{User, UserField};
+pub fn users() -> ResourceDecl<User> {
+    resource::<User>()
+        .label("User", "Users")
+        .provider("default")
+        .undo_window(Duration::from_secs(5))
+        .field(
+            UserField::Id,
+            |f| { f.label("Id").widget(Widget::Text).required(true).filterable() },
+        )
+        // REVIEW (weak truth): uniqueness unstated (captured as non-unique)
+        .field(
+            UserField::OrgId,
+            |f| {
+                f.label("Org Id")
+                    .widget(Widget::RelationSelect)
+                    .required(true)
+                    .filterable()
+            },
+        )
+        // REVIEW (weak truth): uniqueness unstated (captured as non-unique)
+        .field(
+            UserField::Name,
+            |f| {
+                f.label("Name")
+                    .widget(Widget::Text)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        // REVIEW (weak truth): uniqueness unstated (captured as non-unique)
+        .field(
+            UserField::Email,
+            |f| {
+                f.label("Email")
+                    .widget(Widget::Email)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        // REVIEW (weak truth): uniqueness unstated (captured as non-unique)
+        .field(
+            UserField::Status,
+            |f| {
+                f.label("Status")
+                    .widget(Widget::EnumSelect)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        // REVIEW (weak truth): nullability unstated (captured as optional; verify required()); uniqueness unstated (captured as non-unique)
+        .field(
+            UserField::LastSeenAt,
+            |f| {
+                f.label("Last Seen At")
+                    .widget(Widget::DateTime)
+                    .required(false)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        // REVIEW (weak truth): uniqueness unstated (captured as non-unique)
+        .field(
+            UserField::CreatedAt,
+            |f| {
+                f.label("Created At")
+                    .widget(Widget::DateTime)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        .belongs_to::<Organization>(UserField::OrgId)
+        .list(|l| {
+            l.projection([
+                    UserField::OrgId,
+                    UserField::Name,
+                    UserField::Email,
+                    UserField::Status,
+                    UserField::LastSeenAt,
+                ])
+                .default_sort(UserField::Name, SortDir::Asc)
+                .page_hint(50)
+        })
+        .show([
+            UserField::Id,
+            UserField::OrgId,
+            UserField::Name,
+            UserField::Email,
+            UserField::Status,
+            UserField::LastSeenAt,
+            UserField::CreatedAt,
+        ])
+        .create(|f| {
+            f
+                .projection([
+                    UserField::OrgId,
+                    UserField::Name,
+                    UserField::Email,
+                    UserField::Status,
+                    UserField::LastSeenAt,
+                ])
+        })
+        .edit(|f| {
+            f
+                .projection([
+                    UserField::OrgId,
+                    UserField::Name,
+                    UserField::Email,
+                    UserField::Status,
+                    UserField::LastSeenAt,
+                ])
+        })
+        .build()
+}

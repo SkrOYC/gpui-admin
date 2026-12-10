@@ -1,0 +1,136 @@
+---
+source: crates/gpui-admin-cli/src/scaffold/tests.rs
+expression: out
+---
+//! Admin declaration for `users` (scaffolded from Schema Snapshot; Adopter-owned).
+
+// REVIEW (unresolved relation): `OrgId` targets `organizations` which is absent from this Snapshot; add `.belongs_to::<Target>(...)` once registered.
+
+use std::time::Duration;
+use gpui_admin_core::provider::SortDir;
+use gpui_admin_core::resource::{ResourceDecl, Widget, resource};
+use crate::schema::user::{User, UserField};
+pub fn users() -> ResourceDecl<User> {
+    resource::<User>()
+        .label("User", "Users")
+        .provider("default")
+        .undo_window(Duration::from_secs(5))
+        .field(
+            UserField::Id,
+            |f| { f.label("Id").widget(Widget::Text).required(true).filterable() },
+        )
+        .field(
+            UserField::OrgId,
+            |f| {
+                f.label("Org Id")
+                    .widget(Widget::RelationSelect)
+                    .required(true)
+                    .filterable()
+            },
+        )
+        .field(
+            UserField::Name,
+            |f| {
+                f.label("Name")
+                    .widget(Widget::Text)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        .field(
+            UserField::Email,
+            |f| {
+                f.label("Email")
+                    .widget(Widget::Email)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        .field(
+            UserField::Status,
+            |f| {
+                f.label("Status")
+                    .widget(Widget::EnumSelect)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        .field(
+            UserField::LastSeenAt,
+            |f| {
+                f.label("Last Seen At")
+                    .widget(Widget::DateTime)
+                    .required(false)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        .field(
+            UserField::Balance,
+            |f| {
+                f.label("Balance")
+                    .widget(Widget::DecimalNumber)
+                    .required(false)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        .field(
+            UserField::CreatedAt,
+            |f| {
+                f.label("Created At")
+                    .widget(Widget::DateTime)
+                    .required(true)
+                    .filterable()
+                    .sortable()
+            },
+        )
+        .list(|l| {
+            l.projection([
+                    UserField::OrgId,
+                    UserField::Name,
+                    UserField::Email,
+                    UserField::Status,
+                    UserField::LastSeenAt,
+                    UserField::Balance,
+                ])
+                .default_sort(UserField::Name, SortDir::Asc)
+                .page_hint(50)
+        })
+        .show([
+            UserField::Id,
+            UserField::OrgId,
+            UserField::Name,
+            UserField::Email,
+            UserField::Status,
+            UserField::LastSeenAt,
+            UserField::Balance,
+            UserField::CreatedAt,
+        ])
+        .create(|f| {
+            f
+                .projection([
+                    UserField::OrgId,
+                    UserField::Name,
+                    UserField::Email,
+                    UserField::Status,
+                    UserField::LastSeenAt,
+                    UserField::Balance,
+                ])
+        })
+        .edit(|f| {
+            f
+                .projection([
+                    UserField::OrgId,
+                    UserField::Name,
+                    UserField::Email,
+                    UserField::Status,
+                    UserField::LastSeenAt,
+                    UserField::Balance,
+                ])
+        })
+        .build()
+}
