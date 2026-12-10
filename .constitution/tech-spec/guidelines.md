@@ -2,38 +2,38 @@
 verification_commands:
   - name: format
     label: "fmt check (ci.yml fmt job, devenv ci script)"
-    command: "cargo fmt --all -- --check"
+    command: cargo fmt --all -- --check
     exists: true
   - name: lint
     label: "clippy deny warnings, locked (ci.yml, devenv ci script)"
-    command: "cargo clippy --workspace --all-targets --locked -- -D warnings"
+    command: cargo clippy --workspace --all-targets --locked -- -D warnings
     exists: true
   - name: build
     label: "workspace build, locked (ci.yml, devenv ci script)"
-    command: "cargo build --workspace --locked"
+    command: cargo build --workspace --locked
     exists: true
   - name: test
     label: "workspace tests, locked (ci.yml, devenv ci script)"
-    command: "cargo test --workspace --locked"
+    command: cargo test --workspace --locked
     exists: true
   - name: other
-    label: "GA-A001 workspace build and clippy"
+    label: GA-A001 workspace build and clippy
     command: "cargo build --workspace && cargo clippy --workspace --all-targets -- -D warnings"
     exists: true
   - name: other
-    label: "GA-A002 package file list"
-    command: "cargo package -p gpui-admin-core --list --allow-dirty"
+    label: GA-A002 package file list
+    command: cargo package -p gpui-admin-core --list --allow-dirty
     exists: true
   - name: other
-    label: "GA-A003 watch the CI run"
-    command: "gh run watch --exit-status"
+    label: GA-A003 watch the CI run
+    command: gh run watch --exit-status
     exists: true
   - name: other
-    label: "GA-A004 publish dry run"
-    command: "cargo publish -p <crate> --dry-run"
+    label: GA-A004 publish dry run
+    command: cargo publish -p <crate> --dry-run
     exists: true
   - name: other
-    label: "GA-A005 repository visibility and branch protection"
+    label: GA-A005 repository visibility and branch protection
     command: "gh repo view --json visibility,defaultBranchRef && gh api repos/{owner}/{repo}/branches/master/protection"
     exists: true
   - name: other
@@ -41,232 +41,222 @@ verification_commands:
     command: "cargo build --workspace && cargo test --workspace"
     exists: true
   - name: test
-    label: "GA-B provider tests"
+    label: GA-B provider tests
     command: "cargo test -p gpui-admin-core provider::"
     exists: true
   - name: test
-    label: "GA-B error taxonomy tests"
+    label: GA-B error taxonomy tests
     command: "cargo test -p gpui-admin-core error::"
     exists: true
   - name: docs
-    label: "GA-B provider tests and rustdoc"
+    label: GA-B provider tests and rustdoc
     command: "cargo test -p gpui-admin-core provider:: && cargo doc -p gpui-admin-core --no-deps"
     exists: true
   - name: test
-    label: "GA-H001 HttpClient adapter tests"
+    label: GA-H001 HttpClient adapter tests
     command: "cargo test -p gpui-admin-core http::"
     exists: true
   - name: test
-    label: "GA-B conformance suite"
-    command: "cargo test -p gpui-admin-conformance"
+    label: GA-B conformance suite
+    command: cargo test -p gpui-admin-conformance
     exists: true
   - name: test
-    label: "GA-B mock provider passes conformance"
-    command: "cargo test -p gpui-admin-conformance mock_passes_conformance"
+    label: GA-B mock provider passes conformance
+    command: cargo test -p gpui-admin-conformance mock_passes_conformance
     exists: true
   - name: test
-    label: "GA-M001 minimal replica"
+    label: GA-M001 minimal replica
     command: "cargo test -p gpui-admin-core replica::minimal"
     exists: true
   - name: test
-    label: "GA-C002 list binding"
+    label: GA-C002 list binding
     command: "cargo test -p gpui-admin-ui list::"
     exists: true
   - name: test
-    label: "GA-M002 minimal mutation and form"
+    label: GA-M002 minimal mutation and form
     command: "cargo test -p gpui-admin-core mutation::minimal && cargo test -p gpui-admin-ui form::"
     exists: true
   - name: test
-    label: "GA-C dock round-trip"
+    label: GA-C dock round-trip
     command: "cargo test -p gpui-admin-ui shell::roundtrip"
     exists: true
   - name: other
-    label: "GA-C005 spike report exists"
-    command: "test -s .constitution/spikes/SPK-GA-C005.md"
+    label: GA-C005 spike report exists
+    command: test -s .constitution/spikes/SPK-GA-C005.md
     exists: true
   - name: test
-    label: "GA-D replica store"
+    label: GA-D replica store
     command: "cargo test -p gpui-admin-core replica::store"
     exists: true
   - name: test
-    label: "GA-D query entry"
+    label: GA-D query entry
     command: "cargo test -p gpui-admin-core replica::entry"
     exists: true
   - name: test
-    label: "GA-D mutation lifecycle"
+    label: GA-D mutation lifecycle
     command: "cargo test -p gpui-admin-core mutation::"
     exists: true
   - name: test
-    label: "GA-D invalidation"
+    label: GA-D invalidation
     command: "cargo test -p gpui-admin-core replica::invalidation"
     exists: true
   - name: test
-    label: "GA-D freshness"
+    label: GA-D freshness
     command: "cargo test -p gpui-admin-core replica::freshness"
     exists: true
   - name: test
-    label: "GA-D change feed"
+    label: GA-D change feed
     command: "cargo test -p gpui-admin-core replica::feed"
     exists: true
   - name: test
-    label: "GA-D interleavings"
-    command: "cargo test -p gpui-admin-core --test interleavings"
+    label: GA-D interleavings
+    command: cargo test -p gpui-admin-core --test interleavings
     exists: true
   - name: test
-    label: "GA-E001 snapshot goldens"
-    command: "cargo insta test -p gpui-admin-cli snapshot"
+    label: GA-E001 snapshot goldens
+    command: cargo insta test -p gpui-admin-cli snapshot
     exists: true
   - name: test
-    label: "GA-E002 CLI command tree"
+    label: GA-E002 CLI command tree
     command: "cargo test -p gpui-admin-cli cli::tree"
     exists: true
   - name: probe
-    label: "GA-E003 showcase up and seeded read"
+    label: GA-E003 showcase up and seeded read
     command: "cargo run -p gpui-admin-cli -- showcase up && curl -sf localhost:3000/users?limit=1"
     exists: true
   - name: test
-    label: "GA-E004 postgres introspect"
+    label: GA-E004 postgres introspect
     command: "cargo test -p gpui-admin-cli introspect::postgres"
     exists: true
   - name: test
-    label: "GA-E005 OpenAPI introspect"
+    label: GA-E005 OpenAPI introspect
     command: "cargo test -p gpui-admin-cli introspect::openapi"
     exists: true
   - name: test
-    label: "GA-E frontend equivalence"
-    command: "cargo test -p gpui-admin-cli --test equivalence"
+    label: GA-E frontend equivalence
+    command: cargo test -p gpui-admin-cli --test equivalence
     exists: true
   - name: docs
-    label: "GA-R001 builder tests and rustdoc"
+    label: GA-R001 builder tests and rustdoc
     command: "cargo test -p gpui-admin-core resource:: && cargo doc -p gpui-admin-core --no-deps"
     exists: true
   - name: test
-    label: "GA-F002 derivation"
+    label: GA-F002 derivation
     command: "cargo test -p gpui-admin-macros && cargo test -p gpui-admin-core derived::"
     exists: true
   - name: test
-    label: "GA-F003 drift UI test"
-    command: "cargo test -p gpui-admin-macros --test ui"
+    label: GA-F003 drift UI test
+    command: cargo test -p gpui-admin-macros --test ui
     exists: true
   - name: test
-    label: "GA-Q001 scaffolder goldens"
+    label: GA-Q001 scaffolder goldens
     command: "cargo insta test -p gpui-admin-cli scaffold && cargo test -p gpui-admin-cli --test scaffold_compiles"
     exists: true
   - name: test
-    label: "GA-F005 check command"
+    label: GA-F005 check command
     command: "cargo test -p gpui-admin-cli cmd::check"
     exists: true
   - name: other
-    label: "GA-F006 spike report exists"
-    command: "test -s .constitution/spikes/SPK-GA-F006.md"
+    label: GA-F006 spike report exists
+    command: test -s .constitution/spikes/SPK-GA-F006.md
     exists: true
   - name: test
-    label: "GA-F007 boot assertions"
+    label: GA-F007 boot assertions
     command: "cargo test -p gpui-admin-core registry::assert"
     exists: true
 layout:
   - path: Cargo.toml
     purpose: "Workspace root: members, [workspace.dependencies] (EPIC-P adds the uuid, time, and rust_decimal baseline), [workspace.lints], shared metadata."
   - path: Cargo.lock
-    purpose: "Committed lockfile. Compatibility Policy section 2 and hermetic builds."
+    purpose: Committed lockfile. Compatibility Policy section 2 and hermetic builds.
   - path: rust-toolchain.toml
     purpose: "Rust 1.95.0 plus rustfmt, clippy, and rust-analyzer. Source of truth for non-Nix contributors."
   - path: LICENSE-MIT
-    purpose: "MIT license text. Apache-2.0 was removed in v0.1.1."
+    purpose: MIT license text. Apache-2.0 was removed in v0.1.1.
   - path: README.md
     purpose: "Identity, quickstart, and the pre-1.0 breaking-change policy."
   - path: crates
-    purpose: "Workspace member crates."
+    purpose: Workspace member crates.
   - path: crates/gpui-admin
     purpose: "Facade: prelude re-exports of core, ui, and macros. What Adopters cargo add."
   - path: crates/gpui-admin-core
     purpose: "R1 Provider Gateway, R2 Replica, R3 Mutation Coordinator."
   - path: crates/gpui-admin-core/src
-    purpose: "Core library sources."
+    purpose: Core library sources.
   - path: crates/gpui-admin-core/src/provider
     purpose: "Contract traits, error taxonomy, capabilities, and the reqwest HttpClient adapter on its own tokio thread. Module root is mod.rs (tech-spec/contracts/provider.md). Object Store port is object_store.rs (tech-spec/contracts/object_store.md)."
-    exists: false
   - path: crates/gpui-admin-core/src/replica
     purpose: "Record store, query entries, overlay, and invalidation."
-    exists: false
   - path: crates/gpui-admin-core/src/mutation
     purpose: "Staged changes, undo window, per-Record FIFO, and settlement (R3)."
-    exists: false
   - path: crates/gpui-admin-core/src/registry
     purpose: "R4 airlocks, warmth, and boot assertions. Deep-link grammar (tech-spec/contracts/deep_link.md) is implemented here. Epic G is deferred and has no ticket."
-    exists: false
   - path: crates/gpui-admin-core/src/resource
     purpose: "Typed builder authoring surface. Planned module root is mod.rs; the shape is tech-spec/contracts/resource_builder.md."
-    exists: false
   - path: crates/gpui-admin-core/src/session
-    purpose: "R7 auth surface and none-mode."
+    purpose: R7 auth surface and none-mode.
     exists: false
   - path: crates/gpui-admin-core/src/diag
-    purpose: "R8 introspection traits and tracing helpers."
+    purpose: R8 introspection traits and tracing helpers.
     exists: false
   - path: crates/gpui-admin-core/tests
     purpose: "Headless gpui::test state-machine suites."
     exists: false
   - path: crates/gpui-admin-macros
-    purpose: "B4 derivation proc-macros. They consume the committed schema.rs."
+    purpose: B4 derivation proc-macros. They consume the committed schema.rs.
   - path: crates/gpui-admin-cli
-    purpose: "B1 and B3. Binary name gpui-admin (ADR-007)."
+    purpose: B1 and B3. Binary name gpui-admin (ADR-007).
   - path: crates/gpui-admin-cli/src
     purpose: "CLI sources: introspect, snapshot, and scaffold."
   - path: crates/gpui-admin-cli/src/introspect
-    purpose: "postgres catalog frontend and openapi document frontend."
-    exists: false
+    purpose: postgres catalog frontend and openapi document frontend.
   - path: crates/gpui-admin-cli/src/snapshot
-    purpose: "Neutral schema.rs emission. emit.rs writes the format-2 exemplar kept in tech-spec/data-models/schema-snapshot.md."
-    exists: false
+    purpose: Neutral schema.rs emission. emit.rs writes the format-2 exemplar kept in tech-spec/data-models/schema-snapshot.md.
   - path: crates/gpui-admin-cli/src/scaffold
-    purpose: "Builder-code emission via prettyplease."
-    exists: false
+    purpose: Builder-code emission via prettyplease.
   - path: crates/gpui-admin-ui
     purpose: "R5 shell (dock, follow, feedback), R6 views and forms, R8 diagnostics panel, R9 layout store."
   - path: crates/gpui-admin-ui/workspace-layout.schema.json
-    purpose: "JSON Schema 2020-12 envelope the R9 layout store reads (ADR-010). Companion rules are tech-spec/data-models/workspace-layout.md."
+    purpose: JSON Schema 2020-12 envelope the R9 layout store reads (ADR-010). Companion rules are tech-spec/data-models/workspace-layout.md.
     exists: true
   - path: crates/gpui-admin-conformance
     purpose: "C1 harness: obligations, scripted backend, and fixtures."
   - path: crates/gpui-admin-provider-supabase
     purpose: "PostgREST transport (Range-header windows at P0, Realtime feed at P1). Consumes only public contracts."
   - path: examples
-    purpose: "Example applications."
-    exists: false
+    purpose: Example applications.
   - path: examples/showcase
     purpose: "CAP-1001 app: composition of the workspace crates."
-    exists: false
   - path: backends
-    purpose: "Repo-contained backend fixtures."
+    purpose: Repo-contained backend fixtures.
     exists: true
   - path: backends/showcase
     purpose: "compose.yaml for PostgreSQL 17, PostgREST 13, and MinIO (ADR-008 as amended). GA-E003 adds compose.yaml. The seed DDL is backends/showcase/init/showcase-backend.sql."
     exists: true
   - path: backends/showcase/init
-    purpose: "PostgreSQL init directory. showcase-backend.sql is the normative seed GA-E003 applies."
+    purpose: PostgreSQL init directory. showcase-backend.sql is the normative seed GA-E003 applies.
     exists: true
   - path: docs
-    purpose: "getting-started (CAP-1002 30-minute path) and provider-authoring."
+    purpose: getting-started (CAP-1002 30-minute path) and provider-authoring.
     exists: false
   - path: ".github/workflows"
     purpose: "ci.yml runs fmt, clippy, build, and test. release-plz.yml is not in the tree yet."
 live_verification:
   - name: showcase-stack
     surface: http
-    launch: "cargo run -p gpui-admin-cli -- showcase up"
+    launch: cargo run -p gpui-admin-cli -- showcase up
     doctor: "curl -sf localhost:3000/users?limit=1"
     drive: "curl -sf localhost:3000/users?limit=1"
     drive_kind: command
     evidence:
       kind: http_response
       ref: "http://localhost:3000/users?limit=1"
-    cleanup: "cargo run -p gpui-admin-cli -- showcase down"
+    cleanup: cargo run -p gpui-admin-cli -- showcase down
     exists: false
     owner: GA-E003
   - name: tracer-window
     surface: native
-    launch: "cargo run -p showcase --features tracer"
+    launch: cargo run -p showcase --features tracer
     doctor: "pgrep -f 'showcase --features tracer'"
     drive: "Scroll an unloaded region of the tracer list. Quit and relaunch. Confirm placeholder rows, then real rows, and a restored dock."
     drive_kind: manual

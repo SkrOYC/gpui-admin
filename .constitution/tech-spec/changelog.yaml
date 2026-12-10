@@ -1,4 +1,18 @@
 entries:
+  - version: v0.3.7
+    date: 2026-12-10
+    changed:
+      - "guidelines.md: layout crates/gpui-admin-core/src/provider now exists"
+      - "guidelines.md: layout crates/gpui-admin-core/src/replica now exists"
+      - "guidelines.md: layout crates/gpui-admin-core/src/mutation now exists"
+      - "guidelines.md: layout crates/gpui-admin-core/src/registry now exists"
+      - "guidelines.md: layout crates/gpui-admin-core/src/resource now exists"
+      - "guidelines.md: layout crates/gpui-admin-cli/src/introspect now exists"
+      - "guidelines.md: layout crates/gpui-admin-cli/src/snapshot now exists"
+      - "guidelines.md: layout crates/gpui-admin-cli/src/scaffold now exists"
+      - "guidelines.md: layout examples now exists"
+      - "guidelines.md: layout examples/showcase now exists"
+    by: derive
   - version: v0.3.6
     date: 2026-12-10
     by: reconcile
