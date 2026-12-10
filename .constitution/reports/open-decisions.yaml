@@ -5,25 +5,25 @@ decisions:
       - prd/out-of-scope/audit-log.md
       - prd/out-of-scope/record-revisions.md
     options:
-      - name: "Keep both rejected until a future judgment"
+      - name: Keep both rejected until a future judgment
         pros:
           - "Matches the v1 ruling: both stay out of scope, with explicit out-of-scope records already written."
-          - "Avoids backend cooperation beyond elementary reads and writes."
+          - Avoids backend cooperation beyond elementary reads and writes.
         cons:
           - "Compliance-driven adopters, including the air-gapped audience that values audit trails, stay unserved until a later judgment."
-      - name: "Reconsider as declared Capabilities when the triggers are met"
+      - name: Reconsider as declared Capabilities when the triggers are met
         pros:
-          - "A later Stage 1 Evolution pass can weigh compliance-driven adopter demand and a Backend willing to expose revision and audit surfaces."
+          - A later Stage 1 Evolution pass can weigh compliance-driven adopter demand and a Backend willing to expose revision and audit surfaces.
           - "If adopted, both arrive only as declared Capabilities, never as client-simulated truth."
         cons:
-          - "Neither feature can enter planning until that Stage 1 pass reverses the out-of-scope decisions."
-          - "Both demand backend cooperation far beyond elementary reads and writes."
-    recommendation: "Keep both rejected until a future judgment"
+          - Neither feature can enter planning until that Stage 1 pass reverses the out-of-scope decisions.
+          - Both demand backend cooperation far beyond elementary reads and writes.
+    recommendation: Keep both rejected until a future judgment
     closure: ruling
     ruler: Operator
-    waiting_on: "A future operator judgment weighing compliance-driven adopter demand and a cooperating Backend that exposes revision and audit surfaces as Capabilities."
+    waiting_on: A future operator judgment weighing compliance-driven adopter demand and a cooperating Backend that exposes revision and audit surfaces as Capabilities.
     interim:
-      assumption: "Both audit log and record revisions stay rejected for v1. The out-of-scope records stand until the operator judges them again."
+      assumption: Both audit log and record revisions stay rejected for v1. The out-of-scope records stand until the operator judges them again.
       applied_by:
         - prd/out-of-scope/audit-log.md
         - prd/out-of-scope/record-revisions.md
@@ -39,13 +39,13 @@ decisions:
       - architecture/flows/flow-mutation-lifecycle.md
       - prd/out-of-scope/record-locking.md
     options:
-      - name: "Warning plus conditional updates only"
+      - name: Warning plus conditional updates only
         pros:
           - "Keeps the current design: mid-edit drift warning (CAP-023) and ConditionalUpdate (CAP-026)."
           - "Advisory locking was evaluated and rejected for now, so v1 does not take on lock semantics."
         cons:
-          - "Concurrent editors can still overwrite when the Backend lacks conditional updates. The warning does not block the edit."
-      - name: "Advisory locking as a Capability"
+          - Concurrent editors can still overwrite when the Backend lacks conditional updates. The warning does not block the edit.
+      - name: Advisory locking as a Capability
         pros:
           - "A cooperating Backend can expose advisory locks as an opt-in Capability (the source's option b)."
         cons:
@@ -56,13 +56,13 @@ decisions:
           - "Escalates the drift warning to a field-level diff with merge, reload, and discard choices (the source's option c)."
         cons:
           - "Must compose with, not replace, the existing warning and conditional updates."
-          - "Needs its own Stage 1 through Stage 4 pass."
-    recommendation: "Warning plus conditional updates only"
+          - Needs its own Stage 1 through Stage 4 pass.
+    recommendation: Warning plus conditional updates only
     closure: ruling
     ruler: Operator
-    waiting_on: "Operator revisit once the v1 design has stabilized."
+    waiting_on: Operator revisit once the v1 design has stabilized.
     interim:
-      assumption: "v1 stays at the mid-edit drift warning plus ConditionalUpdate. Advisory locking stays rejected. Any later direction composes with that pair and does not replace it."
+      assumption: v1 stays at the mid-edit drift warning plus ConditionalUpdate. Advisory locking stays rejected. Any later direction composes with that pair and does not replace it.
       applied_by:
         - prd/out-of-scope/record-locking.md
         - architecture/flows/flow-mutation-lifecycle.md

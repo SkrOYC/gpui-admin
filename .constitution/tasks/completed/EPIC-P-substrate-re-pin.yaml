@@ -1,5 +1,5 @@
 id: P
-name: Substrate re-pin, dependency baseline, and workspace skeleton
+name: "Substrate re-pin, dependency baseline, and workspace skeleton"
 kind: foundation
 priority: 1
 capabilities: []
@@ -54,7 +54,7 @@ estimated_diff_lines: 1250
 estimate_source: planned
 tickets:
   - id: GA-P001
-    title: Substrate re-pin, dependency baseline, and workspace skeleton
+    title: "Substrate re-pin, dependency baseline, and workspace skeleton"
     type: Chore
     effort: 5
     depends_on: []
@@ -103,7 +103,7 @@ tickets:
         - examples/showcase/src/main.rs
         - crates/gpui-admin-cli/tests/scaffold_compiles.rs
     verification:
-      command: "cargo test --workspace --locked"
+      command: cargo test --workspace --locked
       expected: exit 0
     stop_conditions:
       - "STOP if the frozen revs cannot satisfy either integration seam (windowed table, dock persistence); record findings and trigger an ADR-011 revision instead of patching."
@@ -115,21 +115,21 @@ tickets:
         Given the workspace manifests declaring dual-location substrate dependencies
         When cargo tests the workspace with the committed lockfile
         Then every family member resolves from its frozen rev and the run exits 0
-
+        
         Given the registry-resolution CI lane
         When it runs against the same sources ignoring git locations
         Then the outcome (pass/fail + missing-release list) is recorded in the PR description
-
+        
         Given the HttpClient source verdict
         When the re-pin PR merges
         Then ADR-003 carries the decision and the conformance suite targets that source
-
+        
         Given the workspace member examples/showcase and the committed lockfile
         When cargo tests the workspace from that lockfile
         Then the showcase package resolves
         And uuid is 1.23.4, time is 0.3.55, and rust_decimal is 1.43.0
         And the lockfile lists no third-party package outside the probe set named in the description
-
+        
         Given the crate roots this ticket writes
         When the workspace tests compile
         Then each declared top-level module is an empty module file and the crates compile
@@ -137,16 +137,12 @@ tickets:
     certainty: assumed
     status: done
     deviations:
-      - files:
-          - devenv.nix
-          - devenv.yaml
-          - devenv.lock
+      - files: [devenv.nix, devenv.yaml, devenv.lock]
         justification: "The refrozen substrate (gpui-pre 0.3.16) needs Rust 1.100.0, and stack.yaml requires devenv.nix to agree with rust-toolchain.toml and ci.yml, so the toolchain mirrors and the rust-overlay lock input moved with rust-toolchain.toml."
-      - files:
-          - examples/showcase/Cargo.toml
+      - files: [examples/showcase/Cargo.toml]
         justification: "Besides the listed dependencies, showcase depends on gpui_platform (gpui-pre-platform 0.3.16): the pinned GPUI opens a real Application only through gpui_platform::application(), which the EPIC-C tracer window needs, and only this ticket edits manifests."
       - files:
-          - .constitution/tech-spec/adrs/ADR-003-provider-async-fn-httpclient.md
+          - ".constitution/tech-spec/adrs/ADR-003-provider-async-fn-httpclient.md"
         justification: "The ticket description and acceptance require ADR-003 to carry the HttpClient verdict; the epic's tech_spec_patchable list omitted the file."
 closeout:
   tickets_completed: [GA-P001]
@@ -171,7 +167,7 @@ closeout:
       text: "ADR-003 carries the HttpClient verdict: gpui-pre-http-client 0.3.16 consumed as gpui_http_client; the Provider contract path is unchanged."
     - directory: tech-spec
       type: added
-      text: "CI rejects git dependencies without a 40-hex rev and runs the informational registry-resolution lane (ADR-011 publish-gate prerequisite)."
+      text: CI rejects git dependencies without a 40-hex rev and runs the informational registry-resolution lane (ADR-011 publish-gate prerequisite).
   candidate_terms: []
   routed_upstream:
     - stage: architecture
@@ -185,3 +181,14 @@ closeout:
       paths: [Cargo.toml]
       commit: b11c681
   settled: []
+  actuals:
+    diff_lines: 8375
+    files_touched: 142
+    milestones: 2
+    review_rounds: 0
+    per_ticket:
+      - id: GA-P001
+        diff_lines: 8375
+        review_rounds: 0
+    merged_commit: 79bc59e
+    measured_at: 2026-12-10

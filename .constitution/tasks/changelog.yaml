@@ -1,4 +1,14 @@
 entries:
+  - version: v0.4.3
+    date: 2026-12-10
+    changed:
+      - "EPIC-P Substrate re-pin, dependency baseline, and workspace skeleton archived: 1 tickets, 5 points, 8375 diff lines, 0 review rounds"
+    by: reconcile
+    fast_lane_through: 79bc59e66e2747c83c1e286154d6e415f50f4af1
+    upstream:
+      prd: v0.2.2
+      architecture: v0.2.4
+      tech-spec: v0.3.6
   - version: v0.4.2
     date: 2026-12-10
     fixed:
