@@ -4,6 +4,7 @@ entries:
     changed:
       - "stack.yaml: thiserror 2.0.18 -> 2.0.21, syn 2.0.118 -> 2.0.119, and dirs 6.0.0 -> 7.0.0. derive cannot pick these because the lockfile holds several versions of each (thiserror 1.0.69 and 2.0.21; syn 2.0.119 and 3.0.10; dirs 5.0.1, 6.0.0, and 7.0.0); the pins name the versions the workspace depends on directly. Justifications updated to the current transitive sets, and the syn row records why the direct pin stays on 2.x."
       - "guidelines.md: the scalar-baseline paragraph keeps the uuid 1.23.4 manifest requirement and notes the 1.29.3 the dependency refresh locked; the 2026-12-10 verification note keeps its original uuid 1.23.4 reading and adds the refreshed one."
+      - "stack.yaml: the uuid justification and the compatibility-policy scalar baseline call 1.23.4 the manifest requirement and 1.29.3 the locked version, instead of claiming the lock holds 1.23.4; the time and rust_decimal justifications quote the refreshed serde_core 1.0.230, serde 1.0.230, and arrayvec 0.7.9. guidelines.md: the scalar-baseline paragraph records that Cargo.lock already locks time 0.3.55 and rust_decimal 1.43.0, which EPIC-P added, and that uuid was a transitive lock entry before EPIC-P declared it."
     upstream:
       prd: v0.2.3
       architecture: v0.2.5
