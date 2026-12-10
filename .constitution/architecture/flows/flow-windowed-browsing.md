@@ -1,10 +1,10 @@
 ---
 job: JOB-03
-capabilities: [CAP-006, CAP-007, CAP-008, CAP-009, CAP-010, CAP-012, CAP-013, CAP-014, CAP-021, CAP-030, CAP-031, CAP-032, CAP-033, CAP-035, CAP-036, CAP-037, CAP-038, CAP-039, CAP-040]
+capabilities: [CAP-006, CAP-007, CAP-008, CAP-009, CAP-010, CAP-012, CAP-013, CAP-014, CAP-021, CAP-030, CAP-031, CAP-032, CAP-033, CAP-035, CAP-036, CAP-037, CAP-038, CAP-039, CAP-040, CAP-041, CAP-064]
 boundaries: [BND-06, BND-08, BND-10, BND-11, BND-12, BND-15]
 view: sequence
 certainty: assumed
-assumption: "Not yet exercised through a real interface. Realign ruling 2026-12-09 (reports/2026-12-09-interview-realign.md, Theme C) makes this the whole JOB-03 story. Chapter files removed in this patch, with each capability, boundary, and failure path kept as a named section: flow-degraded-connectivity, flow-filter-sort-search, flow-relations, flow-master-detail-follow, flow-workspace-persistence, and flow-deep-link. CAP-021 (legacy CAP-304) stays in the degraded chapter and is also on flow-mutation-lifecycle. CAP-031 (legacy CAP-402) stays cited here; its jobs list is JOB-02. CAP-038 also serves JOB-05; edit protection is a beat of the master-detail chapter."
+assumption: "Not yet exercised through a real interface. Realign ruling 2026-12-09 (reports/2026-12-09-interview-realign.md, Theme C) makes this the whole JOB-03 story. Chapter files removed in this patch, with each capability, boundary, and failure path kept as a named section: flow-degraded-connectivity, flow-filter-sort-search, flow-relations, flow-master-detail-follow, flow-workspace-persistence, and flow-deep-link. CAP-021 (legacy CAP-304) stays in the degraded chapter and is also on flow-mutation-lifecycle. CAP-031 (legacy CAP-402) stays cited here; its jobs list is JOB-02. CAP-038 also serves JOB-05; edit protection is a beat of the master-detail chapter. Evolution 2026-12-10 (reports/2026-12-10-interview-tasks.md): CAP-041 (P0 sidebar) opens the windowed-list chapter, CAP-064 (Connectivity State) joins the degraded chapter, and CAP-035 drops floating (CAP-062, P2)."
 ---
 # Flow: Windowed Browsing (List & Show)
 
@@ -18,7 +18,7 @@ Meters that shape the story: frame-rate scrolling at the 10M-record envelope (NF
 
 ## Chapter: Windowed list and show
 
-**Capabilities:** CAP-006 (legacy CAP-201, fluid Lists at any collection size), CAP-009 (legacy CAP-204, Show View), CAP-010 (legacy CAP-205, per-Record fault containment). Supports NFC-01 and NFC-20.
+**Capabilities:** CAP-041 (declaration-driven sidebar; the Operator opens a Resource List from its entry), CAP-006 (legacy CAP-201, fluid Lists at any collection size), CAP-009 (legacy CAP-204, Show View), CAP-010 (legacy CAP-205, per-Record fault containment). Supports NFC-01 and NFC-20.
 
 **Boundaries:** BND-11 (R5 Workspace Shell), BND-10 (R4 Registry), BND-12 (R6 View & Form Engine), BND-08 (R2 Resource Replica), BND-06 (R1 Provider Gateway).
 
@@ -36,7 +36,8 @@ sequenceDiagram
     participant R1 as R1 Provider Gateway
     participant BE as Backend
 
-    O->>R5: open List panel for a Resource
+    O->>R5: choose a Resource in the sidebar (CAP-041;<br/>entries and sections come from declarations)
+    R5->>R5: open List panel for that Resource
     R5->>R4: resolve Resource handler
     R4->>R4: warm Replica if cold (owning handle held)
     R4-->>R5: concrete handler
@@ -222,7 +223,7 @@ Closing the source List drops the observation. The follower freezes on the last 
 
 ## Chapter: Workspace arrangement and restoration
 
-**Capabilities:** CAP-035 (legacy CAP-501, split, tab, and float Panels), CAP-036 (legacy CAP-502, the layout persists locally and restores intact). Supports NFC-22. Implements the total-restoration rule (RSK-08).
+**Capabilities:** CAP-035 (legacy CAP-501, split, tab, edge-dock, and maximize Panels; free floating is the P2 CAP-062), CAP-036 (legacy CAP-502, the layout persists locally and restores intact). Supports NFC-22. Implements the total-restoration rule (RSK-08).
 
 **Boundaries:** BND-11, BND-15 (R9 Local State Store), BND-10, BND-12.
 
@@ -238,7 +239,7 @@ sequenceDiagram
     participant R4 as R4 Registry
     participant R6 as R6 View & Form Engine
 
-    O->>R5: split / tab / float Panels (CAP-501)
+    O->>R5: split / tab / edge-dock / maximize Panels (CAP-035)
     R5->>R5: update panel tree
     R5->>R9: persist layout (debounced; local file I/O)
     Note over R9: layout only — never Backend data,<br/>never credentials, never shareable state
@@ -309,7 +310,7 @@ An unknown resource string mounts a clear "not found" panel. Link rot is reporte
 
 ## Chapter: Degraded connectivity and recovery
 
-**Capabilities:** CAP-006 (legacy CAP-201, warm Lists stay browsable) and CAP-021 (legacy CAP-304, a failed save preserves input). Unhappy-path companion to those capabilities and to NFC-23. Implements the session-decided degraded mode and the reconnect rule from `resilience.md`. The product boundary is `out-of-scope/offline-first.md`: graceful interruption, and no durable offline queue. CAP-021's jobs list is JOB-05. The fail-fast beat stays inside this unhappy path, and the mutation flow tells the same preservation once a dispatch has been attempted.
+**Capabilities:** CAP-064 (persistent Connectivity State indicator per Backend; loaded Records marked stale; Pending Changes stay honest), CAP-006 (legacy CAP-201, warm Lists stay browsable), and CAP-021 (legacy CAP-304, a failed save preserves input). Unhappy-path companion to those capabilities and to NFC-23. Implements the session-decided degraded mode and the reconnect rule from `resilience.md`. The product boundary is `out-of-scope/offline-first.md`: graceful interruption, and no durable offline queue. CAP-021's jobs list is JOB-05. The fail-fast beat stays inside this unhappy path, and the mutation flow tells the same preservation once a dispatch has been attempted.
 
 **Boundaries:** BND-06, BND-08, BND-11, BND-12.
 
@@ -343,7 +344,7 @@ sequenceDiagram
 
 ### Failure path — degraded connectivity
 
-The gateway moves connectivity from healthy to degraded to unreachable and tells the shell. The shell shows a persistent, honest, non-modal banner. Warm data stays fully browsable with a staleness indication. A failed window region renders a placeholder with retry. A save attempted while unreachable fails fast into a preserved-input retry state. Retry is an Operator act. There is no durable offline queue. On restore, a global staleness pass assumes every change was missed, the same rule as a change-feed reconnect. Observed queries refetch, stale rows are served while the refresh runs, the banner clears, and panels converge to Backend truth without a manual refresh (NFC-23).
+The gateway moves connectivity from healthy to degraded to unreachable and tells the shell. The shell shows a persistent, honest, non-modal Connectivity State indicator for that Backend (CAP-064); with several Provider Bindings, only the Panels bound to the affected Backend are marked. Warm data stays fully browsable with a staleness indication. A failed window region renders a placeholder with retry. A save attempted while unreachable fails fast into a preserved-input retry state. Retry is an Operator act. There is no durable offline queue. On restore, a global staleness pass assumes every change was missed, the same rule as a change-feed reconnect. Observed queries refetch, stale rows are served while the refresh runs, the banner clears, and panels converge to Backend truth without a manual refresh (NFC-23).
 
 ## Failure paths
 

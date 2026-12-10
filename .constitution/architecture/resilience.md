@@ -8,7 +8,7 @@
 
 ## Failure Handling
 
-**Error taxonomy (normalized at R1, consumed everywhere):** unauthenticated · forbidden · not-found · unsupported-query (a Filter/Search construct this Provider cannot translate — rejected loudly, never dropped) · field-validation (carries per-Field detail) · conflict · transport (retryable flag) · provider-internal. Views never see raw transport failures.
+**Error taxonomy (normalized at R1, consumed everywhere):** one layered taxonomy (ruling 2026-12-10, `reports/2026-12-10-interview-tasks.md`). Any operation can fail as unauthenticated · forbidden · not-found · unsupported-query (a Filter/Search construct this Provider cannot translate — rejected loudly, never dropped) · transport (retryable flag; a write is never retried automatically) · provider-internal. A write can also fail as field-validation (each entry names a typed Field of the Resource, so a Backend rule lands on the exact Field, CAP-022) or conflict. Views never see raw transport failures.
 
 **Reads (windows, records, refetches):**
 - Per-request timeout; bounded automatic retries with backoff for retryable transport errors — reads are idempotent by contract.
@@ -25,7 +25,7 @@
 
 **Drafts (local only):** unsaved form input persists to R9, never crosses any Gateway, and restores verbatim alongside the mid-edit drift warning so stale Drafts cannot silently masquerade as current truth (CAP-309).
 
-**Connectivity state machine (owned by R1, surfaced by R5):**
+**Connectivity state machine (owned by R1, surfaced by R5 as the per-Backend Connectivity State indicator, CAP-064, P0):**
 - `healthy` → normal operation.
 - `degraded` (intermittent failures) → reads serve warm data with staleness indication; background refetch continues with backoff.
 - `unreachable` → warm data remains fully browsable with a persistent status banner; mutation attempts fail fast into preserved-input state; no durable offline queue (per PRD `out-of-scope/offline-first.md`).

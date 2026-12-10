@@ -1,4 +1,16 @@
 entries:
+  - version: v0.3.0
+    date: 2026-12-10
+    added:
+      - "flow-windowed-browsing realizes the new P0 capabilities: CAP-041 opens the windowed-list chapter (the Operator opens a List from the declaration-driven sidebar), and CAP-064 joins the degraded-connectivity chapter as the per-Backend Connectivity State indicator."
+    changed:
+      - "Evolution pass over prd v0.3.0 from the Stage 4 interview (reports/2026-12-10-interview-tasks.md)."
+      - "Panel arrangement is split, tab, edge-dock, and maximize; free floating is the P2 CAP-062 (R20). Updated in BND-11, containers.md, and flow-windowed-browsing."
+      - "BND-06 assumes no particular transport, because the first first-party Provider speaks to its database directly (R8). The error taxonomy is one layered taxonomy: six categories any operation raises, plus field-validation and conflict, which only writes raise. This matches the code (operator ruling in this pass). Updated in BND-06 and resilience.md."
+      - "Certainty: BND-01, 02, 03, 04, 05, and 08 settled by repository evidence at 92e8960 (R14). The other nine boundaries now state their current code mapping and what remains unbuilt, in place of the old not-yet-mapped note."
+    upstream:
+      prd: v0.3.0
+    by: stage
   - version: v0.2.5
     date: 2026-12-10
     changed:
