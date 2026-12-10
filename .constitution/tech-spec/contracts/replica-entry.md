@@ -2,7 +2,7 @@
 
 Pinned contract for `crates/gpui-admin-core/src/replica/entry.rs`. This is an entity list under ADR-005, not a new decision (`reports/2026-12-09-interview-realign.md`, D-Q1). No raw artifact is copied here.
 
-GA-C001 creates the file. Stage 4 renames that ticket to GA-M001. The sidecar names GA-C001 as `owner` because that ticket's scope is the brace string `crates/gpui-admin-core/src/replica/{mod.rs,entry.rs}`, and the creator check is a path prefix, which does not treat the brace as covering `entry.rs`. Wave 4 runs the tracer shell and Epic D against this surface. Epic D may extend the file. Epic D may not break the entities below. A break is a contract change under the existing compatibility policy.
+GA-M001 creates the file. Its scope.in names `crates/gpui-admin-core/src/replica/entry.rs` literally, so the creator check is that path and this sidecar sets no `owner`. Wave 4 runs the tracer shell and Epic D against this surface. Epic D may extend the file. Epic D may not break the entities below. A break is a contract change under the existing compatibility policy.
 
 The mutation coordinator (`mutation/mod.rs`) is not this pin. Generation counters, range-set internals, overlay, totals, cursor continuation, the memoized joined view, and per-frame coalescing are Epic D extensions. They must preserve the five entities.
 

@@ -1,6 +1,6 @@
 # Typed builder surface — planned shape
 
-Normative signatures for `crates/gpui-admin-core/src/resource/mod.rs` (GA-F001). The block below is that planned shape, verbatim. It is not built yet.
+Normative signatures for `crates/gpui-admin-core/src/resource/mod.rs` (GA-R001). The block below is that planned shape, verbatim. It is not built yet.
 
 ```rust
 //! NORMATIVE CONTRACT — Typed builder authoring surface (ADR-002).

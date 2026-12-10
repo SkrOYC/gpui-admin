@@ -37,7 +37,7 @@ verification_commands:
     command: "gh repo view --json visibility,defaultBranchRef && gh api repos/{owner}/{repo}/branches/master/protection"
     exists: true
   - name: other
-    label: "GA-B001 workspace build and test"
+    label: "GA-P001 workspace build and test"
     command: "cargo build --workspace && cargo test --workspace"
     exists: true
   - name: test
@@ -53,7 +53,7 @@ verification_commands:
     command: "cargo test -p gpui-admin-core provider:: && cargo doc -p gpui-admin-core --no-deps"
     exists: true
   - name: test
-    label: "GA-B HttpClient adapter tests"
+    label: "GA-H001 HttpClient adapter tests"
     command: "cargo test -p gpui-admin-core http::"
     exists: true
   - name: test
@@ -65,7 +65,7 @@ verification_commands:
     command: "cargo test -p gpui-admin-conformance mock_passes_conformance"
     exists: true
   - name: test
-    label: "GA-C minimal replica"
+    label: "GA-M001 minimal replica"
     command: "cargo test -p gpui-admin-core replica::minimal"
     exists: true
   - name: other
@@ -73,7 +73,7 @@ verification_commands:
     command: "cargo run -p showcase --features tracer && cargo test -p gpui-admin-ui list::"
     exists: true
   - name: test
-    label: "GA-C minimal mutation and form"
+    label: "GA-M002 minimal mutation and form"
     command: "cargo test -p gpui-admin-core mutation::minimal && cargo test -p gpui-admin-ui form::"
     exists: true
   - name: test
@@ -137,7 +137,7 @@ verification_commands:
     command: "cargo test -p gpui-admin-cli --test equivalence"
     exists: true
   - name: docs
-    label: "GA-F001 builder tests and rustdoc"
+    label: "GA-R001 builder tests and rustdoc"
     command: "cargo test -p gpui-admin-core resource:: && cargo doc -p gpui-admin-core --no-deps"
     exists: true
   - name: test
@@ -149,7 +149,7 @@ verification_commands:
     command: "cargo test -p gpui-admin-macros --test ui"
     exists: true
   - name: test
-    label: "GA-F004 scaffolder goldens"
+    label: "GA-Q001 scaffolder goldens"
     command: "cargo insta test -p gpui-admin-cli scaffold && cargo test -p gpui-admin-cli --test scaffold_compiles"
     exists: true
   - name: test

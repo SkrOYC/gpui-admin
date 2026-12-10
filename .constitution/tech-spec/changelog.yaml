@@ -1,4 +1,15 @@
 entries:
+  - version: v0.3.1
+    date: 2026-12-10
+    changed:
+      - "Patch over the Stage 4 id map in tasks v0.4.0 (ruling: reports/2026-12-09-interview-realign.md, plan step 4). Live tech-spec ticket ids follow that map. Historical changelog bullets keep the ids that were current when those entries were written."
+      - "Id map applied where a live record named an old id. GA-P001 was GA-B000. GA-H001 was GA-B004. GA-M001 was GA-C001. GA-M002 was GA-C003. GA-R001 was GA-F001. GA-Q001 was GA-F004. Recipe owners GA-E003 (showcase-stack) and GA-C002 (tracer-window) are not in the map and stay. No verification command has exists false, so none carries a schema owner."
+      - "replica-entry drops owner. GA-M001 scope.in names crates/gpui-admin-core/src/replica/entry.rs literally, and scope coverage is the creator claim. The owner field had been set only because the brace glob did not cover that path under the prefix check. The assumption and companion name GA-M001 as the creator. Epic D may still extend the file and may not break the pinned entities."
+      - "resource_builder assumption and companion name GA-R001 as the creator of resource/mod.rs. No owner field: GA-R001 scope.in names that path. Guidelines verification labels now name the ticket that quotes the command: GA-P001 workspace build and test (the label said GA-B001; only GA-P001 quotes it), GA-H001 HttpClient adapter tests, GA-M001 minimal replica, GA-M002 minimal mutation and form, GA-R001 builder tests and rustdoc, GA-Q001 scaffolder goldens. Command strings are unchanged."
+    by: patch-lane
+    upstream:
+      prd: v0.2.2
+      architecture: v0.2.2
   - version: v0.3.0
     date: 2026-12-09
     added:
