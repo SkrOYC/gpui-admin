@@ -49,7 +49,7 @@ tickets:
         Given a PostgreSQL URL with sslmode=require and a server that offers TLS
         When introspect postgres runs
         Then the connection is encrypted and the Snapshot is emitted with exit 0
-
+        
         Given sslmode=require and a server without TLS
         When introspect postgres runs
         Then it exits 2 without falling back to plaintext
@@ -82,7 +82,7 @@ tickets:
         Given the same API description as JSON and as YAML
         When introspect openapi reads each one
         Then the two Snapshots are byte-identical
-
+        
         Given an https:// spec URL served with a trusted certificate
         When introspect openapi runs
         Then the Snapshot is emitted with exit 0
@@ -100,7 +100,7 @@ tickets:
       in: [".github/workflows/ci.yml"]
       out: [crates/gpui-admin-cli/tests/equivalence.rs]
     verification:
-      command: "cargo test -p gpui-admin-cli --test equivalence"
+      command: cargo test -p gpui-admin-cli --test equivalence
       expected: exit 0
     description: "Make the Linux CI showcase step required (drop continue-on-error) and fail the ubuntu lane when the live tests would skip so the ubuntu lane always runs the live postgres and equivalence halves against the showcase stack; macOS keeps exercising the API halves only, because hosted macOS runners have no Docker."
     acceptance:
@@ -119,10 +119,10 @@ closeout:
   spec_patches:
     - path: tech-spec/stack.yaml
       summary: "Recorded tokio-postgres-rustls 0.14.0, rustls 0.23.48, rustls-native-certs 0.8.4, webpki-roots 1.0.12, ureq 3.6.0, yaml-rust2 0.13.2, and rcgen 0.14.12 at exact Cargo.lock versions."
-      commit: "b4e5019"
+      commit: b4e5019
     - path: tech-spec/contracts/cli.md
       summary: "Updated introspect limits sentence to document rustls TLS for postgres, HTTPS URLs, and YAML OpenAPI input."
-      commit: "b4e5019"
+      commit: b4e5019
   changelog_entries:
     - directory: tasks
       type: added
@@ -138,33 +138,32 @@ closeout:
         - crates/gpui-admin-cli/Cargo.toml
         - crates/gpui-admin-cli/src/introspect/postgres.rs
         - crates/gpui-admin-cli/src/introspect/openapi/http.rs
-      commit: "ce4bd96"
+      commit: ce4bd96
     - summary: "YAML OpenAPI documents are parsed via yaml-rust2 (hashlink::LinkedHashMap) directly into the order-preserving Json model so JSON and YAML inputs emit byte-identical Snapshots."
       kind: pattern
       paths:
         - crates/gpui-admin-cli/src/introspect/openapi/json.rs
         - crates/gpui-admin-cli/src/introspect/openapi/mod.rs
-      commit: "ce4bd96"
+      commit: ce4bd96
     - summary: "Linux CI lane runs docker compose showcase stack without continue-on-error and fails if cargo test --nocapture emits any SKIPPED marker from live postgres or equivalence tests; macOS continues running API halves only."
       kind: convention
-      paths:
-        - ".github/workflows/ci.yml"
-      commit: "a0e2e2d"
+      paths: [".github/workflows/ci.yml"]
+      commit: a0e2e2d
   settled: []
   actuals:
-    diff_lines: 1363
-    files_touched: 10
-    milestones: 3
+    diff_lines: 1230
+    files_touched: 12
+    milestones: 2
     review_rounds: 0
     per_ticket:
       - id: GA-T001
-        diff_lines: 932
+        diff_lines: 1230
         review_rounds: 0
       - id: GA-T002
-        diff_lines: 370
+        diff_lines: 0
         review_rounds: 0
       - id: GA-T003
-        diff_lines: 19
+        diff_lines: 0
         review_rounds: 0
+    merged_commit: 146baa2
     measured_at: 2026-12-10
-    merged_commit: "b4e5019"

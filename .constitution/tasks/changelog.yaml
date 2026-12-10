@@ -1,4 +1,24 @@
 entries:
+  - version: v0.5.1
+    date: 2026-12-10
+    changed:
+      - "EPIC-H HTTP client adapter archived: 1 tickets, 3 points, 9092 diff lines, 0 review rounds"
+      - "EPIC-M Tracer core archived: 2 tickets, 10 points, 11550 diff lines, 0 review rounds"
+      - "EPIC-R Typed builder archived: 1 tickets, 8 points, 11393 diff lines, 0 review rounds"
+      - "EPIC-T CLI transport hardening archived: 3 tickets, 6 points, 1230 diff lines, 0 review rounds"
+    added:
+      - "EPIC-H delivered ReqwestHttpClient in gpui-admin-core::provider::http implementing gpui_http_client::HttpClient on a dedicated gpui-admin-http Tokio runtime thread with bounded shutdown, retryable DataError::Transport classification, and secret header/URI redaction (RSK-10)."
+      - "EPIC-M delivered the hand-written tracer User Resource/FieldIdent, the pinned replica query-entry contract in gpui-admin-core::replica (QueryKey with search identity, deduplicated window demand, immutable Arc record store installed before observer notification, per-record DriftError), parse-preserving text/enum-select fields with sparse UpdatePatch + previous baseline in gpui-admin-ui::form, the minimal MutationCoordinator (optimistic overlay, undo window, confirm/rollback) in gpui-admin-core::mutation, and the tracer edit panel in examples/showcase."
+      - "Follow-up from EPIC-M: EPIC-C will expand replica with full LWW overlay composition, invalidation, freshness, and FIFO mutation queues."
+      - "Follow-up from EPIC-M: EPIC-F will emit the normative Resource/FieldIdent shape established by examples/showcase/src/tracer/{schema,resource}.rs."
+      - "EPIC-R delivered the normative typed resource builder authoring surface in gpui-admin-core::resource (resource::<R>(), ResourceBuilder, FieldBuilder, FormBuilder, ListBuilder, Projection, FieldRule, FieldValue, Widget, typed belongs_to/has_many/many_to_many relations, and RegistrationSet validation with cross-provider UNVERIFIED markers and startup assertions)."
+      - "CLI transport hardening (GA-T001..GA-T003): rustls TLS for introspect postgres (tokio-postgres-rustls), rustls HTTPS + YAML input for introspect openapi (ureq + yaml-rust2), and required Linux live-introspection CI lane."
+    by: reconcile
+    fast_lane_through: 146baa25900929ed3bb546d766fe70b3d61b0ca3
+    upstream:
+      prd: v0.2.3
+      architecture: v0.2.5
+      tech-spec: v0.4.1
   - version: v0.5.0
     date: 2026-12-10
     added:
