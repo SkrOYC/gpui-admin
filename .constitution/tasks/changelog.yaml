@@ -1,4 +1,14 @@
 entries:
+  - version: v0.5.4
+    date: 2026-12-10
+    by: reconcile
+    fixed:
+      - "chore(deps): refresh devenv inputs and semver-compatible dependencies (ccb2477, fast lane)"
+    fast_lane_through: a28149288383285ba60eaf836c2dc829d7fcfb59
+    upstream:
+      prd: v0.2.3
+      architecture: v0.2.5
+      tech-spec: v0.4.7
   - version: v0.5.3
     date: 2026-12-10
     changed:

@@ -1,0 +1,19 @@
+date: 2026-12-10
+commit: a281492
+epics: []
+routed:
+  - stage: tasks
+    item: "fast-lane commit 87d0110 \"fix(deps): enable the X11 and Wayland backends of gpui_platform on Linux\" names ticket GA-C005; it belongs in that ticket's epic flow, and was not applied"
+    from: fast-lane
+proposed_decisions: []
+candidate_terms: []
+fast_lane:
+  - commit: ccb2477
+    subject: "chore(deps): refresh devenv inputs and semver-compatible dependencies"
+    status: applied
+    settled: []
+  - commit: 87d0110
+    subject: "fix(deps): enable the X11 and Wayland backends of gpui_platform on Linux"
+    status: routed
+    settled: []
+    reason: "names ticket GA-C005; it belongs in that ticket's epic flow"
