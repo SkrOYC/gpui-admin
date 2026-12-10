@@ -51,7 +51,11 @@ pub(crate) fn parse(text: &str) -> Result<Snapshot, String> {
         }
     };
     let info = doc.get("info");
-    let reader = Reader { doc: &doc, schemas };
+    let reader = Reader {
+        doc: &doc,
+        schemas,
+        siblings: doc.str("openapi").is_some_and(|v| v.starts_with("3.1")),
+    };
     let mut snapshot = Snapshot {
         source: Source::OpenApi {
             title: info
@@ -88,6 +92,8 @@ pub(crate) fn parse(text: &str) -> Result<Snapshot, String> {
 struct Reader<'a> {
     doc: &'a Json,
     schemas: &'a [(String, Json)],
+    /// OpenAPI 3.1 applies keywords beside `$ref`; 3.0 and Swagger 2.0 ignore them.
+    siblings: bool,
 }
 
 /// One property after `$ref` / nullable-union resolution.
@@ -168,6 +174,7 @@ impl<'a> Reader<'a> {
             _ => None,
         });
         let mut ref_name = None;
+        let ignored_siblings = schema.str("$ref").is_some() && !self.siblings;
         if let Some((name, target)) = reference.and_then(|r| self.lookup(r)) {
             ref_name = Some(name);
             schema = target;
@@ -177,12 +184,18 @@ impl<'a> Reader<'a> {
             // An untyped, unenumerated target constrains nothing, null included.
             let target_admits_null =
                 target_null || (target_ty.is_none() && target.array("enum").is_empty());
-            explicit_null = if ty.is_some() {
+            explicit_null = if ignored_siblings {
+                target_null
+            } else if ty.is_some() {
                 explicit_null && target_admits_null
             } else {
                 explicit_null || target_null
             };
-            ty = target_ty.or(ty);
+            ty = if ignored_siblings {
+                target_ty
+            } else {
+                target_ty.or(ty)
+            };
         }
         Property {
             schema,
@@ -202,7 +215,9 @@ impl<'a> Reader<'a> {
                     out.extend(self.members(target, depth + 1));
                 }
                 // 3.1 allows members beside `$ref`; the part's own keys count too.
-                out.extend(self.members(part, depth + 1));
+                if part.str("$ref").is_none() || self.siblings {
+                    out.extend(self.members(part, depth + 1));
+                }
             }
         }
         out
@@ -558,6 +573,34 @@ mod tests {
             "Widget": {"type": "object", "required": ["at"],
                        "properties": {"at": {"$ref": "#/components/schemas/Any", "type": ["string", "null"]}}}}}}"##;
         assert!(snapshot(text).resources[0].fields[0].nullable);
+    }
+
+    #[test]
+    fn openapi_3_0_ignores_reference_siblings() {
+        let text = r##"{"openapi": "3.0.3", "info": {"title": "T", "version": "1"}, "components": {"schemas": {
+            "Stamp": {"type": "string", "format": "date-time"},
+            "Base": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string", "format": "uuid"}}},
+            "Widget": {"allOf": [{"$ref": "#/components/schemas/Base",
+                                  "required": ["at"], "properties": {"label": {"type": "string"}}},
+                                 {"type": "object", "properties": {"at": {"$ref": "#/components/schemas/Stamp", "nullable": true}}}]}}}}"##;
+        let s = snapshot(text);
+        let widget = s
+            .resources
+            .iter()
+            .find(|r| r.key == "widget")
+            .unwrap_or_else(|| panic!("widget"));
+        let fields: Vec<(&str, bool, bool)> = widget
+            .fields
+            .iter()
+            .map(|f| {
+                (
+                    f.name.as_str(),
+                    f.nullable,
+                    f.inferred.contains(&Aspect::Nullable),
+                )
+            })
+            .collect();
+        assert_eq!(fields, [("id", false, false), ("at", true, true)]);
     }
 
     #[test]
