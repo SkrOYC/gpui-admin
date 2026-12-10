@@ -81,10 +81,6 @@ verification_commands:
     command: "cargo test -p gpui-admin-ui shell::roundtrip"
     exists: true
   - name: other
-    label: "GA-C005 spike report exists (pre-rename path still quoted by the epic)"
-    command: "test -s .constitution/spikes/SPK-C005.md"
-    exists: true
-  - name: other
     label: "GA-C005 spike report exists"
     command: "test -s .constitution/spikes/SPK-GA-C005.md"
     exists: true
@@ -159,10 +155,6 @@ verification_commands:
   - name: test
     label: "GA-F005 check command"
     command: "cargo test -p gpui-admin-cli cmd::check"
-    exists: true
-  - name: other
-    label: "GA-F006 spike report exists (pre-rename path still quoted by the epic)"
-    command: "test -s .constitution/spikes/SPK-F006.md"
     exists: true
   - name: other
     label: "GA-F006 spike report exists"
@@ -259,6 +251,31 @@ layout:
     exists: false
   - path: ".github/workflows"
     purpose: "ci.yml runs fmt, clippy, build, and test. release-plz.yml is not in the tree yet."
+live_verification:
+  - name: showcase-stack
+    surface: http
+    launch: "cargo run -p gpui-admin-cli -- showcase up"
+    doctor: "curl -sf localhost:3000/users?limit=1"
+    drive: "curl -sf localhost:3000/users?limit=1"
+    drive_kind: command
+    evidence:
+      kind: http_response
+      ref: "http://localhost:3000/users?limit=1"
+    cleanup: "cargo run -p gpui-admin-cli -- showcase down"
+    exists: false
+    owner: GA-E003
+  - name: tracer-window
+    surface: native
+    launch: "cargo run -p showcase --features tracer"
+    doctor: "pgrep -f 'showcase --features tracer'"
+    drive: "Scroll an unloaded region of the tracer list. Quit and relaunch. Confirm placeholder rows, then real rows, and a restored dock."
+    drive_kind: manual
+    evidence:
+      kind: screenshot
+      ref: "tracer window showing placeholder rows, then real rows, and a restored dock"
+    cleanup: "pkill -f 'showcase --features tracer'"
+    exists: false
+    owner: GA-C002
 commit_convention: "Conventional Commits, `type: subject` with an optional scope, matching the repository history (for example `docs(tech-spec): ...`). Epic branches use type/description names. An epic merges as one squash pull request (Epic A)."
 ---
 # Guidelines — Structure & Standards
@@ -322,7 +339,23 @@ The product is open source from the first release (`prd/vision.md`) and accepts 
 
 `.github/workflows/ci.yml` runs on pushes to `master` and on pull requests, for `ubuntu-latest` and `macos-latest` (NFC-40). Jobs are fmt-check, clippy `-D warnings`, build, and test, all `--locked`. The workflow is read-only and is separate from release. `release-plz` publishes the crate family and is not coupled to this workflow; `release-plz.yml` is not in the tree (GA-A003 left it out of scope, and no active ticket creates it).
 
-Contribution CI is those behavior checks. There is no coverage quota and no test-per-ticket rule. The testing expectations below are the ones the source guidelines require. The showcase probe `cargo run -p gpui-admin-cli -- showcase up && curl -sf localhost:3000/users?limit=1` is quoted because GA-E003 uses it. `cargo` and `curl` resolve, so the command is marked existing, but it does not succeed until that ticket lands the compose stack and the `showcase` verb. No separate live-verification recipe is declared while that stack is absent: the recipe would only restate a command whose runtime dependency does not exist yet. When GA-E003 lands, Stage 3 can add a recipe whose launch, doctor, drive, and cleanup are the showcase verbs.
+Contribution CI is those behavior checks. There is no coverage quota and no test-per-ticket rule. The testing expectations below are the ones the source guidelines require. The showcase probe `cargo run -p gpui-admin-cli -- showcase up && curl -sf localhost:3000/users?limit=1` stays a verification command because GA-E003 quotes it. `cargo` and `curl` resolve, so that command is marked existing. It does not succeed until GA-E003 lands the compose stack and the `showcase` verb.
+
+## Live verification
+
+`showcase-stack` and `tracer-window` are declared in the front matter. Both are `exists: false`. This pass does not add `live_probe` to any ticket. Stage 4 cites a recipe from `live_probe` when it plans the owning ticket.
+
+`showcase-stack` (owner GA-E003, surface http) is the compose data API behind the CLI `showcase` verb. Gap: a unit test does not start the compose stack. Launch is `cargo run -p gpui-admin-cli -- showcase up` (compose up; init applies `backends/showcase/init/showcase-backend.sql`). Doctor and drive are both `curl -sf localhost:3000/users?limit=1`: that seeded read is the readiness probe and the captured HTTP response body. Cleanup is `cargo run -p gpui-admin-cli -- showcase down`.
+
+`tracer-window` (owner GA-C002, surface native) is the desktop tracer. Gap: a headless test does not show the frame. Launch is `cargo run -p showcase --features tracer`. Doctor is `pgrep -f 'showcase --features tracer'`, which exits 0 only when that process is up. Drive is manual: scroll an unloaded region, quit, and relaunch. The observations are placeholder rows, then real rows, and a restored dock. Declared evidence is a screenshot of those three. A log line that shows the same three facts is the same proof when a screenshot is not captured. Cleanup is `pkill -f 'showcase --features tracer'`, which exits the process.
+
+The CLI command tree needs no recipe. `cargo test -p gpui-admin-cli cli::tree` drives the binary.
+
+The Provider library surface needs no recipe. The conformance suite is the interface check.
+
+Deep links have no local recipe. Epic G is deferred and has no ticket, so no active ticket can own an `exists: false` recipe. That gap stays until a ticket exists. GA-F007's `registry/assert.rs` is not the deep-link creator.
+
+Object store, typed builder, schema snapshot, and workspace layout have no recipe. Their checks are contract tests, goldens, or a schema round-trip, which drive those artifacts directly.
 
 ## Infrastructure and distribution
 

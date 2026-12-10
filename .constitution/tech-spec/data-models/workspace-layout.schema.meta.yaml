@@ -1,8 +1,8 @@
 artifact_path: crates/gpui-admin-ui/workspace-layout.schema.json
 surface: data-model
 flows:
-  - flow-draft-persistence
-  - flow-workspace-persistence
+  - flow-mutation-lifecycle
+  - flow-windowed-browsing
 boundaries:
   - BND-15
 companion: workspace-layout.md

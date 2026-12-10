@@ -1,8 +1,7 @@
 artifact_path: crates/gpui-admin-core/src/registry
 surface: native
 flows:
-  - flow-deep-link
-  - flow-filter-sort-search
+  - flow-windowed-browsing
 boundaries:
   - BND-10
   - BND-11

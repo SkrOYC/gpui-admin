@@ -1,6 +1,62 @@
 # Provider contract — planned shape
 
-Normative signatures for the Provider module (`crates/gpui-admin-core/src/provider/mod.rs`). GA-B001 creates the module root. GA-B002 and GA-B003 land the error taxonomy, traits, capabilities, and auth in the sibling files that epic already names. The block below is that planned shape, verbatim. It is not built yet.
+Normative signatures for the Provider module (`crates/gpui-admin-core/src/provider/mod.rs`). GA-B001 creates the module root. GA-B002 and GA-B003 land the error taxonomy, traits, capabilities, and auth in the sibling files that epic already names. The Rust block below is that planned shape, verbatim. It is not built yet. This pin adds no operation and does not change that block.
+
+## Pinned entities
+
+Ruling: `reports/2026-12-09-interview-realign.md`, D-Q1. `pinned: true` because wave 3 runs the tracer core and the HTTP client against this shape after Epic B creates it. Those consumers may rely on the entities named here. `SyncProvider`, `FeedEvent`, `FeedSink`, and `FeedSubscription` stay in the planned block and are not pinned. A break of a pinned entity is a Provider-contract change under the existing compatibility policy (paired conformance change and a release note).
+
+### Resource
+
+`KEY`, `Record`, `Id`, `Field` (`FieldIdent`), `CreatePayload`. Implemented by derivation output. Never hand-written, except the tracer's hand-written stand-in that Epic F later replaces.
+
+### FieldIdent
+
+`COUNT`, `index` (dense, `0..COUNT`), `name` (Snapshot-canonical field name).
+
+### FieldSet
+
+Set of fields over that field enum. Used for dirty sets, filter and sort sets, and invalidation diffs.
+
+### UpdatePatch
+
+Sparse update: dirty fields and their new values. Produced by form dirty-tracking (ADR-009).
+
+### Query
+
+Typed query. Fields: `filters` (`FilterClause`: `field`, `op`, `value`), `search` (`Option<String>`, distinct from filters), `sort` (field plus `SortDir`), `extension` (opaque per-Provider JSON). `FilterOp` is `Eq`, `Neq`, `In`, `Gt`, `Gte`, `Lt`, `Lte`, `Contains`, `IsNull`, `IsNotNull`. `SortDir` is `Asc` or `Desc`. `FilterValue` carries the typed scalars in the Rust block, including exact `Decimal` (never routed through `F64`). An unsupported operator is `DataError::UnsupportedQuery`.
+
+### Window and cursor
+
+`Window::Range { offset, len }` when pagination is `RandomAccess`. `Window::Cursor { after: Option<OpaqueCursor>, len }` when pagination is `SequentialCursor`. `OpaqueCursor` is opaque bytes.
+
+### GetListParams and GetListResult
+
+`GetListParams`: `query`, `window`. `GetListResult`: `items`, `total` (`Option`, absent when the Backend cannot count), `next` (`Option<OpaqueCursor>`, present only for `SequentialCursor`).
+
+### DataError
+
+`Unauthenticated`, `Forbidden`, `NotFound`, `UnsupportedQuery { reason }`, `Transport { retryable, source }`, `Provider(source)`. The only read-error currency across crate boundaries.
+
+### MutationError
+
+`Data` (a `DataError`), `Validation` (field, message), `Conflict` (conditional-update precondition failed).
+
+### DataProvider
+
+`capabilities`, `get_list`, `get_one`, `get_many`, `create`, `update` (`id`, `patch`, `previous`), `delete` (`id`, `previous`), `create_many`, `update_many`, `delete_many`. Async fn in the trait (ADR-003). Bulk methods return `BulkResult` (`ok` and `errors`, request order preserved, no overlap). A Provider without native bulk loops the singular methods. Wholesale `Err` means nothing was dispatched. Conditional update is singular-only: a bulk update or delete that would need per-record preconditions fails fast with `UnsupportedQuery` before any write, and does not use conflict-recovery. `update` sends `patch` for PATCH dialects and reconstructs `previous + patch` for PUT dialects. The conditional-update precondition comes from `previous`.
+
+### Capabilities and PaginationMode
+
+`Capabilities`: `pagination` (`PaginationMode`), `counting`, `search`, `conditional_update`, `change_feed`. `PaginationMode`: `RandomAccess` or `SequentialCursor`. Absence of a capability degrades richness only, never correctness.
+
+### PermissionHints
+
+Advisory only. Never authorization. Map of resource key to `ResourcePermissions`: `create`, `read`, `update`, `delete`, and `fields` (`FieldPermissionMask`, per-field read-allowed and write-allowed). Anything the Provider cannot map yields no hint.
+
+### AuthProvider and NoAuth
+
+`AuthProvider`: `check_session`, `login`, `logout`, `permission_hints`. `login` takes opaque `Credentials`. Success returns `Identity` (`display_name` optional). `NoAuth` ships in core: every method succeeds with an anonymous `Identity`.
 
 ```rust
 //! NORMATIVE CONTRACT — Provider surface (R1 / C1).

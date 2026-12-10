@@ -1,4 +1,20 @@
 entries:
+  - version: v0.3.0
+    date: 2026-12-09
+    added:
+      - "Pinned sidecar contracts/replica-entry.meta.yaml and companion replica-entry.md. Surface library. artifact_path crates/gpui-admin-core/src/replica/entry.rs. No raw file under tech-spec. Certainty assumed. Owner GA-C001, the ticket that creates the file today (GA-M001 after the Stage 4 rename). That ticket's scope is a brace glob, and the creator check is a path prefix, so the glob does not cover entry.rs and the owner field is set. Entities, under ADR-005 and D-Q1: query key (filter, sort), window demand, record install, observer notification, contained per-record drift. Epic D may extend the file and may not break those entities."
+      - "Live-verification recipes showcase-stack (owner GA-E003, surface http) and tracer-window (owner GA-C002, surface native), both exists false. Deep links have no recipe because Epic G has no ticket."
+    changed:
+      - "Evolution decisions pass (reports/2026-12-09-interview-realign.md, Theme D and plan step 3, which is also upgrade Phase 3). No new ADR. No design-it-twice. No stack pin invented. No live_probe on tickets. Development policy is unchanged."
+      - "contracts/provider.meta.yaml is pinned. The companion names the entities wave 3's tracer core and HTTP client may rely on: Resource, FieldIdent, FieldSet, UpdatePatch, Query, Window and cursor, GetListParams, GetListResult, DataError, MutationError, DataProvider including the bulk methods and singular-only conditional update, Capabilities, PaginationMode, PermissionHints, AuthProvider, and NoAuth. No new operations. The Rust block is unchanged. object_store, resource_builder, cli, schema-snapshot, workspace-layout, and deep_link stay unpinned."
+      - "Sidecar flows now cite only the five survivor slugs: flow-adopter-onboarding, flow-drift-detection-at-build, flow-windowed-browsing, flow-provider-contract-and-capabilities, and flow-mutation-lifecycle. Chapter files stay until the closing Stage 2 patch."
+      - "TS-004 warnings for the ICU4X family, keyring, and rust_decimal stay. rust_decimal is chosen inside GA-E001. ICU4X waits for deferred presentation formatting. keyring waits for the deferred session kit. No version was invented."
+    removed:
+      - "Verification commands for the pre-rename spike paths test -s .constitution/spikes/SPK-C005.md and test -s .constitution/spikes/SPK-F006.md. No ticket verification command quotes them. The SPK-GA-C005.md and SPK-GA-F006.md rows stay. No verification-command row was added: every command an active ticket quotes, and every command Stage 4 will quote, is already listed."
+    by: stage
+    upstream:
+      prd: v0.2.2
+      architecture: v0.2.2
   - version: v0.2.2
     date: 2026-12-09
     changed:

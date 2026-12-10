@@ -1,9 +1,8 @@
 artifact_path: crates/gpui-admin-cli/src/snapshot/emit.rs
 surface: data-model
 flows:
+  - flow-adopter-onboarding
   - flow-drift-detection-at-build
-  - flow-schema-capture-and-scaffold
-  - flow-schema-migration-reconcile
 boundaries:
   - BND-02
   - BND-04

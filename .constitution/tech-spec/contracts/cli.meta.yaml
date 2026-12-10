@@ -3,8 +3,6 @@ surface: cli
 flows:
   - flow-adopter-onboarding
   - flow-drift-detection-at-build
-  - flow-schema-capture-and-scaffold
-  - flow-schema-migration-reconcile
 boundaries:
   - BND-01
   - BND-03

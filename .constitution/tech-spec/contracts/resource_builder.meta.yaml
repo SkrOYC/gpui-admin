@@ -1,12 +1,10 @@
 artifact_path: crates/gpui-admin-core/src/resource/mod.rs
 surface: library
 flows:
-  - flow-form-rendering-and-validation
-  - flow-master-detail-follow
-  - flow-multi-backend-binding
+  - flow-adopter-onboarding
   - flow-mutation-lifecycle
-  - flow-relations
-  - flow-schema-capture-and-scaffold
+  - flow-provider-contract-and-capabilities
+  - flow-windowed-browsing
 boundaries:
   - BND-03
   - BND-10

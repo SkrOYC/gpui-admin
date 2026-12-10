@@ -1,7 +1,7 @@
 artifact_path: crates/gpui-admin-core/src/provider/object_store.rs
 surface: library
 flows:
-  - flow-object-upload-lifecycle
+  - flow-mutation-lifecycle
 boundaries:
   - BND-07
   - BND-09

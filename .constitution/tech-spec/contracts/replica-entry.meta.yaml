@@ -1,0 +1,12 @@
+artifact_path: crates/gpui-admin-core/src/replica/entry.rs
+pinned: true
+owner: GA-C001
+surface: library
+flows:
+  - flow-windowed-browsing
+boundaries:
+  - BND-08
+companion: replica-entry.md
+certainty: assumed
+assumption: "Pinned query-entry surface under ADR-005 (reports/2026-12-09-interview-realign.md, D-Q1). The file is not in the tree. GA-C001 creates it; Stage 4 renames that ticket to GA-M001. Epic D may extend the file and may not break the entities in the companion. Not yet exercised."
+settles_when: "cargo test -p gpui-admin-core replica::minimal shows one window fetch for a missing range, observers notified once those rows install, and one drifted record contained while sibling rows stay usable. Epic D's cargo test -p gpui-admin-core replica::entry may extend the file and must keep those observations."

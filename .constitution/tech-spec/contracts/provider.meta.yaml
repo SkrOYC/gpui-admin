@@ -1,20 +1,14 @@
 artifact_path: crates/gpui-admin-core/src/provider/mod.rs
+pinned: true
 surface: library
 flows:
-  - flow-conformance-validation
-  - flow-degraded-connectivity
-  - flow-filter-sort-search
-  - flow-mid-edit-drift-warning
-  - flow-multi-backend-binding
   - flow-mutation-lifecycle
   - flow-provider-contract-and-capabilities
-  - flow-relations
-  - flow-unauthenticated-and-session
   - flow-windowed-browsing
 boundaries:
   - BND-05
   - BND-06
 companion: provider.md
 certainty: assumed
-assumption: "Normative Provider, query, mutation, capability, and auth traits. Surface is library because adopters implement the Rust traits. Not yet exercised by the conformance suite. The planned shape is in the companion. GA-B001 creates the module root; GA-B002 and GA-B003 land the sibling files."
+assumption: "Normative Provider, query, mutation, capability, and auth traits. Surface is library because adopters implement the Rust traits. Not yet exercised by the conformance suite. The planned shape is in the companion. GA-B001 creates the module root; GA-B002 and GA-B003 land the sibling files. Pinned by reports/2026-12-09-interview-realign.md D-Q1: the companion names the entities the wave-3 tracer core and HTTP client may rely on. No new operations."
 settles_when: "The conformance suite (cargo test -p gpui-admin-conformance) exercises these signatures through a Provider, including declared capabilities and the error taxonomy."

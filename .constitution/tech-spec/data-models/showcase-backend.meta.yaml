@@ -2,8 +2,7 @@ artifact_path: backends/showcase/init/showcase-backend.sql
 surface: data-model
 flows:
   - flow-adopter-onboarding
-  - flow-conformance-validation
-  - flow-schema-capture-and-scaffold
+  - flow-provider-contract-and-capabilities
 boundaries:
   - BND-01
   - BND-05
