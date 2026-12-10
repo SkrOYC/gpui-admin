@@ -172,8 +172,14 @@ impl<'a> Reader<'a> {
             ref_name = Some(name);
             schema = target;
             let (target_ty, target_null) = type_of(target);
+            // Siblings of `$ref` narrow it: a stated type admits null only if
+            // both do; without one, either side's nullable marker counts.
+            explicit_null = if ty.is_some() {
+                explicit_null && target_null
+            } else {
+                explicit_null || target_null
+            };
             ty = target_ty.or(ty);
-            explicit_null |= target_null;
         }
         Property {
             schema,
@@ -484,6 +490,11 @@ mod tests {
         let field = &s.resources[0].fields[0];
         assert!(field.nullable && !field.inferred.contains(&Aspect::Nullable));
         assert_eq!(field.kind, FieldKind::TimestampAware);
+        let narrowed = r##"{"openapi": "3.1.0", "info": {"title": "T", "version": "1"}, "components": {"schemas": {
+            "Stamp": {"type": ["string", "null"], "format": "date-time"},
+            "Widget": {"type": "object", "required": ["at"],
+                       "properties": {"at": {"$ref": "#/components/schemas/Stamp", "type": "string"}}}}}}"##;
+        assert!(!snapshot(narrowed).resources[0].fields[0].nullable);
     }
 
     #[test]
