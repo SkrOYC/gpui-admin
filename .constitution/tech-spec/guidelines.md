@@ -68,9 +68,9 @@ verification_commands:
     label: "GA-M001 minimal replica"
     command: "cargo test -p gpui-admin-core replica::minimal"
     exists: true
-  - name: other
-    label: "GA-C002 tracer showcase and list binding"
-    command: "cargo run -p showcase --features tracer && cargo test -p gpui-admin-ui list::"
+  - name: test
+    label: "GA-C002 list binding"
+    command: "cargo test -p gpui-admin-ui list::"
     exists: true
   - name: test
     label: "GA-M002 minimal mutation and form"

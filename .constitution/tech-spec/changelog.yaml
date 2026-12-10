@@ -1,4 +1,23 @@
 entries:
+  - version: v0.3.3
+    date: 2026-12-10
+    fixed:
+      - "Review round 1 follow-up. GA-C002's verification command is cargo test -p gpui-admin-ui list::. The guidelines row quotes that string. name is test. exists is true because cargo resolves, the same convention as the other cargo test rows. The tracer process stays the tracer-window recipe, which is exists false and owned by GA-C002. The label is GA-C002 list binding."
+    removed:
+      - "The compound command cargo run -p showcase --features tracer && cargo test -p gpui-admin-ui list::. No ticket verification command under tasks/epics quotes it. The tracer process is the tracer-window recipe, not that command."
+    by: patch-lane
+    upstream:
+      prd: v0.2.2
+      architecture: v0.2.3
+  - version: v0.3.2
+    date: 2026-12-10
+    fixed:
+      - "Review round 1. The pinned replica-entry query key is (filter, sort, search). search is the Provider Query.search field, Option<String>, distinct from filters. D-Q1 listed the key as (filter, sort). Omitting search was an oversight, not a decision. flow-windowed-browsing, chapter Typed filters, sort, and search, already puts a supported search term in the query key. crates/gpui-admin-core/src/replica/entry.rs does not exist and no consumer has used the pin, so this corrects an unused pin. Compatibility policy section 3 owes no migration note. The five entities are otherwise unchanged. When Capabilities.search is false, the labeled substring over loaded rows stays on the entry whose search is None. The v0.3.0 bullet still records the key as that pass wrote it."
+      - "object_store.md cites architecture/flows/flow-mutation-lifecycle.md, chapter Object upload ordering, failure path object upload, for the crash-between-steps guarantee. object_store.meta.yaml flows already names flow-mutation-lifecycle. No other tech-spec record names an absorbed chapter flow."
+    by: patch-lane
+    upstream:
+      prd: v0.2.2
+      architecture: v0.2.3
   - version: v0.3.1
     date: 2026-12-10
     changed:

@@ -82,7 +82,8 @@ pub trait ObjectStore: Send + Sync + 'static {
 /// Eager handle: progress observable while in flight; completion awaited.
 /// Dropping the handle without awaiting `finish` cancels the upload with a
 /// best-effort abort; abort failures land in the orphan report, matching the
-/// crash-between-steps guarantee in flow-object-upload-lifecycle.md.
+/// crash-between-steps guarantee in architecture/flows/flow-mutation-lifecycle.md
+/// (chapter "Object upload ordering", failure path — object upload).
 pub struct UploadHandle { /* opaque */ }
 impl UploadHandle {
     pub async fn finish(self) -> Result<(ObjectRef, UploadStats), ObjectError> { unimplemented!() }
