@@ -2,7 +2,8 @@ entries:
   - version: v0.4.7
     date: 2026-12-10
     fixed:
-      - "stack.yaml: the gpui-pre-platform evidence note quotes the workspace row with features x11 and wayland, which the Linux windowing fix enabled, and records why they are required."
+      - "stack.yaml: the gpui-pre-platform evidence note quotes the workspace row with features x11 and wayland, which the Linux windowing fix enabled, and records that either feature alone compiles its display backend while the workspace enables both so one build covers Wayland and X11 sessions."
+      - "ADR-011: the current-freeze declaration of gpui_platform carries the x11 and wayland features, so copying it no longer reproduces the headless Linux build."
     upstream:
       prd: v0.2.3
       architecture: v0.2.5

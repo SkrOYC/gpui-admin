@@ -82,7 +82,7 @@ bill_of_materials:
       ref: Cargo.lock
       version: "0.3.16"
       date: 2026-12-10
-      note: "Workspace dependency gpui_platform = { package = \"gpui-pre-platform\", version = \"=0.3.16\", features = [\"x11\", \"wayland\"] }, registry source. The platform crate takes gpui-pre-linux with default features off, so the x11 and wayland features must be named for a Linux build to open a window; without them the application starts headless (SPK-GA-C005 constraint 4)."
+      note: "Workspace dependency gpui_platform = { package = \"gpui-pre-platform\", version = \"=0.3.16\", features = [\"x11\", \"wayland\"] }, registry source. The platform crate takes gpui-pre-linux with default features off, so a Linux build compiles a display backend only for the features named here: x11 or wayland alone opens a window on that display server, and with neither the application starts headless (SPK-GA-C005 constraint 4). The workspace enables both so the same build runs on Wayland and X11 sessions."
   - name: gpui-base
     role: library
     version: "0.13.0"
