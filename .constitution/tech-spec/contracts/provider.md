@@ -1,6 +1,6 @@
-# Provider contract — planned shape
+# Provider contract
 
-Normative signatures for the Provider module (`crates/gpui-admin-core/src/provider/mod.rs`). GA-B001 creates the module root. GA-B002 and GA-B003 land the error taxonomy, traits, capabilities, and auth in the sibling files that epic already names. The Rust block below is that planned shape, verbatim. It is not built yet. This pin adds no operation and does not change that block.
+Normative signatures for the Provider module (`crates/gpui-admin-core/src/provider/mod.rs`). EPIC-B built it: `types.rs`, `query.rs`, `error.rs`, `traits.rs`, `capabilities.rs`, `auth.rs`, and `object_store.rs` under `crates/gpui-admin-core/src/provider/`, exercised by `gpui-admin-conformance`. The code is the authority for exact signatures; the Rust block below is the planned shape the code implements, kept for the doc comments it carries. This pin adds no operation.
 
 ## Pinned entities
 
@@ -16,7 +16,7 @@ Ruling: `reports/2026-12-09-interview-realign.md`, D-Q1. `pinned: true` because 
 
 ### FieldSet
 
-Set of fields over that field enum. Used for dirty sets, filter and sort sets, and invalidation diffs.
+Set of fields over that field enum. Used for dirty sets, filter and sort sets, and invalidation diffs. It is a fixed-width `u128` mask, so a Resource declares at most 128 Fields; a compile-time assertion on `FieldIdent::COUNT` enforces the limit.
 
 ### UpdatePatch
 
@@ -24,7 +24,7 @@ Sparse update: dirty fields and their new values. Produced by form dirty-trackin
 
 ### Query
 
-Typed query. Fields: `filters` (`FilterClause`: `field`, `op`, `value`), `search` (`Option<String>`, distinct from filters), `sort` (field plus `SortDir`), `extension` (opaque per-Provider JSON). `FilterOp` is `Eq`, `Neq`, `In`, `Gt`, `Gte`, `Lt`, `Lte`, `Contains`, `IsNull`, `IsNotNull`. `SortDir` is `Asc` or `Desc`. `FilterValue` carries the typed scalars in the Rust block, including exact `Decimal` (never routed through `F64`). `FilterValue`'s exact `Decimal` is `rust_decimal::Decimal`, its `Uuid` is `uuid::Uuid`, and its `TimestampAware` instant is `time::OffsetDateTime`, at the `stack.yaml` pins. An unsupported operator is `DataError::UnsupportedQuery`.
+Typed query. Fields: `filters` (`FilterClause`: `field`, `op`, `value`), `search` (`Option<String>`, distinct from filters), `sort` (field plus `SortDir`), `extension` (opaque per-Provider JSON). `FilterOp` is `Eq`, `Neq`, `In`, `Gt`, `Gte`, `Lt`, `Lte`, `Contains`, `IsNull`, `IsNotNull`. `SortDir` is `Asc` or `Desc`. `FilterValue` carries the typed scalars in the Rust block, including exact `Decimal` (never routed through `F64`). `FilterValue`'s exact `Decimal` is `rust_decimal::Decimal`, its `Uuid` is `uuid::Uuid`, and its `TimestampAware` instant is `time::OffsetDateTime`, at the `stack.yaml` pins. An unsupported operator is `DataError::UnsupportedQuery`. Null semantics follow SQL (OD-03): `Eq`, `Neq`, `In`, `Gt`, `Gte`, `Lt`, and `Lte` against a null operand or a null field value match no row; `IsNull` and `IsNotNull` are the only nullness tests.
 
 ### Window and cursor
 
@@ -44,7 +44,7 @@ Typed query. Fields: `filters` (`FilterClause`: `field`, `op`, `value`), `search
 
 ### DataProvider
 
-`capabilities`, `get_list`, `get_one`, `get_many`, `create`, `update` (`id`, `patch`, `previous`), `delete` (`id`, `previous`), `create_many`, `update_many`, `delete_many`. Async fn in the trait (ADR-003). Bulk methods return `BulkResult` (`ok` and `errors`, request order preserved, no overlap). A Provider without native bulk loops the singular methods. Wholesale `Err` means nothing was dispatched. Conditional update is singular-only: a bulk update or delete that would need per-record preconditions fails fast with `UnsupportedQuery` before any write, and does not use conflict-recovery. `update` sends `patch` for PATCH dialects and reconstructs `previous + patch` for PUT dialects. The conditional-update precondition comes from `previous`.
+`capabilities`, `get_list`, `get_one`, `get_many`, `create`, `update` (`id`, `patch`, `previous`), `delete` (`id`, `previous`), `create_many`, `update_many`, `delete_many`. Async fn in the trait (ADR-003). Bulk methods return `BulkResult` (`ok` and `errors`, request order preserved, no overlap). A Provider without native bulk loops the singular methods. Wholesale `Err` means nothing was dispatched. Conditional update is singular-only: a bulk update or delete that would need per-record preconditions fails fast with `UnsupportedQuery` before any write, and does not use conflict-recovery. That fail-fast is allowed only when the Provider declares `conditional_update`; otherwise `update_many` and `delete_many` return a per-item `BulkResult` (OD-04). `update` sends `patch` for PATCH dialects and reconstructs `previous + patch` for PUT dialects. The conditional-update precondition comes from `previous`.
 
 ### Capabilities and PaginationMode
 
@@ -53,6 +53,14 @@ Typed query. Fields: `filters` (`FilterClause`: `field`, `op`, `value`), `search
 ### PermissionHints
 
 Advisory only. Never authorization. Map of resource key to `ResourcePermissions`: `create`, `read`, `update`, `delete`, and `fields` (`FieldPermissionMask`, per-field read-allowed and write-allowed). Anything the Provider cannot map yields no hint.
+
+### SyncProvider delivery
+
+Not pinned. Delivery is at-least-once and unordered, and it is executor-driven: an event becomes observable once the subscriber's executor polls, and no Provider owes delivery without one. Dropping the `FeedSubscription` unsubscribes.
+
+### Conformance Suite
+
+`gpui-admin-conformance` exercises this contract through public signatures only. `run(make)`, `run_with_feed(make)`, and `run_auth(&auth)` return a `Report` of `ObligationResult`s whose `Outcome` is `Passed`, `Failed { observed, required }`, or `Skipped`. Each Conformance Obligation has a stable id in `obligations::*` and drives the `fixture::Widgets` Resource. Capability declarations are checked for honesty, and the feed obligation waits a bounded number of cooperative yields. `MockProvider` binds any Resource through `MockResource<R>` function-pointer callbacks, without derive support, and passes the suite in both pagination modes.
 
 ### AuthProvider and NoAuth
 

@@ -231,10 +231,10 @@ layout:
     purpose: Repo-contained backend fixtures.
     exists: true
   - path: backends/showcase
-    purpose: "compose.yaml for PostgreSQL 17, PostgREST 13, and MinIO (ADR-008 as amended). GA-E003 adds compose.yaml. The seed DDL is backends/showcase/init/showcase-backend.sql."
+    purpose: "compose.yaml for postgres:17.7, postgrest/postgrest:v13.0.7, and Chainguard MinIO by digest (ADR-008 as amended). The seed DDL is backends/showcase/init/showcase-backend.sql, followed by showcase-seed.sql."
     exists: true
   - path: backends/showcase/init
-    purpose: PostgreSQL init directory. showcase-backend.sql is the normative seed GA-E003 applies.
+    purpose: "PostgreSQL init directory, applied in filename order: showcase-backend.sql (normative DDL), then showcase-seed.sql."
     exists: true
   - path: docs
     purpose: getting-started (CAP-1002 30-minute path) and provider-authoring.
@@ -316,9 +316,9 @@ gpui-admin/
 └── .github/workflows/              # ci.yml (fmt, clippy, test, conformance), release-plz.yml
 ```
 
-**Dependency direction (enforced by crate graph):** `cli` and `conformance` never depend on `ui`; `core` depends on the gpui substrate but never on `gpui-component`; `provider-supabase` (and the `conformance` harness) depend on `core`'s public contracts plus the injected-`HttpClient` trait source solely to name/implement it (ADR-003; source verdict per ADR-011's re-pin ticket) — no other substrate privilege, keeping first-party Providers unprivileged (CAP-603/604); `macros` is a dependency of the Adopter's app crate, not of `core`. The substrate family is frozen together (ADR-011): registry releases where they carry the planned features, dual-location git at a 40-hex `rev` only for unreleased members; CI fails any git dependency without a frozen `rev`. Hermeticity discipline (NFC-11) is upheld via committed lockfile + `cargo vendor`, whatever the source. The workspace allows the cargo `unused_dependencies` lint: only the dependency-baseline epic edits manifests, so crates declare their planned dependencies before their modules use them.
+**Dependency direction (enforced by crate graph):** `cli` and `conformance` never depend on `ui`; `core` depends on the gpui substrate but never on `gpui-component`; `provider-supabase` (and the `conformance` harness) depend on `core`'s public contracts plus the injected-`HttpClient` trait source solely to name/implement it (ADR-003; source verdict per ADR-011's re-pin ticket) — no other substrate privilege, keeping first-party Providers unprivileged (CAP-603/604); `macros` is a dependency of the Adopter's app crate, not of `core`. The substrate family is frozen together (ADR-011): registry releases where they carry the planned features, dual-location git at a 40-hex `rev` only for unreleased members; CI fails any git dependency without a frozen `rev`. Hermeticity discipline (NFC-11) is upheld via committed lockfile + `cargo vendor`, whatever the source. The workspace allows the cargo `unused_dependencies` lint: only a dependency-baseline epic edits manifests (EPIC-P for the workspace, EPIC-T for the CLI transport and YAML crates), so crates declare their planned dependencies before their modules use them.
 
-**Scalar baseline.** `uuid`, `time`, and `rust_decimal` are workspace dependencies (`tech-spec/stack.yaml`). The Snapshot exemplar and Provider `FilterValue` share them: `uuid::Uuid`, `time::OffsetDateTime`, and `rust_decimal::Decimal`. Direct requirements: `uuid` 1.23.4 with feature `serde` (not `v4`); `time` 0.3.55 with feature `serde` (not `formatting` or `parsing`); `rust_decimal` 1.43.0 at default features `serde` and `std`, which serialize `Decimal` as a string, and not `serde-float`. EPIC-P adds these three to `[workspace.dependencies]` and `Cargo.lock`. No later epic edits a manifest or `Cargo.lock`. `uuid` 1.23.4 is already the transitive lock. `time` and `rust_decimal` are not in the lockfile yet. `std::time::Duration` in the object-store and builder companions is the standard library, not the `time` crate.
+**Scalar baseline.** `uuid`, `time`, and `rust_decimal` are workspace dependencies (`tech-spec/stack.yaml`). The Snapshot exemplar and Provider `FilterValue` share them: `uuid::Uuid`, `time::OffsetDateTime`, and `rust_decimal::Decimal`. Direct requirements: `uuid` 1.23.4 with feature `serde` (not `v4`); `time` 0.3.55 with feature `serde` (not `formatting` or `parsing`); `rust_decimal` 1.43.0 at default features `serde` and `std`, which serialize `Decimal` as a string, and not `serde-float`. EPIC-P adds these three to `[workspace.dependencies]` and `Cargo.lock`. No later epic edits a manifest or `Cargo.lock`, except EPIC-T for the CLI transport and YAML crates. `uuid` 1.23.4 is already the transitive lock. `time` and `rust_decimal` are not in the lockfile yet. `std::time::Duration` in the object-store and builder companions is the standard library, not the `time` crate.
 
 ## Developer Environment
 
@@ -330,13 +330,13 @@ The product is open source from the first release (`prd/vision.md`) and accepts 
 
 `.github/workflows/ci.yml` runs on pushes to `master` and on pull requests, for `ubuntu-latest` and `macos-latest` (NFC-40). Jobs are fmt-check, clippy `-D warnings`, build, and test, all `--locked`. The workflow is read-only and is separate from release. `release-plz` publishes the crate family and is not coupled to this workflow; `release-plz.yml` is not in the tree (GA-A003 left it out of scope, and no active ticket creates it).
 
-Contribution CI is those behavior checks. There is no coverage quota and no test-per-ticket rule. The testing expectations below are the ones the source guidelines require. The showcase probe `cargo run -p gpui-admin-cli -- showcase up && curl -sf localhost:3000/users?limit=1` stays a verification command because GA-E003 quotes it. `cargo` and `curl` resolve, so that command is marked existing. It does not succeed until GA-E003 lands the compose stack and the `showcase` verb.
+Contribution CI is those behavior checks. There is no coverage quota and no test-per-ticket rule. The testing expectations below are the ones the source guidelines require. The showcase probe `cargo run -p gpui-admin-cli -- showcase up && curl -sf localhost:3000/users?limit=1` is a verification command and passes since EPIC-E (evidence: `.constitution/evidence/GA-E003-live/`). The Linux CI lane starts the showcase stack before tests, best-effort; live introspection and equivalence halves print `SKIPPED` when the database is unreachable.
 
 ## Live verification
 
-`showcase-stack` and `tracer-window` are declared in the front matter. Both are `exists: false`. This pass does not add `live_probe` to any ticket. Stage 4 cites a recipe from `live_probe` when it plans the owning ticket.
+`showcase-stack` and `tracer-window` are declared in the front matter. `showcase-stack` exists since EPIC-E; `tracer-window` is `exists: false` until GA-C002 lands. Stage 4 cites a recipe from `live_probe` when it plans the owning ticket.
 
-`showcase-stack` (owner GA-E003, surface http) is the compose data API behind the CLI `showcase` verb. Gap: a unit test does not start the compose stack. Launch is `cargo run -p gpui-admin-cli -- showcase up` (compose up; init applies `backends/showcase/init/showcase-backend.sql`). Doctor and drive are both `curl -sf localhost:3000/users?limit=1`: that seeded read is the readiness probe and the captured HTTP response body. Cleanup is `cargo run -p gpui-admin-cli -- showcase down`.
+`showcase-stack` (surface http) is the compose data API behind the CLI `showcase` verb. Gap: a unit test does not start the compose stack. Launch is `cargo run -p gpui-admin-cli -- showcase up` (compose up; init applies `backends/showcase/init/showcase-backend.sql`). Doctor and drive are both `curl -sf localhost:3000/users?limit=1`: that seeded read is the readiness probe and the captured HTTP response body. Cleanup is `cargo run -p gpui-admin-cli -- showcase down`.
 
 `tracer-window` (owner GA-C002, surface native) is the desktop tracer. Gap: a headless test does not show the frame. Launch is `cargo run -p showcase --features tracer`. Doctor is `pgrep -f 'showcase --features tracer'`, which exits 0 only when that process is up. Drive is manual: scroll an unloaded region, quit, and relaunch. The observations are placeholder rows, then real rows, and a restored dock. Declared evidence is a screenshot of those three. A log line that shows the same three facts is the same proof when a screenshot is not captured. Cleanup is `pkill -f 'showcase --features tracer'`, which exits the process.
 
@@ -358,7 +358,7 @@ Moved here from `stack.md` (the bill of materials and ADRs hold the pins and the
 - **Release:** `release-plz` for versioning and publishing the crate family; `Cargo.lock` is committed at the workspace root.
 - **License:** `MIT` (operator decision, 2026-07-10; supersedes the earlier `MIT OR Apache-2.0`). MIT is compatible with the Apache-2.0-licensed substrate.
 
-Pins were verified against crates.io and upstream source on 2026-07-09; substrate sourcing was re-decided on 2026-08-21 and revised on 2026-12-10 (ADR-011: family frozen together; the current freeze is all-registry, `gpui-pre` 0.3.16 with `gpui-component` 0.13.0). The scalar baseline was checked against crates.io and `Cargo.lock` on 2026-12-10 (`uuid` 1.23.4, `time` 0.3.55, `rust_decimal` 1.43.0). Entries still marked pin-at-planning in `stack.yaml` are the ICU4X family and `keyring` (D-Q3). Their versions are committed when a later ticket chooses one, not invented here. The versions `stack.yaml` records for the substrate family are the ones `Cargo.lock` locks.
+Pins were verified against crates.io and upstream source on 2026-07-09; substrate sourcing was re-decided on 2026-08-21 and revised on 2026-12-10 (ADR-011: family frozen together; the current freeze is all-registry, `gpui-pre` 0.3.16 with `gpui-component` 0.13.0). The scalar baseline was checked against crates.io and `Cargo.lock` on 2026-12-10 (`uuid` 1.23.4, `time` 0.3.55, `rust_decimal` 1.43.0). The ICU4X family (CAP-210) and `keyring` (CAP-702) serve P1 capabilities that no planned ticket owns, so they are not bill-of-materials rows; the ticket that adopts each adds its row with the locked version (D-Q3). The versions `stack.yaml` records for the substrate family are the ones `Cargo.lock` locks.
 
 ## Coding Standards
 
@@ -367,6 +367,7 @@ Pins were verified against crates.io and upstream source on 2026-07-09; substrat
 - **Unsafe:** `#![forbid(unsafe_code)]` in every crate. No exceptions at v0.x.
 - **Public API docs:** `#![deny(missing_docs)]` in `gpui-admin`, `gpui-admin-core`, `gpui-admin-conformance` — the surfaces Adopters and Contributors read.
 - **Errors:** the taxonomy in `crates/gpui-admin-core/src/provider` (shape in `tech-spec/contracts/provider.md`, plus `object_store.rs` for R10) is the only error currency crossing crate boundaries; `anyhow` confined to binaries.
+- **CLI dependencies:** the CLI reads API descriptions with its own order-preserving JSON reader (`introspect/openapi/json.rs`; `serde_json` without `preserve_order` would reorder properties) and fetches them with a std-only HTTP/1.1 GET (`introspect/openapi/http.rs`). EPIC-T owns the dependency change that adds TLS and YAML input: rustls-based TLS with no system OpenSSL, so both CI lanes stay hermetic, and a YAML parser that keeps mapping order. Its tickets add the `stack.yaml` rows at the versions `Cargo.lock` locks.
 - **Naming discipline:** code identifiers follow `.constitution/prd/glossary.md` (Vocabulary Drift Rule): `Provider`, `Replica`, `PendingChange`, `Snapshot`, `Scaffold`, `Workspace`, `Panel` — never the prohibited synonyms.
 
 ### Testing expectations

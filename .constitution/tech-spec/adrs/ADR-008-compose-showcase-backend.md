@@ -24,3 +24,5 @@ CAP-604/1001 require a real, publicly reachable Backend class for the verified P
 - Container tooling becomes a contributor prerequisite (documented); the showcase app itself still builds and runs against a mock Provider without it.
 
 > **Amendment (2026-08-21 realign):** MinIO added per CAP-608 (Object Store P0 via S3-compatible first-party implementation).
+
+> **Observed (2026-12-10, EPIC-E):** compose pins `postgres:17.7`, `postgrest/postgrest:v13.0.7`, and `cgr.dev/chainguard/minio` by digest, because the community MinIO images were withdrawn from Docker Hub and Quay.io. PostgREST 13 serves a Swagger 2.0 description, which `introspect openapi` reads. `showcase seed` re-applies `init/*.sql` in filename order (normative DDL, then `showcase-seed.sql`) and reloads the PostgREST schema cache. CI starts the stack on the Linux lane best-effort until EPIC-T makes that step required.

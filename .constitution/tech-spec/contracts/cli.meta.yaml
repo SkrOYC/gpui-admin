@@ -9,5 +9,5 @@ boundaries:
   - BND-04
 companion: cli.md
 certainty: assumed
-assumption: "Normative command tree for the standalone gpui-admin binary (ADR-007). Not yet exercised by a contract test. The decisions and invariants stay in the companion. GA-E002 implements the command tree in the binary entrypoint, which already exists as a stub."
+assumption: "Normative command tree for the standalone gpui-admin binary (ADR-007). GA-E002 implemented the command tree; cli::tree tests pass for the tree, flags, and exit codes, and the introspect verbs pass their ticket checks. scaffold generation (EPIC-Q) and check (EPIC-F) are not built yet, so the contract is not settled. The decisions and invariants stay in the companion."
 settles_when: "cargo test -p gpui-admin-cli cli::tree shows the command tree, flags, and exit codes match this contract, and the introspect, scaffold, and check verbs pass their ticket checks."

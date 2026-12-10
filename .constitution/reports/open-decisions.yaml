@@ -31,7 +31,7 @@ decisions:
       date: 2026-08-21
       in: reports/2026-08-21-interview-realign.md
     ruling:
-      ref: reports/2026-12-10-wave-1-alignment.md
+      ref: reports/2026-12-10-interview-realign.md
       date: 2026-12-10
       summary: "Audit log and record revisions stay rejected for v1; a later version reconsiders them only through a Stage 1 Evolution pass, as declared Capabilities."
       chosen: "Keep both rejected until a future judgment"
@@ -74,7 +74,7 @@ decisions:
       date: 2026-08-21
       in: reports/2026-08-21-interview-realign.md
     ruling:
-      ref: reports/2026-12-10-wave-1-alignment.md
+      ref: reports/2026-12-10-interview-realign.md
       date: 2026-12-10
       summary: "v1 concurrency stays the mid-edit drift warning plus ConditionalUpdate; advisory locking and field-level merge stay rejected for v1."
       chosen: "Warning plus conditional updates only"
@@ -103,7 +103,7 @@ decisions:
       in: EPIC-B
     proposed_by: EPIC-B @ fa7c0eb
     ruling:
-      ref: reports/2026-12-10-wave-1-alignment.md
+      ref: reports/2026-12-10-interview-realign.md
       date: 2026-12-10
       summary: "provider.md states SQL null semantics for filter comparisons; IsNull and IsNotNull are the only nullness tests."
       chosen: "SQL semantics: null comparisons match nothing"
@@ -136,7 +136,7 @@ decisions:
       in: EPIC-B
     proposed_by: EPIC-B @ fa7c0eb
     ruling:
-      ref: reports/2026-12-10-wave-1-alignment.md
+      ref: reports/2026-12-10-interview-realign.md
       date: 2026-12-10
       summary: "provider.md states that update_many and delete_many may fail fast with UnsupportedQuery, writing nothing, only when conditional_update is declared."
       chosen: "Fail fast only with conditional_update"

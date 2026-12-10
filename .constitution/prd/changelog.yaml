@@ -4,7 +4,7 @@ entries:
     added:
       - "Glossary: Conformance Obligation and Weak-Truth Marker, the candidate terms EPIC-B and EPIC-E routed (reports/2026-12-10-reconciliation-2.yaml)."
     changed:
-      - "OD-01 and OD-02 closed by operator ruling on their recommended options (reports/2026-12-10-wave-1-alignment.md): audit log, record revisions, and record locking stay rejected for v1; the out-of-scope records are unchanged."
+      - "OD-01 and OD-02 closed by operator ruling on their recommended options (reports/2026-12-10-interview-realign.md): audit log, record revisions, and record locking stay rejected for v1; the out-of-scope records are unchanged."
     by: stage
   - version: v0.2.2
     date: 2026-12-09

@@ -6,6 +6,12 @@ flows:
 boundaries:
   - BND-01
   - BND-05
-certainty: assumed
-assumption: "PostgreSQL 17 DDL for the showcase backend. It is the introspection fixture, the conformance dataset, and the demo seed (ADR-008). The file in the code tree is byte-identical to the spec copy. Not yet applied by compose. GA-E003 wires it through backends/showcase/init."
+certainty: settled
+evidence:
+  kind: repository
+  ref: .constitution/evidence/GA-E003-live
+  version: "7307160"
+  date: 2026-12-10
+  note: "showcase-stack live probe: showcase up applied this DDL and showcase-seed.sql, and curl -sf localhost:3000/users?limit=1 returned HTTP 200 with a seeded row."
+assumption: "PostgreSQL 17 DDL for the showcase backend. It is the introspection fixture, the conformance dataset, and the demo seed (ADR-008). compose applies it through backends/showcase/init, followed by showcase-seed.sql."
 settles_when: "showcase up applies this DDL and the data API serves the seeded resources (GA-E003)."
