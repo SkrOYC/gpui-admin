@@ -1,0 +1,45 @@
+id: Q
+name: Scaffolder
+kind: product
+priority: 4
+capabilities: [CAP-003]
+depends_on: [R, E]
+scope:
+  paths: [crates/gpui-admin-cli/src/scaffold]
+  out_of_scope:
+    - Cargo.toml
+    - ".github/workflows/ci.yml"
+    - crates/gpui-admin-core/src/resource
+  tech_spec_patchable: [tech-spec/contracts/cli.meta.yaml]
+estimated_diff_lines: 1250
+estimate_source: planned
+tickets:
+  - id: GA-Q001
+    title: Scaffolder
+    type: Feature
+    effort: 5
+    depends_on: []
+    category: DX
+    scope:
+      in: [crates/gpui-admin-cli/src/scaffold]
+      out: [crates/gpui-admin-core/src/resource]
+    verification:
+      command: "cargo insta test -p gpui-admin-cli scaffold && cargo test -p gpui-admin-cli --test scaffold_compiles"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if inferred defaults would be applied invisibly; materialization means every default is written as explicit code (CAP-103)."
+    description: "Snapshot → one owned declaration file per Resource in canonical builder style (the normative example in the contract): inferred labels, widget mapping from types, required from nullability, relations from FK metadata, default projections; weak-truth markers surface as review comments. Emitted code is formatted, compiles, and is golden-tested; overwrite refusal without --force (exit 4). Formerly GA-F004."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the showcase Snapshot
+        When scaffold runs for all three resources
+        Then the emitted files compile against the builder surface
+        And every inferred default appears as explicit, readable code
+        
+        Given a target file that already exists
+        When scaffold runs without --force
+        Then nothing is written and exit code 4 is returned
+    flows: [flow-adopter-onboarding]
+    certainty: assumed
+    status: planned

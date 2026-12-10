@@ -1,9 +1,9 @@
 id: E
 name: Toolchain MVP
 kind: product
-priority: 4
+priority: 2
 capabilities: [CAP-001, CAP-002]
-depends_on: [A, B]
+depends_on: [P]
 scope:
   paths:
     - "crates/gpui-admin-cli/src/snapshot/{model.rs,emit.rs}"
@@ -19,6 +19,7 @@ scope:
     - crates/gpui-admin-cli/src/introspect/openapi
     - crates/gpui-admin-cli/tests/equivalence.rs
     - crates/gpui-admin-cli/tests/fixtures
+  out_of_scope: [Cargo.toml, Cargo.lock, rust-toolchain.toml]
   tech_spec_patchable:
     - tech-spec/contracts/cli.meta.yaml
     - tech-spec/adrs/ADR-007-standalone-cli-binary.md
@@ -44,7 +45,7 @@ tickets:
       expected: exit 0 (golden outputs match)
     stop_conditions:
       - "STOP if emission needs source-dialect concepts in the neutral model; the model's neutrality is the CAP-102 guarantee."
-    description: "The single emitter both frontends feed: neutral model (types incl. the format-2 scalar taxonomy — Decimal exact, temporal kinds naive/aware —, nullability, server-owned, unique, enums, relations with self_ref flags, Junction candidates) → generation banner (incl. binding namespace) + format marker + Record structs + field enums + metadata tables, formatted for human review. Golden-tested from hand-built model fixtures"
+    description: "The single emitter both frontends feed: neutral model (types incl. the format-2 scalar taxonomy — Decimal exact, temporal kinds naive/aware —, nullability, server-owned, unique, enums, relations with self_ref flags, Junction candidates) → generation banner (incl. binding namespace) + format marker + Record structs + field enums + metadata tables, formatted for human review. Golden-tested from hand-built model fixtures. Choosing the rust_decimal pin is part of this ticket. The TS-004 warning for that stack row ends when the pin matches the lockfile."
     acceptance:
       mode: gherkin
       evidence: |
@@ -52,7 +53,7 @@ tickets:
         When the emitter runs
         Then the output matches the golden snapshot byte-for-byte
         And carries the generation banner and format marker
-    flows: [flow-schema-capture-and-scaffold]
+    flows: [flow-adopter-onboarding]
     certainty: assumed
     status: planned
   - id: GA-E002
@@ -81,7 +82,7 @@ tickets:
         Given scaffold pointed at an existing owned file without --force
         When it runs
         Then it refuses with exit code 4 and touches nothing
-    flows: [flow-schema-capture-and-scaffold]
+    flows: [flow-adopter-onboarding]
     certainty: assumed
     status: planned
   - id: GA-E003
@@ -106,12 +107,16 @@ tickets:
     description: "ADR-008's reproducible environment: containers for the database + data-API layer, seeded from the normative DDL in backends/showcase/init/showcase-backend.sql via backends/showcase/init, wired to the showcase CLI verbs; CI Linux lane can start it as a service for Epic F/J jobs"
     acceptance:
       mode: gherkin
+      supplementary: [live_probe]
       evidence: |
         Given a clean machine with container tooling
         When showcase up runs
         Then the data API serves the three seeded resources
         And showcase down leaves no running containers
-    flows: [flow-schema-capture-and-scaffold]
+        
+        Live probe showcase-stack, from the recipe seed state after showcase up applies the normative DDL. The drive command returns the HTTP response body of the seeded users read. That body is the evidence the client sees.
+      recipe: showcase-stack
+    flows: [flow-adopter-onboarding]
     certainty: assumed
     status: planned
   - id: GA-E004
@@ -136,7 +141,7 @@ tickets:
         When introspect postgres runs against it
         Then the emitted Snapshot classifies id/created_at/updated_at as server-owned
         And captures both enum types and all three FK relations
-    flows: [flow-schema-capture-and-scaffold, flow-schema-migration-reconcile]
+    flows: [flow-adopter-onboarding, flow-drift-detection-at-build]
     certainty: assumed
     status: planned
   - id: GA-E005
@@ -164,7 +169,7 @@ tickets:
         Given the showcase-generated API description
         When introspection runs
         Then all three resources emit with types matching the catalog frontend's reading
-    flows: [flow-schema-capture-and-scaffold, flow-schema-migration-reconcile]
+    flows: [flow-adopter-onboarding, flow-drift-detection-at-build]
     certainty: assumed
     status: planned
   - id: GA-E006
@@ -191,6 +196,6 @@ tickets:
         When both frontends process their half
         Then the two emitted Snapshots are byte-identical
         Or differ only in documented weak-truth markers listed by the test report
-    flows: [flow-schema-capture-and-scaffold]
+    flows: [flow-adopter-onboarding]
     certainty: assumed
     status: planned

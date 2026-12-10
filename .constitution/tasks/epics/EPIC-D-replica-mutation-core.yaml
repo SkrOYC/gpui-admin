@@ -1,22 +1,24 @@
 id: D
 name: "Replica & Mutation Core"
 kind: product
-priority: 3
+priority: 4
 capabilities: [CAP-006, CAP-010, CAP-019, CAP-020, CAP-021, CAP-050, CAP-051]
-depends_on: [C]
+depends_on: [M]
 scope:
   paths:
     - crates/gpui-admin-core/src/replica/store.rs
     - "crates/gpui-admin-core/src/replica/{entry.rs,range_set.rs}"
+    - crates/gpui-admin-core/src/replica/entry.rs
     - crates/gpui-admin-core/src/replica/overlay.rs
     - "crates/gpui-admin-core/src/mutation/{mod.rs,fifo.rs,settle.rs}"
+    - crates/gpui-admin-core/src/mutation/mod.rs
     - crates/gpui-admin-core/src/replica/invalidation.rs
     - crates/gpui-admin-core/src/replica/freshness.rs
     - crates/gpui-admin-core/src/replica/feed.rs
     - crates/gpui-admin-conformance/src/mock.rs
     - crates/gpui-admin-core/tests/interleavings.rs
-  tech_spec_patchable:
-    - tech-spec/adrs/ADR-005-replica-lww-overlay.md
+  out_of_scope: [".github/workflows/ci.yml", Cargo.toml, examples/showcase]
+  tech_spec_patchable: [tech-spec/adrs/ADR-005-replica-lww-overlay.md]
 estimated_diff_lines: 6500
 estimate_source: planned
 tickets:
@@ -55,7 +57,9 @@ tickets:
     depends_on: [GA-D001]
     category: Correctness
     scope:
-      in: ["crates/gpui-admin-core/src/replica/{entry.rs,range_set.rs}"]
+      in:
+        - "crates/gpui-admin-core/src/replica/{entry.rs,range_set.rs}"
+        - crates/gpui-admin-core/src/replica/entry.rs
       out: [crates/gpui-admin-core/src/replica/overlay.rs]
     verification:
       command: "cargo test -p gpui-admin-core replica::entry"
@@ -73,7 +77,7 @@ tickets:
         Given an entry invalidated while a fetch is in flight
         When the stale response arrives after new data installed
         Then the stale response is discarded by generation check
-    flows: [flow-windowed-browsing, flow-filter-sort-search]
+    flows: [flow-windowed-browsing]
     certainty: assumed
     status: planned
   - id: GA-D003
@@ -86,6 +90,7 @@ tickets:
       in:
         - crates/gpui-admin-core/src/replica/overlay.rs
         - "crates/gpui-admin-core/src/mutation/{mod.rs,fifo.rs,settle.rs}"
+        - crates/gpui-admin-core/src/mutation/mod.rs
       out: [crates/gpui-admin-ui/src/form]
     verification:
       command: "cargo test -p gpui-admin-core mutation::"
@@ -160,7 +165,7 @@ tickets:
         Given a stale entry whose last guard dropped
         When the eviction sweep runs
         Then the entry is removed and the record store is untouched
-    flows: [flow-windowed-browsing, flow-degraded-connectivity]
+    flows: [flow-windowed-browsing]
     certainty: assumed
     status: planned
   - id: GA-D006
@@ -190,7 +195,7 @@ tickets:
         Given a feed disconnect and reconnect
         When recovery runs
         Then every warm replica's observed queries are marked stale and refetch
-    flows: [flow-degraded-connectivity]
+    flows: [flow-windowed-browsing]
     certainty: assumed
     status: planned
   - id: GA-D007

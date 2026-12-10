@@ -1,0 +1,51 @@
+id: H
+name: HTTP client adapter
+kind: foundation
+priority: 3
+capabilities: []
+depends_on: [B]
+scope:
+  paths:
+    - crates/gpui-admin-core/src/provider/http.rs
+    - crates/gpui-admin-core/src/provider/mod.rs
+  out_of_scope:
+    - Cargo.toml
+    - Cargo.lock
+    - rust-toolchain.toml
+    - ".github/workflows/ci.yml"
+    - crates/gpui-admin-conformance/src
+  tech_spec_patchable: [tech-spec/adrs/ADR-003-provider-async-fn-httpclient.md]
+estimated_diff_lines: 750
+estimate_source: planned
+tickets:
+  - id: GA-H001
+    title: HTTP client adapter
+    type: Feature
+    effort: 3
+    depends_on: []
+    category: Feature-Evolution
+    scope:
+      in:
+        - crates/gpui-admin-core/src/provider/http.rs
+        - crates/gpui-admin-core/src/provider/mod.rs
+      out: [crates/gpui-admin-core/src/provider/traits.rs]
+    verification:
+      command: "cargo test -p gpui-admin-core http::"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if clean shutdown cannot be guaranteed without substrate changes; document the ordering hazard (ADR-003 notes it) and report."
+    description: "The thin adapter implementing the injected HTTP trait over the pinned HTTP stack, running on a dedicated runtime thread (ADR-003). Redaction of secret-classified header values at this boundary (RSK-10). Tested against an in-process TCP fixture: request/response lifecycle, timeout mapping to the retryable transport error, clean shutdown. Formerly GA-B004. This ticket owns crates/gpui-admin-core/src/provider/http.rs and the mod http line in provider/mod.rs. It does not edit the workspace manifests."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the adapter and an in-process test server
+        When a request exceeds its configured timeout
+        Then the caller receives a transport error marked retryable
+        And the runtime thread survives for subsequent requests
+        
+        Given a request carrying an authorization header
+        When the request is traced/logged
+        Then the header value is redacted
+    flows: [flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned

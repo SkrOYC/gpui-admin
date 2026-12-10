@@ -1,0 +1,64 @@
+id: R
+name: Typed builder
+kind: product
+priority: 3
+capabilities: [CAP-003, CAP-034]
+depends_on: [B]
+scope:
+  paths:
+    - crates/gpui-admin-core/src/resource
+    - crates/gpui-admin-core/src/resource/mod.rs
+  out_of_scope:
+    - examples/showcase
+    - crates/gpui-admin-core/src/replica
+    - crates/gpui-admin-core/src/mutation
+    - Cargo.toml
+    - ".github/workflows/ci.yml"
+  tech_spec_patchable:
+    - tech-spec/contracts/resource_builder.meta.yaml
+    - tech-spec/adrs/ADR-002-typed-builders-canonical.md
+estimated_diff_lines: 2000
+estimate_source: planned
+tickets:
+  - id: GA-R001
+    title: Typed builder authoring surface
+    type: Feature
+    effort: 8
+    depends_on: []
+    category: Feature-Evolution
+    scope:
+      in:
+        - crates/gpui-admin-core/src/resource
+        - crates/gpui-admin-core/src/resource/mod.rs
+      out:
+        - crates/gpui-admin-macros
+        - examples/showcase
+        - crates/gpui-admin-core/src/replica
+        - crates/gpui-admin-core/src/mutation
+    verification:
+      command: "cargo test -p gpui-admin-core resource:: && cargo doc -p gpui-admin-core --no-deps"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if any builder method would accept a stringly field reference; typed field identity is the surface's reason to exist (ADR-002)."
+    description: "Implement the normative builder API in full: resource::<R>(), Provider Binding key (default-binding fallback), undo_window(Duration) override, per-field config closures with the closed declarative FieldRule set plus closure escape hatch and quick_edit() restriction, relation declarations (belongs_to/has_many with typed targets; cross-binding accepted and marked UNVERIFIED; many_to_many over junction declarations), per-view projections with FormBuilder layout primitives (sections/columns), build() → ResourceDecl. Declarations are plain values: constructible in tests, iterable, registrable. The tracer declaration is reconstructed in a resource test, not by editing the showcase tracer. This ticket does not edit examples/showcase, replica, or mutation. GA-F002 deletes the hand-written impls. Formerly GA-F001."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the tracer resource declared through the builder
+        When the declaration value is inspected in a unit test
+        Then field config, rules, layout sections, projections and relations match the hand-written original
+        
+        Given a declaration whose relation targets another Provider's Resource
+        When registration runs
+        Then it is accepted, structurally verified only, and carries the UNVERIFIED marker
+        
+        Given a declaration with a duplicate projection entry or a quick_edit on a rich widget
+        When registration runs
+        Then the startup assertion rejects it with a message naming the offense
+    flows:
+      - flow-adopter-onboarding
+      - flow-provider-contract-and-capabilities
+      - flow-windowed-browsing
+      - flow-mutation-lifecycle
+    certainty: assumed
+    status: planned

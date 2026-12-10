@@ -1,0 +1,88 @@
+id: M
+name: Tracer core
+kind: product
+priority: 3
+capabilities: [CAP-018, CAP-019, CAP-020]
+depends_on: [B]
+scope:
+  paths:
+    - "examples/showcase/src/tracer/{schema.rs,resource.rs}"
+    - "crates/gpui-admin-core/src/replica/{mod.rs,entry.rs}"
+    - crates/gpui-admin-core/src/replica/mod.rs
+    - crates/gpui-admin-core/src/replica/entry.rs
+    - Cargo.toml
+    - "crates/gpui-admin-ui/src/form/{mod.rs,field.rs}"
+    - crates/gpui-admin-core/src/mutation/mod.rs
+    - examples/showcase/src/tracer/edit_panel.rs
+  out_of_scope:
+    - ".github/workflows/ci.yml"
+    - crates/gpui-admin-core/src/provider/http.rs
+    - crates/gpui-admin-core/src/provider/mod.rs
+  tech_spec_patchable: []
+estimated_diff_lines: 2500
+estimate_source: planned
+tickets:
+  - id: GA-M001
+    title: Hand-written tracer Resource and minimal replica slice
+    type: Feature
+    effort: 5
+    depends_on: []
+    category: Feature-Evolution
+    scope:
+      in:
+        - "examples/showcase/src/tracer/{schema.rs,resource.rs}"
+        - "crates/gpui-admin-core/src/replica/{mod.rs,entry.rs}"
+        - crates/gpui-admin-core/src/replica/mod.rs
+        - crates/gpui-admin-core/src/replica/entry.rs
+        - Cargo.toml
+      out:
+        - "crates/gpui-admin-core/src/replica/{overlay.rs,invalidation.rs,freshness.rs}"
+        - crates/gpui-admin-macros
+    verification:
+      command: "cargo test -p gpui-admin-core replica::minimal"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if the minimal slice needs an API the contract lacks; trigger a Stage 3 pass."
+    description: "Hand-implement the Resource/FieldIdent traits for the tracer User (exactly the Snapshot exemplar shape) and the smallest honest replica: query entry keyed by (filter, sort), windowed fetch through the mock, record store install, change notification. Headless deterministic tests. No derivation macros in this epic; this hand-written code is the normative target Epic F must emit. Both substrate integration seams are proven here before deeper investment. Formerly GA-C001. This ticket creates crates/gpui-admin-core/src/replica/entry.rs, the pinned replica-entry artifact, and adds examples/showcase to the workspace Cargo.toml member list. It adds no other dependency or member."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a warm replica and a query entry with rows 0..50 loaded
+        When rows 200..250 are demanded
+        Then exactly one window fetch is issued for the missing range
+        And observers are notified once the rows install
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-M002
+    title: "Form, mutation and undo seam"
+    type: Feature
+    effort: 5
+    depends_on: [GA-M001]
+    category: Feature-Evolution
+    scope:
+      in:
+        - "crates/gpui-admin-ui/src/form/{mod.rs,field.rs}"
+        - crates/gpui-admin-core/src/mutation/mod.rs
+        - examples/showcase/src/tracer/edit_panel.rs
+      out: [crates/gpui-admin-core/src/mutation/fifo.rs]
+    verification:
+      command: "cargo test -p gpui-admin-core mutation::minimal && cargo test -p gpui-admin-ui form::"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if entity-held input state cannot host the parse-preserving field machine; capture the exact limitation before any workaround."
+    description: "Two typed fields (text + enum-select) over the substrate's input states, keeping parsed values through domain-rule failures; save produces a sparse patch + previous; the minimal mutation coordinator stages the overlay (visible next frame — NFC-03), runs an undo window (revoke = never dispatched), dispatches to the mock, settles confirm/rollback. Formerly GA-C003. This ticket creates crates/gpui-admin-core/src/mutation/mod.rs."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a dirty tracer edit form
+        When save is pressed and undo is clicked within the window
+        Then the list view shows the original value again
+        And the mock provider records zero mutation calls
+        
+        Given the same form saved without undo
+        When the mock confirms
+        Then the overlay graduates and the list shows the canonical value
+    flows: [flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned

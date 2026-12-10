@@ -1,0 +1,55 @@
+id: P
+name: Substrate re-pin
+kind: foundation
+priority: 1
+capabilities: []
+depends_on: []
+scope:
+  paths:
+    - Cargo.toml
+    - Cargo.lock
+    - rust-toolchain.toml
+    - ".github/workflows/ci.yml"
+  out_of_scope: [crates/gpui-admin-core/src/provider/http.rs, examples/showcase]
+  tech_spec_patchable:
+    - tech-spec/stack.yaml
+    - tech-spec/adrs/ADR-011-substrate-rev-pinning.md
+estimated_diff_lines: 750
+estimate_source: planned
+tickets:
+  - id: GA-P001
+    title: Substrate re-pin to frozen git revs
+    type: Chore
+    effort: 3
+    depends_on: []
+    category: Dependency-Upgrade
+    scope:
+      in:
+        - Cargo.toml
+        - Cargo.lock
+        - rust-toolchain.toml
+        - ".github/workflows/ci.yml"
+      out: ["crates/*/src"]
+    verification:
+      command: "cargo build --workspace && cargo test --workspace"
+      expected: exit 0 on both P0 platforms
+    stop_conditions:
+      - "STOP if the frozen revs cannot satisfy either integration seam (windowed table, dock persistence); record findings and trigger an ADR-011 revision instead of patching."
+    description: "Execute ADR-011: point the substrate family (gpui, gpui-platform, gpui_macros, gpui-component, gpui-base) at lockfile-frozen git revs with dual-location manifests (fallback registry versions declared). Deliver the gpui_http_client vs zed-main http_client verdict (ADR-003 annotation) and amend contracts if the trait source migrates. Re-exercise both tracer-bullet seams via the Epic A-era smoke paths. Add the CI registry-resolution lane (publish gate prerequisite). Formerly GA-B000."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the workspace manifests declaring dual-location substrate dependencies
+        When cargo builds with the committed lockfile
+        Then every family member resolves from its frozen rev and the build is green
+        
+        Given the registry-resolution CI lane
+        When it runs against the same sources ignoring git locations
+        Then the outcome (pass/fail + missing-release list) is recorded in the PR description
+        
+        Given the HttpClient source verdict
+        When the re-pin PR merges
+        Then ADR-003 carries the decision and the conformance suite targets that source
+    flows: [flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned
