@@ -81,6 +81,13 @@ jobs:
       - name: build
         run: cargo build --workspace --locked
 
+      # Showcase backend (ADR-008) for the live introspection tests. Optional:
+      # those tests skip with a message when the stack is unreachable.
+      - name: Start showcase backend (Linux)
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        run: docker compose -f backends/showcase/compose.yaml up --detach --wait
+
       - name: test
         run: cargo test --workspace --locked
 

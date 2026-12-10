@@ -1,0 +1,33 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "Stock API", "version": "2.1.0" },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "warehouses": {
+        "type": "object",
+        "required": ["id", "code", "opened_on", "active"],
+        "properties": {
+          "id": { "type": "integer", "format": "int32", "readOnly": true },
+          "code": { "type": "string" },
+          "opened_on": { "type": "string", "format": "date" },
+          "active": { "type": "boolean", "default": true }
+        }
+      },
+      "items": {
+        "type": "object",
+        "required": ["id", "warehouse_id", "sku", "quantity", "weight_kg", "unit_price", "updated_at"],
+        "properties": {
+          "id": { "type": "integer", "format": "int64", "readOnly": true },
+          "warehouse_id": { "type": "integer", "format": "int32" },
+          "sku": { "type": "string" },
+          "quantity": { "type": "integer", "format": "int32", "default": 0 },
+          "weight_kg": { "type": "number", "format": "float", "nullable": true },
+          "unit_price": { "type": "number", "format": "decimal" },
+          "updated_at": { "type": "string", "format": "date-time", "readOnly": true },
+          "attrs": { "type": "object", "nullable": true }
+        }
+      }
+    }
+  }
+}

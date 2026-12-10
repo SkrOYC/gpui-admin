@@ -1,0 +1,6 @@
+---
+source: crates/gpui-admin-cli/tests/equivalence.rs
+expression: report
+---
+pair showcase: 33 differing value line(s), all on weak-truth-marked Fields
+user::Email: Unique
