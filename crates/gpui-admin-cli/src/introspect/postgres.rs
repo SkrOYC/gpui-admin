@@ -3,7 +3,6 @@
 //! keys) into the neutral model. Credentials come from `--url` or the
 //! standard `PG*` environment variables and are never written anywhere.
 
-use std::sync::Arc;
 use std::time::Duration;
 
 use postgres::config::SslMode;
@@ -148,7 +147,7 @@ fn sslmode_wire_name(mode: SslMode) -> &'static str {
     }
 }
 
-fn default_tls_config() -> Result<rustls::ClientConfig, Error> {
+fn default_tls_config() -> rustls::ClientConfig {
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
     let native = rustls_native_certs::load_native_certs();
@@ -156,17 +155,15 @@ fn default_tls_config() -> Result<rustls::ClientConfig, Error> {
     tls_config_with_roots(roots)
 }
 
-fn tls_config_with_roots(roots: rustls::RootCertStore) -> Result<rustls::ClientConfig, Error> {
-    rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-        .with_safe_default_protocol_versions()
-        .map_err(|e| Error::Source(format!("configuring TLS: {e}")))
-        .map(|builder| builder.with_root_certificates(roots).with_no_client_auth())
+fn tls_config_with_roots(roots: rustls::RootCertStore) -> rustls::ClientConfig {
+    rustls::ClientConfig::builder()
+        .with_root_certificates(roots)
+        .with_no_client_auth()
 }
 
 /// Reads `schema` through `config` into a Snapshot.
 pub(crate) fn introspect(config: &Config, schema: &str) -> Result<Snapshot, Error> {
-    let tls_config = default_tls_config()?;
-    introspect_with_tls(config, schema, tls_config)
+    introspect_with_tls(config, schema, default_tls_config())
 }
 
 fn introspect_with_tls(
@@ -505,14 +502,10 @@ mod tests {
             roots.add(cert_der.clone()).expect("add test root");
 
             let server_config = Arc::new(
-                ServerConfig::builder_with_provider(Arc::new(
-                    rustls::crypto::ring::default_provider(),
-                ))
-                .with_safe_default_protocol_versions()
-                .expect("server protocol versions")
-                .with_no_client_auth()
-                .with_single_cert(vec![cert_der], key_der)
-                .expect("server cert"),
+                ServerConfig::builder()
+                    .with_no_client_auth()
+                    .with_single_cert(vec![cert_der], key_der)
+                    .expect("server cert"),
             );
 
             let tls_completed = Arc::new(AtomicBool::new(false));
@@ -813,7 +806,7 @@ mod tests {
             server.port
         );
         let cfg = config(Some(&url)).expect("config");
-        let tls_cfg = super::tls_config_with_roots(server.roots.clone()).expect("tls cfg");
+        let tls_cfg = super::tls_config_with_roots(server.roots.clone());
         let snapshot = super::introspect_with_tls(&cfg, "public", tls_cfg).expect("tls introspect");
         assert!(
             server
@@ -835,7 +828,7 @@ mod tests {
             server.port
         );
         let cfg = config(Some(&url)).expect("config");
-        let tls_cfg = super::tls_config_with_roots(server.roots.clone()).expect("tls cfg");
+        let tls_cfg = super::tls_config_with_roots(server.roots.clone());
         let err = super::introspect_with_tls(&cfg, "public", tls_cfg)
             .expect_err("sslmode=require against non-TLS server must fail");
         assert!(matches!(err, super::Error::Source(_)));
@@ -855,7 +848,7 @@ mod tests {
             server.port
         );
         let cfg = config(Some(&url)).expect("config");
-        let tls_cfg = super::tls_config_with_roots(server.roots.clone()).expect("tls cfg");
+        let tls_cfg = super::tls_config_with_roots(server.roots.clone());
         let snapshot =
             super::introspect_with_tls(&cfg, "public", tls_cfg).expect("prefer fallback");
         assert!(
@@ -881,7 +874,7 @@ mod tests {
             server.port
         );
         let cfg = config(Some(&url)).expect("config");
-        let tls_cfg = super::tls_config_with_roots(server.roots.clone()).expect("tls cfg");
+        let tls_cfg = super::tls_config_with_roots(server.roots.clone());
         let snapshot = super::introspect_with_tls(&cfg, "public", tls_cfg).expect("disable plain");
         assert!(
             !server
