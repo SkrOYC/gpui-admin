@@ -252,8 +252,7 @@ live_verification:
       kind: http_response
       ref: "http://localhost:3000/users?limit=1"
     cleanup: cargo run -p gpui-admin-cli -- showcase down
-    exists: false
-    owner: GA-E003
+    exists: true
   - name: tracer-window
     surface: native
     launch: cargo run -p showcase --features tracer

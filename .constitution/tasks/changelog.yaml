@@ -1,4 +1,22 @@
 entries:
+  - version: v0.4.4
+    date: 2026-12-10
+    changed:
+      - "EPIC-B Provider contract, conformance, and mock archived: 5 tickets, 16 points, 12897 diff lines, 0 review rounds"
+      - "EPIC-E Toolchain MVP archived: 6 tickets, 22 points, 12422 diff lines, 0 review rounds"
+    added:
+      - "EPIC-B delivered the public provider contract in gpui-admin-core::provider (Resource, FieldSet, UpdatePatch, Query, Window, DataError/MutationError, DataProvider with bulk forms, SyncProvider, Capabilities, AuthProvider/NoAuth, ObjectStore) and the gpui-admin-conformance suite with an in-memory MockProvider passing it in both pagination modes."
+      - "gpui-admin CLI (GA-E001..GA-E006): format-2 Snapshot emitter with goldens, the cli.md command tree with exit codes 0-4, the showcase compose backend behind showcase up|down|seed, introspect postgres and introspect openapi frontends, and the paired equivalence corpus."
+      - "Follow-up from EPIC-E: introspect openapi reads http:// URLs only (no TLS client in the CLI manifest); an https:// spec URL is a usage error (exit 1). Add TLS when a manifest-owning epic adds a client dependency."
+      - "Follow-up from EPIC-E: introspect openapi parses JSON documents only (no YAML parser in the CLI manifest); a YAML spec is a source error (exit 2). Add YAML input when a manifest-owning epic adds a parser dependency."
+      - "Follow-up from EPIC-E: introspect postgres connects without TLS (NoTls; no TLS connector in the CLI manifest); sslmode=require (URL or PGSSLMODE) refuses the plaintext connection with exit 2 instead of downgrading. Add a TLS connector when a manifest-owning epic adds the dependency."
+      - "Follow-up from EPIC-E: The equivalence and live postgres tests skip with a message when the showcase database is unreachable; the Linux CI lane starts the stack best-effort (continue-on-error), so macOS CI exercises only the API halves."
+    by: reconcile
+    fast_lane_through: fa7c0ebab00f7982b8037aab423f859bfc21adc5
+    upstream:
+      prd: v0.2.2
+      architecture: v0.2.5
+      tech-spec: v0.3.9
   - version: v0.4.3
     date: 2026-12-10
     changed:
