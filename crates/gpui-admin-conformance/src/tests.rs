@@ -266,11 +266,11 @@ fn wrong_window_offsets_fail_the_windowing_obligation_with_rows() {
     let (observed, required) = failure(&report, ob::WINDOW_RANGE);
     assert_eq!(
         observed,
-        r#"Range { offset: 0, len: 3 } rows: ["zeta", "beta", "alpha one"]"#
+        r#"Range { offset: 0, len: 3 } rows: [(6, "zeta", 2, None), (2, "beta", 3, None), (1, "alpha one", 5, Some("first"))]"#
     );
     assert_eq!(
         required,
-        r#"Range { offset: 0, len: 3 } rows: ["delta", "zeta", "beta"]"#
+        r#"Range { offset: 0, len: 3 } rows: [(4, "delta", 1, None), (6, "zeta", 2, None), (2, "beta", 3, None)]"#
     );
     assert!(report.to_string().contains("FAIL window.range: observed"));
 }

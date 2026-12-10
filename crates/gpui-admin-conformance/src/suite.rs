@@ -517,11 +517,7 @@ async fn check_filter<P: DataProvider>(
         .into_iter()
         .filter(|r| r.2 > 4 && ["alpha one", "gamma", "beta"].contains(&r.1.as_str()))
         .collect();
-    ensure(
-        "rank > 4 AND name IN [alpha one, gamma, beta]",
-        names(&rows),
-        names(&want),
-    )?;
+    ensure("rank > 4 AND name IN [alpha one, gamma, beta]", rows, want)?;
 
     let query = Query::new()
         .filter(WidgetField::Note, FilterOp::IsNull, FilterValue::Null)
@@ -531,7 +527,7 @@ async fn check_filter<P: DataProvider>(
         .into_iter()
         .filter(|r| r.3.is_none())
         .collect();
-    ensure("note IS NULL", names(&rows), names(&want))
+    ensure("note IS NULL", rows, want)
 }
 
 async fn check_sort<P: DataProvider>(
@@ -546,11 +542,7 @@ async fn check_sort<P: DataProvider>(
             &Query::new().sort_by(WidgetField::Rank, dir),
         )
         .await?;
-        ensure(
-            &format!("sort rank {dir:?}"),
-            names(&rows),
-            names(&by_rank(seeded, dir)),
-        )?;
+        ensure(&format!("sort rank {dir:?}"), rows, by_rank(seeded, dir))?;
     }
     Ok(())
 }
@@ -571,7 +563,7 @@ async fn check_range<P: DataProvider>(
             .map_err(|e| violation(e, "Ok(page)"))?;
         let end = (offset + len).min(ordered.len());
         let want = ordered.get(offset..end).unwrap_or_default();
-        ensure(&format!("{window:?} rows"), names(&page.items), names(want))?;
+        ensure(&format!("{window:?} rows"), page.items, want.to_vec())?;
         ensure(
             &format!("{window:?} next under RandomAccess"),
             page.next.is_some(),
@@ -594,8 +586,8 @@ async fn check_cursor<P: DataProvider>(
     .await?;
     ensure(
         "cursor walk rows (len 3)",
-        names(&rows),
-        names(&by_rank(seeded, SortDir::Asc)),
+        rows,
+        by_rank(seeded, SortDir::Asc),
     )
 }
 
@@ -667,11 +659,7 @@ async fn check_search<P: DataProvider>(
         .into_iter()
         .filter(|r| r.1.contains("alpha") || r.3.as_deref().is_some_and(|n| n.contains("alpha")))
         .collect();
-    ensure(
-        "search \"alpha\" (search declared)",
-        names(&rows),
-        names(&want),
-    )
+    ensure("search \"alpha\" (search declared)", rows, want)
 }
 
 async fn check_update_sparse<P: DataProvider>(
