@@ -174,8 +174,11 @@ impl<'a> Reader<'a> {
             let (target_ty, target_null) = type_of(target);
             // Siblings of `$ref` narrow it: a stated type admits null only if
             // both do; without one, either side's nullable marker counts.
+            // An untyped, unenumerated target constrains nothing, null included.
+            let target_admits_null =
+                target_null || (target_ty.is_none() && target.array("enum").is_empty());
             explicit_null = if ty.is_some() {
-                explicit_null && target_null
+                explicit_null && target_admits_null
             } else {
                 explicit_null || target_null
             };
@@ -546,6 +549,15 @@ mod tests {
         let s = snapshot(&doc("3.1.0", r#""s": {"enum": ["draft", null]}"#, r#""s""#));
         let field = &s.resources[0].fields[0];
         assert!(field.nullable && field.kind == FieldKind::Enum);
+    }
+
+    #[test]
+    fn narrowing_an_unconstrained_reference_keeps_null() {
+        let text = r##"{"openapi": "3.1.0", "info": {"title": "T", "version": "1"}, "components": {"schemas": {
+            "Any": {},
+            "Widget": {"type": "object", "required": ["at"],
+                       "properties": {"at": {"$ref": "#/components/schemas/Any", "type": ["string", "null"]}}}}}}"##;
+        assert!(snapshot(text).resources[0].fields[0].nullable);
     }
 
     #[test]
