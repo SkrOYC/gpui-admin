@@ -99,7 +99,7 @@ bill_of_materials:
     role: library
     version: "0.13.5"
     ecosystem: cargo
-    justification: "Backing for our thin HttpClient adapter (own crate module, dedicated tokio-runtime thread — the upstream reqwest_client pattern; no published equivalent exists, verified). Uses features = [\"rustls-no-provider\", \"http2\", \"system-proxy\"] with default-features = false so the workspace shares the single ring-backed rustls crypto provider."
+    justification: "Backing for our thin HttpClient adapter (own crate module, dedicated tokio-runtime thread — the upstream reqwest_client pattern; no published equivalent exists, verified) and the transport of the S3 Object Store adapter (ADR-014), which builds its own client with redirects and implicit retries disabled. Uses features = [\"rustls-no-provider\", \"http2\", \"system-proxy\"] with default-features = false so the workspace shares the single ring-backed rustls crypto provider."
     certainty: settled
     evidence:
       kind: repository
@@ -110,7 +110,7 @@ bill_of_materials:
     role: runtime
     version: "1.54.1"
     ecosystem: cargo
-    justification: "Dedicated single-thread tokio runtime for the reqwest-backed gpui_http_client::HttpClient adapter in gpui-admin-core (ADR-003). Direct dependency with default-features = false and features = [\"rt\", \"net\", \"time\", \"sync\"]."
+    justification: "Dedicated current-thread tokio runtime on its own OS thread: today the private RuntimeThread behind the reqwest-backed gpui_http_client::HttpClient adapter in gpui-admin-core (ADR-003); ADR-014 makes it the public provider::DedicatedRuntime that the PostgreSQL Provider (ADR-012) and the S3 Object Store adapter also run on. Futures stay executor-agnostic. Direct dependency with default-features = false and features = [\"rt\", \"net\", \"time\", \"sync\"]."
     certainty: settled
     evidence:
       kind: repository
@@ -187,7 +187,7 @@ bill_of_materials:
     role: library
     version: "7.0.0"
     ecosystem: cargo
-    justification: "Platform config directory for R9 (dirs::config_dir). Cargo.lock also contains transitive 5.0.1 and 6.0.0; the direct pin is 7.0.0. The 7.0 breaking change touches only preference_dir on Windows, which the layout store does not use."
+    justification: "Platform directories for R9: dirs::config_dir for the layout store and, per ADR-015, dirs::data_local_dir for Drafts so they never land in synced or roaming profiles. Cargo.lock also contains transitive 5.0.1 and 6.0.0; the direct pin is 7.0.0. The 7.0 breaking change touches only preference_dir on Windows, which the layout store does not use."
     certainty: settled
     evidence:
       kind: repository
@@ -231,7 +231,7 @@ bill_of_materials:
     role: library
     version: "0.14.0"
     ecosystem: cargo
-    justification: "Rustls TLS connector for postgres 0.19 in introspect postgres (GA-T001). Pure-Rust TLS via ring; avoids native-tls and OpenSSL."
+    justification: "Rustls TLS connector for postgres 0.19 in introspect postgres (GA-T001) and for tokio-postgres in the PostgreSQL Provider (ADR-012). Pure-Rust TLS via ring; avoids native-tls and OpenSSL."
     certainty: settled
     evidence:
       kind: repository
@@ -243,7 +243,7 @@ bill_of_materials:
     role: library
     version: "0.23.48"
     ecosystem: cargo
-    justification: "Shared pure-Rust TLS 1.2/1.3 engine for introspect postgres (GA-T001) and introspect openapi HTTPS (GA-T002), using the ring crypto provider."
+    justification: "Shared pure-Rust TLS 1.2/1.3 engine for introspect postgres (GA-T001), introspect openapi HTTPS (GA-T002), the HTTP adapter, the PostgreSQL Provider (ADR-012, ClientConfig built with builder_with_provider(ring)), and the S3 adapter (ADR-014), using the ring crypto provider."
     certainty: settled
     evidence:
       kind: repository
@@ -255,7 +255,7 @@ bill_of_materials:
     role: library
     version: "0.8.5"
     ecosystem: cargo
-    justification: Loads platform and enterprise root certificates for introspect postgres TLS verification alongside webpki-roots (GA-T001).
+    justification: "Loads platform and enterprise root certificates for introspect postgres TLS verification (GA-T001) and for the PostgreSQL Provider (ADR-012), alongside webpki-roots and Adopter-supplied extra roots."
     certainty: settled
     evidence:
       kind: repository
@@ -267,7 +267,7 @@ bill_of_materials:
     role: library
     version: "1.0.12"
     ecosystem: cargo
-    justification: Mozilla CA root certificates shared by introspect postgres (GA-T001) and introspect openapi HTTPS via ureq (GA-T002).
+    justification: "Mozilla CA root certificates shared by introspect postgres (GA-T001), introspect openapi HTTPS via ureq (GA-T002), the PostgreSQL Provider (ADR-012), and the S3 adapter (ADR-014)."
     certainty: settled
     evidence:
       kind: repository
@@ -358,7 +358,7 @@ bill_of_materials:
     role: library
     version: "1.29.3"
     ecosystem: cargo
-    justification: "Record ids. The Snapshot exemplar uses uuid::Uuid for User.id and User.org_id, and Provider FilterValue has a Uuid variant. The User struct derives serde::Serialize and serde::Deserialize, so the direct requirement enables feature serde and keeps default feature std. Feature v4 is not enabled on that requirement: the exemplar and the contract carry Uuid values and do not generate them. gpui-pre 0.3.16 depends on uuid ^1.1 with features serde and v4. The manifest requirement is 1.23.4 (edition 2021, rust-version 1.85.0), the version GA-P001 added the direct workspace dependency at. The 2026-12-10 dependency refresh locked 1.29.3, the crates.io latest stable on that date (edition 2021, rust-version 1.89.0, not yanked), which satisfies both requirements and builds as a dependency of the workspace edition 2024 crate on rust-version 1.100.0. This pin records the locked 1.29.3. No later epic edits a manifest or Cargo.lock."
+    justification: "Record ids. The Snapshot exemplar uses uuid::Uuid for User.id and User.org_id, and Provider FilterValue has a Uuid variant. The User struct derives serde::Serialize and serde::Deserialize, so the direct requirement enables feature serde and keeps default feature std. Feature v4 is not enabled on that requirement: the exemplar and the contract carry Uuid values and do not generate them. gpui-pre 0.3.16 depends on uuid ^1.1 with features serde and v4. The manifest requirement is 1.23.4 (edition 2021, rust-version 1.85.0), the version GA-P001 added the direct workspace dependency at. The 2026-12-10 dependency refresh locked 1.29.3, the crates.io latest stable on that date (edition 2021, rust-version 1.89.0, not yanked), which satisfies both requirements and builds as a dependency of the workspace edition 2024 crate on rust-version 1.100.0. This pin records the locked 1.29.3. Manifest edits follow R16 and R16b (guidelines.md)."
     certainty: settled
     evidence:
       kind: repository
@@ -370,7 +370,7 @@ bill_of_materials:
     role: library
     version: "0.3.55"
     ecosystem: cargo
-    justification: "Aware timestamps. The Snapshot exemplar uses time::OffsetDateTime for TimestampAware fields (last_seen_at, created_at), and Provider FilterValue's TimestampAware variant is that type. The User derive needs Serialize and Deserialize on OffsetDateTime, which feature serde provides (numeric tuple form). formatting, parsing, serde-human-readable, serde-well-known, and macros are not enabled: the exemplar does not format timestamps, and presentation formatting stays the ICU4X pin-at-planning row. This is the time crate, not std::time. Edition 2024, rust-version 1.88.0, within workspace rust-version 1.100.0. serde_core ^1.0.220 matches the locked serde_core 1.0.230. The direct requirement is version 0.3.55 with feature serde, default features left on. GA-P001 added it. No later epic edits a manifest or Cargo.lock."
+    justification: "Aware timestamps. The Snapshot exemplar uses time::OffsetDateTime for TimestampAware fields (last_seen_at, created_at), and Provider FilterValue's TimestampAware variant is that type. The User derive needs Serialize and Deserialize on OffsetDateTime, which feature serde provides (numeric tuple form). formatting, parsing, serde-human-readable, serde-well-known, and macros are not enabled: the exemplar does not format timestamps, and the presentation module (ADR-013) builds canonical text from OffsetDateTime components and resolves zones through jiff, so ADR-013 adds no time feature. This is the time crate, not std::time. Edition 2024, rust-version 1.88.0, within workspace rust-version 1.100.0. serde_core ^1.0.220 matches the locked serde_core 1.0.230. The direct requirement is version 0.3.55 with feature serde, default features left on. GA-P001 added it. Manifest edits follow R16 and R16b (guidelines.md)."
     certainty: settled
     evidence:
       kind: repository
@@ -382,7 +382,7 @@ bill_of_materials:
     role: library
     version: "1.43.0"
     ecosystem: cargo
-    justification: "Exact-decimal scalar behind FieldKind::Decimal (CAP-312). The Snapshot exemplar's balance field is rust_decimal::Decimal, Provider FilterValue's Decimal variant is that type, and form parsing shares it. Money is never routed through binary floats. Default features are serde and std. Without serde-float, Serialize for Decimal writes a string. serde-float, serde-with-float, serde-with-str, macros, and db-postgres are not enabled: the exemplar and the Provider contract do not need them, and serde-float serializes through f64. Edition 2021, rust-version 1.67.1, within workspace rust-version 1.100.0 and edition 2024. serde ^1.0 matches workspace serde 1.0.230. num-traits 0.2.19 and arrayvec 0.7.9 already in Cargo.lock satisfy its required deps. gpui-component optional feature decimal also uses rust_decimal; this pin does not enable that feature. The direct requirement is version 1.43.0 with default features. GA-P001 added it. No later epic edits a manifest or Cargo.lock."
+    justification: "Exact-decimal scalar behind FieldKind::Decimal (CAP-312). The Snapshot exemplar's balance field is rust_decimal::Decimal, Provider FilterValue's Decimal variant is that type, and form parsing shares it. Money is never routed through binary floats. Default features are serde and std. Without serde-float, Serialize for Decimal writes a string. serde-float, serde-with-float, serde-with-str, macros, and db-postgres are not enabled on the workspace requirement: the exemplar and the Provider contract do not need them, and serde-float serializes through f64. The PostgreSQL Provider crate (ADR-012) enables db-tokio-postgres on its own dependency for exact NUMERIC decoding; serde-float stays off everywhere. Edition 2021, rust-version 1.67.1, within workspace rust-version 1.100.0 and edition 2024. serde ^1.0 matches workspace serde 1.0.230. num-traits 0.2.19 and arrayvec 0.7.9 already in Cargo.lock satisfy its required deps. gpui-component optional feature decimal also uses rust_decimal; this pin does not enable that feature. The direct requirement is version 1.43.0 with default features. GA-P001 added it. Manifest edits follow R16 and R16b (guidelines.md)."
     certainty: settled
     evidence:
       kind: repository
@@ -390,6 +390,97 @@ bill_of_materials:
       version: "1.43.0"
       date: 2026-12-10
       note: "Direct workspace dependency added by GA-P001; registry source. cargo tree shows the enabled features match the justification and the compiled graph contains neither borsh nor time-macros."
+  - name: jiff
+    role: library
+    version: "1.1.1"
+    ecosystem: cargo
+    justification: "Time-zone engine of the presentation module gpui-admin-core::present (ADR-013, CAP-011): machine-zone detection, the IANA database, and DST gap and fold detection. Feature tzdb-bundle-always embeds the IANA database as a fallback; the system zoneinfo stays preferred. A private dependency: jiff never appears in a public signature, where time and rust_decimal stay the scalars. Already compiled through gpui-base and gpui-component 0.13.0, so no second copy of the 1.x line enters the build; Cargo.lock also holds a transitive jiff 0.2.46. Unlicense OR MIT, MSRV 1.85."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: Cargo.lock
+      version: "1.1.1"
+      date: 2026-12-10
+      note: "Locked transitively through gpui-base 0.13.0 today; gpui-admin-core declares it directly with feature tzdb-bundle-always when the presentation module lands (ADR-013). jiff-tzdb 1.0.0 (IANA 2026f) is the bundle crate, also locked. External facts: https://docs.rs/jiff/1.1.1/jiff/tz/struct.TimeZone.html, checked 2026-12-10."
+  - name: tokio-postgres
+    role: library
+    version: "0.7.19"
+    ecosystem: cargo
+    justification: "Wire-protocol client of the first-party PostgreSQL Provider (ADR-012): query_typed positional parameters, CancelToken, and structured DbError fields with SQLSTATE, constraint, and column. Pure Rust, no libpq. Feature with-time-0_3, with-uuid-1, and with-serde_json-1 give the scalar codecs; postgres-types 0.2.15 is reached through tokio_postgres::types and is not a direct dependency. MIT OR Apache-2.0, MSRV 1.85."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: Cargo.lock
+      version: "0.7.19"
+      date: 2026-12-10
+      note: "Locked transitively through postgres 0.19.15 today; the PostgreSQL Provider crate declares it directly (ADR-012). Source: https://crates.io/api/v1/crates/tokio-postgres, checked 2026-12-10."
+  - name: deadpool-postgres
+    role: library
+    version: "0.15.0"
+    ecosystem: cargo
+    justification: "Connection pool of the PostgreSQL Provider (ADR-012): recycling and Object::take, so a cancelled read's connection is discarded rather than reused. default-features = false with rt_tokio_1. Brings deadpool 0.13.1 and deadpool-runtime. MIT OR Apache-2.0, MSRV 1.85."
+    certainty: assumed
+    assumption: "Not in Cargo.lock: the PostgreSQL Provider crate adds it when it is created (ADR-012), appending the row to [workspace.dependencies] under R16b. Version 0.15.0 is the crates.io release the A1 designers checked on 2026-12-10 (https://crates.io/api/v1/crates/deadpool-postgres)."
+  - name: quick-xml
+    role: library
+    version: "0.41.0"
+    ecosystem: cargo
+    justification: "Pull parser for S3 XML responses in the S3 Object Store adapter (ADR-014): UploadId, error Code and RequestId, and the CompleteMultipartUpload result, including an error embedded in an HTTP 200. Pinned at the locked 0.41 line, already in the build through wayland-scanner on Linux, so no second version compiles. MIT."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: Cargo.lock
+      version: "0.41.0"
+      date: 2026-12-10
+      note: "Locked transitively today; the S3 adapter crate declares it directly (ADR-014). If the 0.41 API proves insufficient, the adopting work records the version it needs. Source: https://docs.rs/crate/quick-xml/0.41.0/source/Cargo.toml, checked 2026-12-10."
+  - name: ring
+    role: library
+    version: "0.17.14"
+    ecosystem: cargo
+    justification: "HMAC-SHA256, SHA-256, and SystemRandom for the S3 adapter's own SigV4 signing and random object keys (ADR-014). The same crate already backs the workspace's rustls crypto provider, so nothing new compiles and no aws-lc-rs enters the graph. Apache-2.0 AND ISC, MSRV 1.66."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: Cargo.lock
+      version: "0.17.14"
+      date: 2026-12-10
+      note: "Locked through rustls today; the S3 adapter crate declares it directly (ADR-014)."
+  - name: bytes
+    role: library
+    version: "1.12.2"
+    ecosystem: cargo
+    justification: "Bytes::from_owner slices the caller's Arc<[u8]> into replayable multipart parts without copying in the S3 adapter (ADR-014). http-body is not adopted: progress counts acknowledged bytes per part, so no custom body type is needed. MIT, MSRV 1.57."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: Cargo.lock
+      version: "1.12.2"
+      date: 2026-12-10
+      note: "Locked through reqwest today; the S3 adapter crate declares it directly (ADR-014)."
+  - name: sha2
+    role: library
+    version: "0.11.3"
+    ecosystem: cargo
+    justification: "SHA-256 Draft file names and per-Field baseline digests in the Drafts store (ADR-015): stable across releases, unlike std's DefaultHasher, and independent of Record-id length. Cargo.lock also holds a transitive 0.10.9; the direct pin is the 0.11 line. MIT OR Apache-2.0, MSRV 1.85."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: Cargo.lock
+      version: "0.11.3"
+      date: 2026-12-10
+      note: "Locked transitively today; gpui-admin-ui declares it directly when the drafts module lands (ADR-015)."
+  - name: zeroize
+    role: library
+    version: "1.9.2"
+    ecosystem: cargo
+    justification: "Backs core's redacting Secret<T> (ADR-016, ruling S1): the value is zeroized on drop, and Debug and Display print [REDACTED]. Both adapters take credentials as Secret values. Apache-2.0 OR MIT, MSRV 1.85."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: Cargo.lock
+      version: "1.9.2"
+      date: 2026-12-10
+      note: "Locked through rustls today; gpui-admin-core declares it directly when Secret lands (ADR-016). Source: https://crates.io/api/v1/crates/zeroize, checked 2026-12-10."
   - name: "#[gpui::test] + TestAppContext"
     role: testing
     version: "(with gpui)"
@@ -440,30 +531,45 @@ bill_of_materials:
       date: 2026-12-10
   - name: PostgreSQL
     role: persistence
-    version: "17"
+    version: "17.7"
     ecosystem: other
-    justification: "Showcase database in the repo-contained compose stack (ADR-008 as amended). Seeded from backends/showcase/init/showcase-backend.sql. Not a Cargo crate; the Rust driver is the postgres entry."
-    certainty: assumed
-    assumption: "Version 17 is the stack.md and ADR-008 pin. backends/showcase/compose.yaml does not exist yet; GA-E003 creates it."
+    justification: "Compose database (ADR-008 as amended 2026-12-10): the catalog frontend's introspection fixture, the PostgreSQL Provider's CI Backend (ADR-012; conformance and live probes on the Linux lane), and the showcase data in databases showcase and billing (R19). Not a Cargo crate; the drivers are the postgres and tokio-postgres entries."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: backends/showcase/compose.yaml
+      version: "17.7"
+      date: 2026-12-10
+      note: "Service db, image postgres:17.7, bound to 127.0.0.1:5432, init directory backends/showcase/init."
   - name: PostgREST
     role: infrastructure
-    version: "13"
+    version: "13.0.7"
     ecosystem: other
-    justification: Showcase data API in the compose stack (ADR-008). Serves the seeded schema and a generated OpenAPI description for the second introspection frontend.
-    certainty: assumed
-    assumption: "Version 13 is the stack.md and ADR-008 pin. The compose file does not exist yet; GA-E003 creates it."
+    justification: "Compose data API kept only as the OpenAPI introspection source: it serves the seeded schema's generated Swagger 2.0 description for the second introspection frontend. No first-party Provider talks to it since ADR-012 (ADR-008 amendment, 2026-12-10)."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: backends/showcase/compose.yaml
+      version: "13.0.7"
+      date: 2026-12-10
+      note: "Service api, image postgrest/postgrest:v13.0.7, bound to 127.0.0.1:3000."
   - name: MinIO
     role: infrastructure
-    version: unpinned
+    version: "sha256:f0c756e741c11dc1f85618403c28c39915cd5618ce41437aac80dfdfc4579d6d"
     ecosystem: other
-    justification: "S3-compatible object store in the showcase compose stack so the first-party Object Store (CAP-608, crates/gpui-admin-core/src/provider/object_store.rs) can be exercised in CI. Added by the ADR-008 amendment on 2026-08-21."
-    certainty: assumed
-    assumption: "stack.md names MinIO and does not pin an image tag. The compose file does not exist yet; GA-E003 creates it. No tag is invented here."
+    justification: "S3-compatible object store in the compose stack, the CI target of the S3 Object Store adapter's port suite (ADR-014). Chainguard's source build of MinIO pinned by digest, because the community MinIO images were withdrawn from Docker Hub and Quay.io in 2026."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: backends/showcase/compose.yaml
+      version: "sha256:f0c756e741c11dc1f85618403c28c39915cd5618ce41437aac80dfdfc4579d6d"
+      date: 2026-12-10
+      note: "Service storage, image cgr.dev/chainguard/minio by this digest, API on 127.0.0.1:9000, console on 127.0.0.1:9001. The bucket creation step ADR-014 needs is not in the file yet."
   - name: GitHub Actions
     role: infrastructure
     version: checkout@v4
     ecosystem: other
-    justification: "CI on ubuntu-latest and macos-latest (NFC-40: P0 platforms only; a Windows lane is P1). Jobs today: fmt-check (which also rejects a git dependency without a 40-hex rev), clippy -D warnings, build, test, and the informational registry-resolution lane (ADR-011 publish-gate prerequisite; continue-on-error, outcome and missing-release list in the job summary). The workflow also pins dtolnay/rust-toolchain at 1.100.0 and Swatinem/rust-cache@v2. Conformance against the compose backend is added on the Linux lane when the showcase exists. The workflow is read-only (contents: read) and is not the release path."
+    justification: "CI on ubuntu-latest and macos-latest (NFC-40: P0 platforms only; a Windows lane is P1). Jobs today: fmt-check (which also rejects a git dependency without a 40-hex rev), clippy -D warnings, build, test, and the informational registry-resolution lane (ADR-011 publish-gate prerequisite; continue-on-error, outcome and missing-release list in the job summary). The workflow also pins dtolnay/rust-toolchain at 1.100.0 and Swatinem/rust-cache@v2. The Linux lane starts the compose stack as a required step and fails when the test output contains a SKIPPED marker; macOS runs the tests that need no stack. The PostgreSQL Provider conformance (ADR-012) and the S3 port suite (ADR-014) join the Linux lane under the same rule. The workflow is read-only (contents: read) and is not the release path."
     certainty: settled
     evidence:
       kind: repository
@@ -486,6 +592,6 @@ bill_of_materials:
     certainty: assumed
     assumption: "devenv.nix is in the repo and pins Rust 1.100.0, but the devenv program itself has no version pin."
 compatibility_policy:
-  pinning: "1. Substrate family (gpui-pre, gpui-pre-platform, gpui-pre-http-client, gpui-pre-macros, gpui-component, gpui-base): frozen together as one coherent set (ADR-011). Each member is exact-pinned to a registry release when one carries what the product plans against, otherwise dual-location at a 40-hex git rev; the current freeze is all-registry. Upgrades are deliberate, reviewed acts: one PR refreezing every member together, moving the toolchain with the lineage, and re-exercising the tracer-bullet seams. CI rejects any git dependency without a 40-hex rev. Publishes gate on upstream registry releases satisfying declared fallback versions, after a CI lane verifies registry-only resolution. Never floated, never auto-bumped (RSK-02). 2. Commodity crates: caret ranges plus a committed Cargo.lock. Renovate-style bumps are allowed when CI is green. 3. Public API SemVer: pre-1.0, minor means breaking (documented plainly in the README). The Provider contract and builder surface are the compatibility-critical APIs: any change to either requires the paired Conformance Suite change (RSK-07) and a migration note in the release notes. 4. Snapshot format versioning: schema.rs output carries a format marker; the derivation engine rejects Snapshots from an incompatible CLI generation with a re-run capture message. CLI and library versions may drift, but never silently. 5. Layout persistence: versioned JSON (data-models/workspace-layout.md migration rules); unknown versions or panels restore via the total-restoration rule (RSK-08), never crash. The Rust toolchain is pinned at 1.100.0 in rust-toolchain.toml and mirrored by hand in workspace.package.rust-version, ci.yml, and devenv.nix. The bill of materials records the versions Cargo.lock locks, except the *(pin at planning)* rows. Shared scalar baseline, commodity crates under section 2: uuid 1.23.4 (manifest requirement; Cargo.lock locks 1.29.3), time 0.3.55, and rust_decimal 1.43.0, for the Snapshot exemplar and Provider FilterValue. Only the dependency-baseline epic edits a manifest or Cargo.lock; later epics fill modules against the dependencies it declared. ICU4X (CAP-210) and keyring (CAP-702) are P1 libraries outside the bill of materials until the ticket that adopts each adds its row with the locked version."
+  pinning: "1. Substrate family (gpui-pre, gpui-pre-platform, gpui-pre-http-client, gpui-pre-macros, gpui-component, gpui-base): frozen together as one coherent set (ADR-011). Each member is exact-pinned to a registry release when one carries what the product plans against, otherwise dual-location at a 40-hex git rev; the current freeze is all-registry. Upgrades are deliberate, reviewed acts: one PR refreezing every member together, moving the toolchain with the lineage, and re-exercising the tracer-bullet seams. CI rejects any git dependency without a 40-hex rev. Publishes gate on upstream registry releases satisfying declared fallback versions, after a CI lane verifies registry-only resolution. Never floated, never auto-bumped (RSK-02). 2. Commodity crates: caret ranges plus a committed Cargo.lock. Renovate-style bumps are allowed when CI is green. 3. Public API SemVer: pre-1.0, minor means breaking (documented plainly in the README). The Provider contract and builder surface are the compatibility-critical APIs: any change to either requires the paired Conformance Suite change (RSK-07) and a migration note in the release notes. 4. Snapshot format versioning: schema.rs output carries a format marker; the derivation engine rejects Snapshots from an incompatible CLI generation with a re-run capture message. CLI and library versions may drift, but never silently. 5. Layout persistence: versioned JSON (data-models/workspace-layout.md migration rules); unknown versions or panels restore via the total-restoration rule (RSK-08), never crash. The Rust toolchain is pinned at 1.100.0 in rust-toolchain.toml and mirrored by hand in workspace.package.rust-version, ci.yml, and devenv.nix. The bill of materials records the versions Cargo.lock locks, except the *(pin at planning)* rows. Shared scalar baseline, commodity crates under section 2: uuid 1.23.4 (manifest requirement; Cargo.lock locks 1.29.3), time 0.3.55, and rust_decimal 1.43.0, for the Snapshot exemplar and Provider FilterValue. Manifest ownership (R16, R16b): each epic owns the manifests of the crates it owns; the root [workspace.dependencies] table and Cargo.lock are shared and merge-resolved, no epic owns them, an epic appends only the rows this bill of materials pins, and a conflict is resolved on rebase by re-running cargo, never by hand-merging the lockfile. ICU4X (CAP-210) and keyring (CAP-702) are P1 libraries outside the bill of materials until the ticket that adopts each adds its row with the locked version."
   lockfiles: [Cargo.lock]
   upgrade_boundaries: "A substrate-family refreeze follows ADR-011 (one PR, every member together, both integration seams re-exercised) and does not need a new ADR. Changing that pinning rule, adopting a new contract family, or adopting a new persistence engine does need an ADR. Commodity crates move by caret ranges and the committed Cargo.lock when CI is green, with no ADR. A breaking change to the Provider contract or the builder surface follows policy section 3 (paired conformance change and a release note) and needs a new ADR only when the compatibility rule itself changes. Snapshot format-marker bumps follow policy section 4. Layout format_version bumps follow policy section 5."
