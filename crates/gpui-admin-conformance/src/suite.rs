@@ -46,9 +46,11 @@ pub mod obligations {
     pub const MUTATION_DELETE: &str = "mutation.delete";
     /// `create_many` reports one outcome per item, in request order.
     pub const BULK_CREATE_MANY: &str = "bulk.create_many";
-    /// `update_many` reports partial failure per item, or fails fast untouched.
+    /// `update_many` reports partial failure per item, or (only when
+    /// `conditional_update` is declared) fails fast untouched.
     pub const BULK_UPDATE_MANY: &str = "bulk.update_many";
-    /// `delete_many` reports partial failure per item, or fails fast untouched.
+    /// `delete_many` reports partial failure per item, or (only when
+    /// `conditional_update` is declared) fails fast untouched.
     pub const BULK_DELETE_MANY: &str = "bulk.delete_many";
     /// A declared change feed delivers committed mutations.
     pub const CAPABILITY_CHANGE_FEED: &str = "capability.change_feed";
@@ -283,14 +285,14 @@ pub async fn run<P: DataProvider, F: Fn() -> P>(make: F) -> Report {
             Box::pin(check_conditional(p, c, s))
         }),
         (ob::MUTATION_DELETE, |p, _, s| Box::pin(check_delete(p, s))),
-        (ob::BULK_CREATE_MANY, |p, _, _| {
-            Box::pin(check_create_many(p))
+        (ob::BULK_CREATE_MANY, |p, _, s| {
+            Box::pin(check_create_many(p, s))
         }),
-        (ob::BULK_UPDATE_MANY, |p, _, s| {
-            Box::pin(check_update_many(p, s))
+        (ob::BULK_UPDATE_MANY, |p, c, s| {
+            Box::pin(check_update_many(p, c, s))
         }),
-        (ob::BULK_DELETE_MANY, |p, _, s| {
-            Box::pin(check_delete_many(p, s))
+        (ob::BULK_DELETE_MANY, |p, c, s| {
+            Box::pin(check_delete_many(p, c, s))
         }),
     ];
     for (obligation, check) in groups {
@@ -763,7 +765,10 @@ async fn check_delete<P: DataProvider>(
     }
 }
 
-async fn check_create_many<P: DataProvider>(provider: &P) -> Result<(), Violation> {
+async fn check_create_many<P: DataProvider>(
+    provider: &P,
+    seeded: &[WidgetRecord],
+) -> Result<(), Violation> {
     let payloads: Vec<NewWidget> = vec![
         ("bulk a".into(), 101, None),
         ("bulk b".into(), 102, Some("b".into())),
@@ -777,7 +782,21 @@ async fn check_create_many<P: DataProvider>(provider: &P) -> Result<(), Violatio
     ensure("create_many error indices", errors, vec![])?;
     let ok: Vec<(usize, NewWidget)> = result.ok.iter().map(|(i, row)| (*i, body(row))).collect();
     let want: Vec<(usize, NewWidget)> = payloads.iter().map(expected_from).enumerate().collect();
-    ensure("create_many ok items", ok, want)
+    ensure("create_many ok items", ok, want)?;
+    let ids: Vec<u64> = result.ok.iter().map(|(_, row)| row.0).collect();
+    let fresh: BTreeSet<u64> = ids
+        .iter()
+        .copied()
+        .filter(|id| seeded.iter().all(|r| r.0 != *id))
+        .collect();
+    ensure("create_many distinct new ids", fresh.len(), ids.len())?;
+    let stored = provider
+        .get_many::<Widgets>(&ids)
+        .await
+        .map_err(|e| violation(e, "Ok(rows)"))?;
+    let stored: BTreeSet<WidgetRecord> = stored.into_iter().collect();
+    let reported: BTreeSet<WidgetRecord> = result.ok.into_iter().map(|(_, row)| row).collect();
+    ensure("create_many stored Records", stored, reported)
 }
 
 fn check_partial<T>(
@@ -804,6 +823,7 @@ fn check_partial<T>(
 
 async fn check_update_many<P: DataProvider>(
     provider: &P,
+    caps: Capabilities,
     seeded: &[WidgetRecord],
 ) -> Result<(), Violation> {
     let ids = [seeded[3].0, missing_id(seeded), seeded[4].0];
@@ -824,18 +844,23 @@ async fn check_update_many<P: DataProvider>(
             }
             Ok(())
         }
-        Err(MutationError::Data(DataError::UnsupportedQuery { .. })) => {
+        Err(MutationError::Data(DataError::UnsupportedQuery { .. })) if caps.conditional_update => {
             unchanged(provider, seeded).await
         }
         Err(e) => Err(violation(
             e,
-            "Ok(per-item BulkResult) or a fail-fast Err(Data(UnsupportedQuery))",
+            if caps.conditional_update {
+                "Ok(per-item BulkResult) or a fail-fast Err(Data(UnsupportedQuery))"
+            } else {
+                "Ok(per-item BulkResult) (fail-fast needs conditional_update declared)"
+            },
         )),
     }
 }
 
 async fn check_delete_many<P: DataProvider>(
     provider: &P,
+    caps: Capabilities,
     seeded: &[WidgetRecord],
 ) -> Result<(), Violation> {
     let ids = [seeded[5].0, missing_id(seeded), seeded[6].0];
@@ -852,12 +877,16 @@ async fn check_delete_many<P: DataProvider>(
             }
             Ok(())
         }
-        Err(MutationError::Data(DataError::UnsupportedQuery { .. })) => {
+        Err(MutationError::Data(DataError::UnsupportedQuery { .. })) if caps.conditional_update => {
             unchanged(provider, seeded).await
         }
         Err(e) => Err(violation(
             e,
-            "Ok(per-item BulkResult) or a fail-fast Err(Data(UnsupportedQuery))",
+            if caps.conditional_update {
+                "Ok(per-item BulkResult) or a fail-fast Err(Data(UnsupportedQuery))"
+            } else {
+                "Ok(per-item BulkResult) (fail-fast needs conditional_update declared)"
+            },
         )),
     }
 }
