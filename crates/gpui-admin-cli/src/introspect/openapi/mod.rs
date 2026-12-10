@@ -137,16 +137,8 @@ impl<'a> Reader<'a> {
     }
 
     fn property(&self, schema: &'a Json) -> Property<'a> {
-        let mut explicit_null = schema.flag("nullable") || schema.flag("x-nullable");
+        let (mut ty, mut explicit_null) = type_of(schema);
         let mut schema = schema;
-        let mut ty = match schema.get("type") {
-            Some(Json::String(t)) => Some(t.as_str()),
-            Some(Json::Array(types)) => {
-                explicit_null |= types.iter().any(|t| t.as_str() == Some("null"));
-                types.iter().filter_map(Json::as_str).find(|t| *t != "null")
-            }
-            _ => None,
-        };
         let variants = ["anyOf", "oneOf"]
             .iter()
             .flat_map(|k| schema.array(k))
@@ -173,7 +165,9 @@ impl<'a> Reader<'a> {
         if let Some((name, target)) = reference.and_then(|r| self.lookup(r)) {
             ref_name = Some(name);
             schema = target;
-            ty = target.str("type").or(ty);
+            let (target_ty, target_null) = type_of(target);
+            ty = target_ty.or(ty);
+            explicit_null |= target_null;
         }
         Property {
             schema,
@@ -254,6 +248,20 @@ impl<'a> Reader<'a> {
             });
         }
         resource
+    }
+}
+
+/// The scalar `type` and whether the schema itself admits null
+/// (`nullable`, `x-nullable`, or a 3.1 `type` array containing `"null"`).
+fn type_of(schema: &Json) -> (Option<&str>, bool) {
+    let null = schema.flag("nullable") || schema.flag("x-nullable");
+    match schema.get("type") {
+        Some(Json::String(t)) => (Some(t.as_str()), null),
+        Some(Json::Array(types)) => (
+            types.iter().filter_map(Json::as_str).find(|t| *t != "null"),
+            null || types.iter().any(|t| t.as_str() == Some("null")),
+        ),
+        _ => (None, null),
     }
 }
 
@@ -424,6 +432,18 @@ mod tests {
         let members = &s.resources[1];
         assert_eq!(members.relations, []);
         assert!(members.fields[0].inferred.contains(&Aspect::Relation));
+    }
+
+    #[test]
+    fn referenced_nullability_and_type_arrays_carry_through() {
+        let text = r##"{"openapi": "3.1.0", "info": {"title": "T", "version": "1"}, "components": {"schemas": {
+            "Stamp": {"type": ["string", "null"], "format": "date-time"},
+            "Widget": {"type": "object", "required": ["at"],
+                       "properties": {"at": {"$ref": "#/components/schemas/Stamp"}}}}}}"##;
+        let s = snapshot(text);
+        let field = &s.resources[0].fields[0];
+        assert!(field.nullable && !field.inferred.contains(&Aspect::Nullable));
+        assert_eq!(field.kind, FieldKind::TimestampAware);
     }
 
     #[test]
