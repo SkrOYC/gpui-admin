@@ -34,7 +34,7 @@ tickets:
       expected: exit 0
     stop_conditions:
       - "STOP if clean shutdown cannot be guaranteed without substrate changes; document the ordering hazard (ADR-003 notes it) and report."
-    description: "The thin adapter implementing the injected HTTP trait over the pinned HTTP stack, running on a dedicated runtime thread (ADR-003). Redaction of secret-classified header values at this boundary (RSK-10). Tested against an in-process TCP fixture: request/response lifecycle, timeout mapping to the retryable transport error, clean shutdown. Formerly GA-B004. This ticket owns crates/gpui-admin-core/src/provider/http.rs and the mod http line in provider/mod.rs. It does not edit the workspace manifests."
+    description: "The thin adapter implementing the injected HTTP trait over the pinned HTTP stack, running on a dedicated runtime thread (ADR-003). Redaction of secret-classified header values at this boundary (RSK-10). Tested against an in-process TCP fixture: request/response lifecycle, timeout mapping to the retryable transport error, clean shutdown. Formerly GA-B004. Scope is crates/gpui-admin-core/src/provider/http.rs and crates/gpui-admin-core/src/provider/mod.rs. The edit in provider/mod.rs is the mod http declaration and no other line of that file. It does not edit the workspace manifests. Epic M does not own either path."
     acceptance:
       mode: gherkin
       evidence: |

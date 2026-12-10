@@ -42,14 +42,14 @@ tickets:
       expected: exit 0
     stop_conditions:
       - "STOP if derivation would read any file at expansion time; token-only operation is ADR-001's hermeticity guarantee."
-      - "STOP if the derived tracer resource behaves differently from the hand-written one in any Epic C/D test; that divergence is the epic's failure signal."
-    description: "The B4 engine: macros consuming committed Snapshot tokens to derive Resource/FieldIdent implementations, FieldSet widths, CreatePayload (server-owned exclusion), and registration glue — exactly the code Epic C wrote by hand. Format-marker check with the \"re-run introspect\" diagnostic. The tracer's hand-written derivation code is deleted and replaced; all Epic C/D suites must pass unchanged"
+      - "STOP if the derived tracer resource behaves differently from the hand-written one in any Epic M suite (replica::minimal, mutation::minimal), Epic C test, or Epic D test; that divergence is the epic's failure signal."
+    description: "The B4 engine: macros consuming committed Snapshot tokens to derive Resource/FieldIdent implementations, FieldSet widths, CreatePayload (server-owned exclusion), and registration glue — exactly the code Epic M wrote by hand. Format-marker check with the \"re-run introspect\" diagnostic. The tracer's hand-written derivation code is deleted and replaced; Epic M's replica::minimal and mutation::minimal suites and all Epic C and Epic D suites must pass unchanged"
     acceptance:
       mode: gherkin
       evidence: |
         Given the tracer Snapshot module and its builder declaration
         When the workspace builds with derivation replacing hand-written impls
-        Then every Epic C and Epic D test passes without modification
+        Then every Epic M suite (replica::minimal, mutation::minimal) and every Epic C and Epic D test passes without modification
         
         Given a Snapshot with an incompatible format marker
         When the build runs

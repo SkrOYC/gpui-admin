@@ -19,6 +19,8 @@ scope:
     - crates/gpui-admin-core/src/mutation/mod.rs
     - crates/gpui-admin-conformance/src/mock.rs
     - Cargo.toml
+    - examples/showcase/Cargo.toml
+    - examples/showcase/src/lib.rs
     - ".github/workflows/ci.yml"
   tech_spec_patchable: [tech-spec/data-models/workspace-layout.schema.meta.yaml]
 estimated_diff_lines: 2750
@@ -36,11 +38,11 @@ tickets:
         - examples/showcase/src/tracer/list_panel.rs
       out: [crates/gpui-admin-ui/src/form]
     verification:
-      command: "cargo run -p showcase --features tracer && cargo test -p gpui-admin-ui list::"
-      expected: "exit 0; manual seam check on the showcase run, then scrolling the tracer list renders placeholders then rows and the UI thread never blocks"
+      command: "cargo test -p gpui-admin-ui list::"
+      expected: exit 0
     stop_conditions:
-      - "STOP if the table delegate cannot express visible-range demand-loading against the replica; record findings in SPK-C005 and halt the epic — this invalidates the random-access plan (RSK-03 fallback applies)."
-    description: "Bind the substrate's virtualized table to the query entry: rows_count from total, per-index cell render from the memoized view, visible-range callback → window demands, skeleton cells for unloaded rows, contained error row for a drifted record (CAP-201/205 seam)"
+      - "STOP if the table delegate cannot express visible-range demand-loading against the replica; record findings in SPK-GA-C005 and halt the epic — this invalidates the random-access plan (RSK-03 fallback applies)."
+    description: "Bind the substrate's virtualized table to the query entry: rows_count from total, per-index cell render from the memoized view, visible-range callback → window demands, skeleton cells for unloaded rows, contained error row for a drifted record (CAP-201/205 seam). The verification command is the list tests, which exit. The showcase process seam stays the tracer-window live probe: cargo run -p showcase --features tracer, scroll an unloaded region, quit, and relaunch. Evidence is a screenshot or a log line showing placeholder rows, then real rows, and a restored dock."
     acceptance:
       mode: gherkin
       supplementary: [live_probe]
@@ -78,7 +80,7 @@ tickets:
       expected: exit 0
     stop_conditions:
       - "STOP if dock layout dump/load cannot rebuild the tracer panel by its kind string; this seam gates the whole workspace design."
-    description: "Mount the tracer list panel in the dock, register its kind string, persist layout to the schema-conformant JSON file on change, restore it at relaunch. Proves Routing-airlock entry 2 and the R9 envelope end to end at minimal scale"
+    description: "Mount the tracer list panel in the dock, register its kind string, persist layout to the schema-conformant JSON file on change, restore it at relaunch. Proves Routing-airlock entry 2 and the R9 envelope end to end at minimal scale. src/main.rs is the bin Cargo discovers beside the library root GA-P001 created, and it mounts the list panel. This ticket does not edit examples/showcase/Cargo.toml or examples/showcase/src/lib.rs."
     acceptance:
       mode: gherkin
       evidence: |

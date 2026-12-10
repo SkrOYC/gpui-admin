@@ -10,7 +10,12 @@ scope:
     - Cargo.lock
     - rust-toolchain.toml
     - ".github/workflows/ci.yml"
-  out_of_scope: [crates/gpui-admin-core/src/provider/http.rs, examples/showcase]
+    - examples/showcase/Cargo.toml
+    - examples/showcase/src/lib.rs
+  out_of_scope:
+    - crates/gpui-admin-core/src/provider/http.rs
+    - examples/showcase/src/tracer
+    - examples/showcase/src/main.rs
   tech_spec_patchable:
     - tech-spec/stack.yaml
     - tech-spec/adrs/ADR-011-substrate-rev-pinning.md
@@ -29,13 +34,19 @@ tickets:
         - Cargo.lock
         - rust-toolchain.toml
         - ".github/workflows/ci.yml"
-      out: ["crates/*/src"]
+        - examples/showcase/Cargo.toml
+        - examples/showcase/src/lib.rs
+      out:
+        - "crates/*/src"
+        - examples/showcase/src/tracer
+        - examples/showcase/src/main.rs
     verification:
       command: "cargo build --workspace && cargo test --workspace"
       expected: exit 0 on both P0 platforms
     stop_conditions:
       - "STOP if the frozen revs cannot satisfy either integration seam (windowed table, dock persistence); record findings and trigger an ADR-011 revision instead of patching."
-    description: "Execute ADR-011: point the substrate family (gpui, gpui-platform, gpui_macros, gpui-component, gpui-base) at lockfile-frozen git revs with dual-location manifests (fallback registry versions declared). Deliver the gpui_http_client vs zed-main http_client verdict (ADR-003 annotation) and amend contracts if the trait source migrates. Re-exercise both tracer-bullet seams via the Epic A-era smoke paths. Add the CI registry-resolution lane (publish gate prerequisite). Formerly GA-B000."
+      - "STOP if the showcase manifest needs a third-party crate Cargo.lock does not already contain. Do not add it. rust_decimal stays on GA-E001."
+    description: "Execute ADR-011: point the substrate family (gpui, gpui-platform, gpui_macros, gpui-component, gpui-base) at lockfile-frozen git revs with dual-location manifests (fallback registry versions declared). Deliver the gpui_http_client vs zed-main http_client verdict (ADR-003 annotation) and amend contracts if the trait source migrates. Re-exercise both tracer-bullet seams via the Epic A-era smoke paths. Add the CI registry-resolution lane (publish gate prerequisite). Formerly GA-B000. This ticket also creates the examples/showcase crate skeleton and commits the resulting Cargo.lock. CI runs cargo build --workspace --locked and cargo test --workspace --locked, so the member has to be in the committed lockfile or the merge is red. It adds the workspace member examples/showcase and no other member, and it adds no [workspace.dependencies] entry. examples/showcase/Cargo.toml names package showcase and feature tracer. Dependencies are existing [workspace.dependencies] entries gpui, gpui-component, gpui-admin-core, gpui-admin-ui, tracing, serde, and gpui-admin-macros, plus the workspace crate gpui-admin-conformance as a path dependency. Those are the crates the tracer slice and Epic C's list, shell, and main name: gpui, gpui-component, gpui-admin-core, and gpui-admin-ui for the UI and the replica, tracing for the tracer log line, serde for the exemplar Serialize and Deserialize derives, and gpui-admin-conformance for the mock the tracer runs against. gpui-admin-macros is the Adopter app dependency, so Epic F can replace the hand-written tracer files without editing this manifest. The feature gates later tracer modules; this ticket's library root declares none. examples/showcase/src/lib.rs is that minimal library root. Epic M later edits it only to declare the tracer modules. The committed lockfile gains the path package showcase and no third-party package. This ticket does not edit examples/showcase/src/tracer or examples/showcase/src/main.rs, and it does not add uuid, time, or rust_decimal."
     acceptance:
       mode: gherkin
       evidence: |
@@ -50,6 +61,11 @@ tickets:
         Given the HttpClient source verdict
         When the re-pin PR merges
         Then ADR-003 carries the decision and the conformance suite targets that source
+
+        Given the workspace member examples/showcase and the committed lockfile
+        When cargo builds the workspace from that lockfile
+        Then the showcase package resolves
+        And the lockfile lists no third-party package that this member introduced
     flows: [flow-provider-contract-and-capabilities]
     certainty: assumed
     status: planned

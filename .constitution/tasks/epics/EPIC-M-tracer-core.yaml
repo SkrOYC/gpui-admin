@@ -10,12 +10,15 @@ scope:
     - "crates/gpui-admin-core/src/replica/{mod.rs,entry.rs}"
     - crates/gpui-admin-core/src/replica/mod.rs
     - crates/gpui-admin-core/src/replica/entry.rs
-    - Cargo.toml
+    - examples/showcase/src/lib.rs
     - "crates/gpui-admin-ui/src/form/{mod.rs,field.rs}"
     - crates/gpui-admin-core/src/mutation/mod.rs
     - examples/showcase/src/tracer/edit_panel.rs
   out_of_scope:
     - ".github/workflows/ci.yml"
+    - Cargo.toml
+    - examples/showcase/Cargo.toml
+    - Cargo.lock
     - crates/gpui-admin-core/src/provider/http.rs
     - crates/gpui-admin-core/src/provider/mod.rs
   tech_spec_patchable: []
@@ -34,16 +37,20 @@ tickets:
         - "crates/gpui-admin-core/src/replica/{mod.rs,entry.rs}"
         - crates/gpui-admin-core/src/replica/mod.rs
         - crates/gpui-admin-core/src/replica/entry.rs
-        - Cargo.toml
+        - examples/showcase/src/lib.rs
       out:
         - "crates/gpui-admin-core/src/replica/{overlay.rs,invalidation.rs,freshness.rs}"
         - crates/gpui-admin-macros
+        - Cargo.toml
+        - examples/showcase/Cargo.toml
+        - Cargo.lock
     verification:
       command: "cargo test -p gpui-admin-core replica::minimal"
       expected: exit 0
     stop_conditions:
       - "STOP if the minimal slice needs an API the contract lacks; trigger a Stage 3 pass."
-    description: "Hand-implement the Resource/FieldIdent traits for the tracer User (exactly the Snapshot exemplar shape) and the smallest honest replica: query entry keyed by (filter, sort), windowed fetch through the mock, record store install, change notification. Headless deterministic tests. No derivation macros in this epic; this hand-written code is the normative target Epic F must emit. Both substrate integration seams are proven here before deeper investment. Formerly GA-C001. This ticket creates crates/gpui-admin-core/src/replica/entry.rs, the pinned replica-entry artifact, and adds examples/showcase to the workspace Cargo.toml member list. It adds no other dependency or member."
+      - "STOP if the tracer modules need a dependency examples/showcase/Cargo.toml does not already list. Do not edit that manifest, the workspace Cargo.toml, or Cargo.lock."
+    description: "Hand-implement the Resource/FieldIdent traits for the tracer User (exactly the Snapshot exemplar shape) and the smallest honest replica: query entry keyed by (filter, sort, search), the key pinned in tech-spec/contracts/replica-entry.md, windowed fetch through the mock, record store install, change notification. Headless deterministic tests. No derivation macros in this epic; this hand-written code is the normative target Epic F must emit. Both substrate integration seams are proven here before deeper investment. Formerly GA-C001. This ticket creates crates/gpui-admin-core/src/replica/entry.rs, the pinned replica-entry artifact. It does not add a workspace member and it does not edit Cargo.toml, examples/showcase/Cargo.toml, or Cargo.lock. GA-P001 owns those files. This ticket edits examples/showcase/src/lib.rs only to declare the tracer modules. Epic C does not edit that file or the manifest."
     acceptance:
       mode: gherkin
       evidence: |
@@ -65,13 +72,14 @@ tickets:
         - "crates/gpui-admin-ui/src/form/{mod.rs,field.rs}"
         - crates/gpui-admin-core/src/mutation/mod.rs
         - examples/showcase/src/tracer/edit_panel.rs
+        - examples/showcase/src/lib.rs
       out: [crates/gpui-admin-core/src/mutation/fifo.rs]
     verification:
       command: "cargo test -p gpui-admin-core mutation::minimal && cargo test -p gpui-admin-ui form::"
       expected: exit 0
     stop_conditions:
       - "STOP if entity-held input state cannot host the parse-preserving field machine; capture the exact limitation before any workaround."
-    description: "Two typed fields (text + enum-select) over the substrate's input states, keeping parsed values through domain-rule failures; save produces a sparse patch + previous; the minimal mutation coordinator stages the overlay (visible next frame — NFC-03), runs an undo window (revoke = never dispatched), dispatches to the mock, settles confirm/rollback. Formerly GA-C003. This ticket creates crates/gpui-admin-core/src/mutation/mod.rs."
+    description: "Two typed fields (text + enum-select) over the substrate's input states, keeping parsed values through domain-rule failures; save produces a sparse patch + previous; the minimal mutation coordinator stages the overlay (visible next frame — NFC-03), runs an undo window (revoke = never dispatched), dispatches to the mock, settles confirm/rollback. Formerly GA-C003. This ticket creates crates/gpui-admin-core/src/mutation/mod.rs. It declares the edit-panel module in examples/showcase/src/lib.rs, the library root GA-P001 created and the file GA-M001 uses to declare the tracer modules. This ticket does not edit a manifest or Cargo.lock."
     acceptance:
       mode: gherkin
       evidence: |

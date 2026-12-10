@@ -19,8 +19,11 @@ scope:
     - crates/gpui-admin-cli/src/introspect/openapi
     - crates/gpui-admin-cli/tests/equivalence.rs
     - crates/gpui-admin-cli/tests/fixtures
-  out_of_scope: [Cargo.toml, Cargo.lock, rust-toolchain.toml]
+    - crates/gpui-admin-cli/Cargo.toml
+    - Cargo.lock
+  out_of_scope: [Cargo.toml, rust-toolchain.toml]
   tech_spec_patchable:
+    - tech-spec/stack.yaml
     - tech-spec/contracts/cli.meta.yaml
     - tech-spec/adrs/ADR-007-standalone-cli-binary.md
     - tech-spec/adrs/ADR-008-compose-showcase-backend.md
@@ -39,13 +42,15 @@ tickets:
       in:
         - "crates/gpui-admin-cli/src/snapshot/{model.rs,emit.rs}"
         - crates/gpui-admin-cli/src/snapshot/emit.rs
-      out: [crates/gpui-admin-cli/src/introspect]
+        - crates/gpui-admin-cli/Cargo.toml
+        - Cargo.lock
+      out: [crates/gpui-admin-cli/src/introspect, Cargo.toml]
     verification:
       command: cargo insta test -p gpui-admin-cli snapshot
       expected: exit 0 (golden outputs match)
     stop_conditions:
       - "STOP if emission needs source-dialect concepts in the neutral model; the model's neutrality is the CAP-102 guarantee."
-    description: "The single emitter both frontends feed: neutral model (types incl. the format-2 scalar taxonomy — Decimal exact, temporal kinds naive/aware —, nullability, server-owned, unique, enums, relations with self_ref flags, Junction candidates) → generation banner (incl. binding namespace) + format marker + Record structs + field enums + metadata tables, formatted for human review. Golden-tested from hand-built model fixtures. Choosing the rust_decimal pin is part of this ticket. The TS-004 warning for that stack row ends when the pin matches the lockfile."
+    description: "The single emitter both frontends feed: neutral model (types incl. the format-2 scalar taxonomy — Decimal exact, temporal kinds naive/aware —, nullability, server-owned, unique, enums, relations with self_ref flags, Junction candidates) → generation banner (incl. binding namespace) + format marker + Record structs + field enums + metadata tables, formatted for human review. Golden-tested from hand-built model fixtures. Choosing the rust_decimal pin is part of this ticket. The dependency is declared only in crates/gpui-admin-cli/Cargo.toml. Cargo.lock, the generated lockfile, records the resolved version. The workspace-root Cargo.toml stays out of this ticket: Epic P owns that file, adds the examples/showcase member, and commits Cargo.lock for that member because CI runs cargo build --workspace --locked and cargo test --workspace --locked. This ticket adds no workspace member and no [workspace.dependencies] entry. After that commit, this ticket owns Cargo.lock for the rust_decimal pin. This epic may patch tech-spec/stack.yaml so the rust_decimal row replaces the planning pin with the locked version. The TS-004 warning for that row ends when the pin matches the lockfile."
     acceptance:
       mode: gherkin
       evidence: |
