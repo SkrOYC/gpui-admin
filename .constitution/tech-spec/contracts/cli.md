@@ -13,7 +13,7 @@ gpui-admin
 │   │   --include <GLOB>... / --exclude <GLOB>...
 │   │   --out <PATH=src/schema.rs>  # overwrite-always (machine-owned artifact)
 │   └── openapi
-│       --spec <PATH|URL>           # OpenAPI 3.0/3.1 document
+│       --spec <PATH|URL>           # OpenAPI 3.0/3.1, or PostgREST 13's Swagger 2.0
 │       --include / --exclude / --out (as above)
 │
 ├── scaffold                        # B3 — one-time owned declarations
@@ -47,3 +47,5 @@ gpui-admin
 - Both introspection frontends emit byte-identical Snapshot structure for equivalent sources (golden-tested against the shared fixture corpus, RSK-04).
 - Connection credentials are read from flags/env at invocation and never written to any file, log, or Snapshot.
 - All human output goes to stderr; `--format json` payloads go to stdout (pipe-safe).
+- clap usage errors exit 1. A verb whose epic has not landed (`scaffold` generation, `check`) prints `not yet implemented` and exits 1; `scaffold`'s overwrite refusal (exit 4) already holds.
+- `introspect openapi` reads OpenAPI 3.0/3.1 JSON and the Swagger 2.0 description PostgREST 13 serves, from a file or an `http://` URL. `https://` URLs and YAML documents are EPIC-T work. `introspect postgres` honors `sslmode`/`PGSSLMODE=require` by refusing a plaintext connection (exit 2), never by downgrading; TLS support is EPIC-T work.

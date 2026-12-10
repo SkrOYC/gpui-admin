@@ -7,5 +7,5 @@ boundaries:
   - BND-09
 companion: object_store.md
 certainty: assumed
-assumption: "Rust port for the Object Store (put, get, delete). Surface is library because the shipped shape is the crate trait, not an HTTP document. The S3-compatible behavior is the first-party implementation behind this port. Not yet exercised by a contract test. The planned shape is in the companion. GA-B003 creates the file."
+assumption: "Rust port for the Object Store (put, get, delete). Surface is library because the shipped shape is the crate trait, not an HTTP document. The S3-compatible behavior is the first-party implementation behind this port. GA-B003 landed the trait; no contract test drives it yet, because the first-party S3-compatible implementation is not planned in an active epic. The planned shape is in the companion."
 settles_when: "A conformance or contract test drives put, get, and delete through the port, including object-first ordering and best-effort cleanup on the failure paths."

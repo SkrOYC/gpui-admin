@@ -1,4 +1,4 @@
-# Wave 1 alignment rulings (2026-12-10)
+# Interview record — Wave 1 realign (2026-12-10)
 
 Post-wave alignment after EPIC-B (#8) and EPIC-E (#9) merged and `reconcile` ran (`reports/2026-12-10-reconciliation-2.yaml`). Operator direction for this pass, verbatim: "You work until all is merged and the new Wave 1 is unblocked completely and the constitution has no gaps nor pending areas. Work autonomously, don't ask, just do." Every ruling below takes the register's recommended option or the code's observed behavior; none changes product scope. Reopen any of them through `/interview`.
 
