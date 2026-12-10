@@ -10,6 +10,7 @@ use std::sync::Arc;
 use crate::provider::{DataError, DataProvider, GetListResult, Resource, Window};
 
 pub mod entry;
+pub mod overlay;
 pub mod range_set;
 pub mod store;
 
@@ -17,16 +18,22 @@ pub use entry::{
     DriftError, EntryObserver, FetchTicket, Generation, InstallItem, InstallOutcome, MemoizedView,
     ObserverId, QueryEntry, QueryKey, RecordSlot, RecordStore,
 };
+pub use overlay::{
+    OverlayEffect, OverlayStack, ProvisionalBand, ProvisionalCreate, ProvisionalId,
+    ProvisionalStatus,
+};
 pub use range_set::RangeSet;
 
-/// Minimal Resource Replica for a single [`Resource`] (ADR-005).
+/// Resource Replica for a single [`Resource`] (ADR-005).
 ///
-/// Owns the normalized [`RecordStore`] and a map of [`QueryEntry`] instances
-/// keyed by [`QueryKey`] `(filter, sort, search)`.
+/// Owns the normalized [`RecordStore`], a map of [`QueryEntry`] instances
+/// keyed by [`QueryKey`] `(filter, sort, search)`, and the [`ProvisionalBand`]
+/// for pending and failed creates.
 pub struct Replica<R: Resource> {
     id_of: fn(&R::Record) -> R::Id,
     store: RecordStore<R>,
     entries: HashMap<QueryKey<R>, QueryEntry<R>>,
+    provisional_band: ProvisionalBand<R>,
 }
 
 impl<R: Resource> Replica<R> {
@@ -37,7 +44,28 @@ impl<R: Resource> Replica<R> {
             id_of,
             store: RecordStore::new(),
             entries: HashMap::new(),
+            provisional_band: ProvisionalBand::new(),
         }
+    }
+
+    /// Read-only access to the provisional band for pending and failed creates.
+    #[must_use]
+    pub fn provisional_band(&self) -> &ProvisionalBand<R> {
+        &self.provisional_band
+    }
+
+    /// Mutable access to the provisional band for pending and failed creates.
+    pub fn provisional_band_mut(&mut self) -> &mut ProvisionalBand<R> {
+        &mut self.provisional_band
+    }
+
+    /// Patches the memoized view of `key` in place for `id` (display-only
+    /// change) without bumping generation or marking the entry stale.
+    pub fn patch_entry_in_place(&mut self, key: &QueryKey<R>, id: &R::Id) -> bool {
+        let store = &self.store;
+        self.entries
+            .get_mut(key)
+            .is_some_and(|entry| entry.patch_record_in_place(id, store))
     }
 
     /// Read-only access to the normalized record store.
@@ -302,7 +330,27 @@ impl<R: Resource> Replica<R> {
         removed
     }
 
-    fn notify_all_entries(&mut self) {
+    /// Restores the effective overlay on `store` for `id` from `top`, or clears
+    /// all overlays for `id` when `top` is `None`, and notifies entries.
+    pub fn sync_overlay_effect(&mut self, id: &R::Id, top: Option<OverlayEffect<R>>) {
+        match top {
+            Some(OverlayEffect::Update(arc)) => {
+                self.store.clear_delete_overlay(id);
+                self.store.stage_overlay_arc(id.clone(), arc);
+            }
+            Some(OverlayEffect::Delete) => {
+                self.store.stage_delete_overlay(id.clone());
+            }
+            None => {
+                self.store.clear_overlay(id);
+                self.store.clear_delete_overlay(id);
+            }
+        }
+        self.notify_all_entries();
+    }
+
+    /// Notifies all registered query entries (honoring per-frame coalescing).
+    pub fn notify_all_entries(&mut self) {
         let store = &self.store;
         for entry in self.entries.values_mut() {
             entry.emit_or_queue_notification(store);
