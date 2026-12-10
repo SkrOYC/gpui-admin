@@ -542,7 +542,7 @@ mod tests {
     fn golden_weak_truth_fixture() {
         let out = emit(&weak_truth_fixture());
         assert_parses(&out);
-        assert!(out.contains("// source: openapi Showcase 1.0\n// binding: showcase\n"));
+        assert!(out.contains("// source: openapi \"Showcase\" \"1.0\"\n// binding: showcase\n"));
         insta::assert_snapshot!("weak_truth_fixture", out);
     }
 
