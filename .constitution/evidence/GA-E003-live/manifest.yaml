@@ -2,7 +2,7 @@ owner: GA-E003
 mode: live_probe
 produced:
   date: 2026-12-10
-  commit: "7307160"
+  commit: "eb66816"
   command: "cargo run -p gpui-admin-cli -- showcase up && curl -sf localhost:3000/users?limit=1; cargo run -p gpui-admin-cli -- showcase down"
   host: "Ubuntu VM, Docker Compose v5.8.0"
 result: pass

@@ -236,6 +236,8 @@ closeout:
       item: "PostgREST 13 serves a Swagger 2.0 description, not OpenAPI 3.x; introspect openapi accepts swagger 2.0 definitions for it. cli.md and schema-snapshot.md say OpenAPI 3.0/3.1 only; state the PostgREST form."
   follow_ups:
     - "introspect openapi reads http:// URLs only (no TLS client in the CLI manifest); an https:// spec URL is a usage error (exit 1). Add TLS when a manifest-owning epic adds a client dependency."
+    - "introspect openapi parses JSON documents only (no YAML parser in the CLI manifest); a YAML spec is a source error (exit 2). Add YAML input when a manifest-owning epic adds a parser dependency."
+    - "introspect postgres connects without TLS (NoTls; no TLS connector in the CLI manifest); sslmode=require (URL or PGSSLMODE) refuses the plaintext connection with exit 2 instead of downgrading. Add a TLS connector when a manifest-owning epic adds the dependency."
     - "The equivalence and live postgres tests skip with a message when the showcase database is unreachable; the Linux CI lane starts the stack best-effort (continue-on-error), so macOS CI exercises only the API halves."
   code_decisions:
     - summary: "Snapshot equivalence convention: both frontends emit through one emitter; API-side uncertainty is recorded per Field as Aspect markers (Nullable, Unique, Relation, Kind) in an INFERRED table instead of guessed; the equivalence test compares Snapshots byte-for-byte except the source banner line and lines of marker-carrying Fields."
