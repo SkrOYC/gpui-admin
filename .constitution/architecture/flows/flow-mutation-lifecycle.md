@@ -4,13 +4,13 @@ capabilities: [CAP-011, CAP-018, CAP-019, CAP-020, CAP-021, CAP-022, CAP-023, CA
 boundaries: [BND-06, BND-07, BND-08, BND-09, BND-10, BND-11, BND-12, BND-14, BND-15]
 view: sequence
 certainty: assumed
-assumption: "Not yet exercised through a real interface. Realign ruling 2026-12-09 (reports/2026-12-09-interview-realign.md, Theme C) makes this the whole JOB-05 story. Form rendering, the mid-edit warning, and object-upload ordering (dispatch-time, object-first, best-effort cleanup) are chapters. Draft persistence is its own chapter and stays outside the mutation lifecycle. CAP-049 stays cited on flow-provider-contract-and-capabilities. flow-form-rendering-and-validation and flow-draft-persistence are removed in this patch; their sections remain. flow-mid-edit-drift-warning stays because OD-02 still names that path. flow-object-upload-lifecycle stays because the object-store companion still names that file."
+assumption: "Not yet exercised through a real interface. Realign ruling 2026-12-09 (reports/2026-12-09-interview-realign.md, Theme C) makes this the whole JOB-05 story. Form rendering, the mid-edit warning, and object-upload ordering (dispatch-time, object-first, best-effort cleanup, the PB-2 ruling) are chapters. Draft persistence is its own chapter and stays outside the mutation lifecycle. CAP-049 stays cited on flow-provider-contract-and-capabilities. flow-form-rendering-and-validation, flow-draft-persistence, flow-mid-edit-drift-warning, and flow-object-upload-lifecycle are removed. Their sections remain."
 ---
 # Flow: Mutation Lifecycle (Create / Edit / Delete)
 
 **Job:** JOB-05. The Operator corrects records with immediate visibility, a moment to revoke, and no silent loss on failure.
 
-**This file is the whole job.** `flow-form-rendering-and-validation` and `flow-draft-persistence` are removed in this patch. Their capabilities, boundaries, and failure paths stay as named sections below. `flow-mid-edit-drift-warning` stays because OD-02 names that path. `flow-object-upload-lifecycle` stays because the object-store companion names that file. Draft persistence is a chapter of this file and is outside the lifecycle. That separation is the point of the source, and it stays visible. Object-upload ordering lives here. CAP-049 (legacy CAP-608) stays cited on `flow-provider-contract-and-capabilities`, in the section "Object store port (CAP-049)", which points back at the upload chapter below.
+**This file is the whole job.** `flow-form-rendering-and-validation`, `flow-draft-persistence`, `flow-mid-edit-drift-warning`, and `flow-object-upload-lifecycle` are removed. Their capabilities, boundaries, and failure paths stay as named sections below. Draft persistence is a chapter of this file and is outside the lifecycle. That separation is the point of the source, and it stays visible. Object-upload ordering lives here. CAP-049 (legacy CAP-608) stays cited on `flow-provider-contract-and-capabilities`, in the section "Object store port (CAP-049)", which points back at the upload chapter below.
 
 The consumer is the Operator in an Edit, or in a Quick Edit cell that rides the same lifecycle with the row as the feedback surface. The form renders from owned declarations and validates at the field as they type. Each pause writes a Draft to local state. That write is not a mutation, is not dispatched, and is not a state of the lifecycle. If the Record changes on the Backend while the form is dirty, a non-blocking warning appears. Save is the moment the lifecycle starts: stage a Pending Change, reflect it within one frame, offer undo, and dispatch only after the Undo Window elapses. A file or image field, when an Object Store is configured, uploads at that dispatch, and the record write carries the reference only after the bytes have landed. Delete asks for explicit confirmation before staging, and the Undo Window still covers regret after that confirmation.
 
@@ -118,7 +118,7 @@ Draft writes are best-effort local I/O. A failed write degrades to the pre-frame
 
 **Absorbed from:** `flow-mid-edit-drift-warning`.
 
-Client-side protection that requires no Backend cooperation. The form observes its Record's truth in the Replica. The warning bounds the accepted last-write-wins residual (RSK-06). CAP-026 upgrades that residual where the Backend cooperates.
+Pure client-side protection requiring zero Backend cooperation: the form observes its Record's truth in the Replica. The warning bounds the accepted last-write-wins residual (RSK-06). CAP-026 upgrades that residual where the Backend cooperates.
 
 ```mermaid
 sequenceDiagram
@@ -226,7 +226,7 @@ A save attempted while the Backend is unreachable, before this dispatch, fails f
 
 **Absorbed from:** `flow-object-upload-lifecycle`.
 
-Ordering invariant: a committed Record never carries a dangling reference. Bytes land before the record write; every failure path either lands nothing or leaves an observable, best-effort-cleaned orphan. Upload begins at dispatch, after the Undo Window, so revocation leaves no uploaded object. Unconfigured, the field degrades to a reference-as-text input and this chapter does not run.
+Ordering invariant, the PB-2 ruling (object-first inside the staged lifecycle): a committed Record never carries a dangling reference. Bytes land before the record write; every failure path either lands nothing or leaves an observable, best-effort-cleaned orphan. Upload begins at dispatch, after the Undo Window, so revocation leaves no uploaded object. Unconfigured, the field degrades to a reference-as-text input and this chapter does not run.
 
 ```mermaid
 sequenceDiagram

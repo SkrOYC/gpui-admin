@@ -1,10 +1,24 @@
 entries:
+  - version: v0.2.4
+    date: 2026-12-10
+    changed:
+      - "Patch over prd v0.2.2 (ruling: ../reports/2026-12-09-interview-realign.md, Theme C and plan step 5). No product scope and no boundary change. Flows stay assumed. OD-01 and OD-02 stay open."
+      - "v0.2.4 supersedes the v0.2.3 residual. The three chapter files are removed. Outside this directory, GA-B005 names the conformance chapter of flow-provider-contract-and-capabilities, object_store.md names the object-upload chapter of flow-mutation-lifecycle, and OD-02 blocks and applied_by name architecture/flows/flow-mutation-lifecycle.md. Survivor prose no longer says those three files remain on disk."
+    removed:
+      - flow-conformance-validation (absorbed by flow-provider-contract-and-capabilities).
+      - flow-mid-edit-drift-warning (absorbed by flow-mutation-lifecycle).
+      - "flow-object-upload-lifecycle (ordering, boundaries, and failure path absorbed by flow-mutation-lifecycle; CAP-049 stays cited on flow-provider-contract-and-capabilities)."
+    fixed:
+      - "The object-upload chapter names the PB-2 ruling, object-first inside the staged lifecycle. That label was only on flow-object-upload-lifecycle. The mid-edit chapter keeps the source sentence that protection is client-side and requires zero Backend cooperation."
+    by: patch-lane
+    upstream:
+      prd: v0.2.2
   - version: v0.2.3
     date: 2026-12-10
     changed:
       - "Closing patch over prd v0.2.2 (ruling: ../reports/2026-12-09-interview-realign.md, Theme C and plan step 5). No product scope and no boundary change. Flows stay assumed."
       - "Twelve chapter flow files are removed. Every capability id, boundary, and failure section from those files is already a named section of its survivor. Survivor prose no longer says those files remain on disk."
-      - "Three chapter files stay, because something outside this directory still names them and this stage cannot edit that citation. flow-conformance-validation is named in the GA-B005 description. flow-object-upload-lifecycle is named in tech-spec/contracts/object_store.md. flow-mid-edit-drift-warning is named by OD-02 blocks and applied_by. Deleting the last of those would warn OD-004. ARC-003 still warns on these three until those citations move."
+      - "Residual of this pass, superseded by v0.2.4. Three chapter files were still on disk at the end of this pass because something outside this directory still named them. flow-conformance-validation was named in the GA-B005 description. flow-object-upload-lifecycle was named in tech-spec/contracts/object_store.md. flow-mid-edit-drift-warning was named by OD-02 blocks and applied_by. Deleting them in this pass would have warned OD-004. v0.2.4 removes the three files after those citations moved."
     fixed:
       - The master-detail chapter line for CAP-038 said Edit observes selection. The absorbed chapter says Edit never Follows. The diagram and the failure path already said that. The line now matches them.
     removed:
