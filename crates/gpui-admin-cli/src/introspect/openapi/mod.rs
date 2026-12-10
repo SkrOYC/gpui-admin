@@ -287,7 +287,9 @@ fn enum_name(property: &Property<'_>, key: &str, field: &str) -> String {
 /// `false` = the document left the kind underspecified (marked `Kind`).
 fn kind(property: &Property<'_>) -> (FieldKind, bool) {
     let format = property.schema.str("format").unwrap_or_default();
-    if !property.schema.array("enum").is_empty() {
+    let values = property.schema.array("enum");
+    // Snapshot enums are string-labelled; a numeric enum keeps its scalar kind.
+    if !values.is_empty() && values.iter().all(|v| v.as_str().is_some()) {
         return (FieldKind::Enum, true);
     }
     match property.ty {
@@ -383,7 +385,8 @@ mod tests {
         let properties = r#""a": {"type": "integer", "format": "int32"}, "b": {"type": "integer"},
             "c": {"type": "number", "format": "double"}, "d": {"type": "number"},
             "e": {"type": "string", "format": "date-time"}, "f": {"type": "string", "format": "uuid"},
-            "g": {"type": "object"}, "h": {"type": "string", "enum": ["x", "y"]}"#;
+            "g": {"type": "object"}, "h": {"type": "string", "enum": ["x", "y"]},
+            "i": {"type": "integer", "format": "int32", "enum": [1, 2]}"#;
         let s = snapshot(&doc("3.1.0", properties, ""));
         let kinds: Vec<(FieldKind, bool)> = s.resources[0]
             .fields
@@ -401,6 +404,7 @@ mod tests {
                 (FieldKind::Uuid, false),
                 (FieldKind::Json, false),
                 (FieldKind::Enum, false),
+                (FieldKind::I32, false),
             ]
         );
         assert_eq!(
