@@ -3,6 +3,7 @@
 use std::fmt;
 
 use serde::de::{Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
+use yaml_rust2::{Yaml, YamlLoader};
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum Json {
@@ -15,6 +16,19 @@ pub(crate) enum Json {
 }
 
 impl Json {
+    /// Parses a JSON or YAML document into the order-preserving `Json` tree.
+    pub(crate) fn parse(text: &str) -> Result<Self, String> {
+        if let Ok(doc) = serde_json::from_str::<Self>(text) {
+            return Ok(doc);
+        }
+        let docs = YamlLoader::load_from_str(text)
+            .map_err(|e| format!("not a JSON or YAML API description: {e}"))?;
+        let Some(first) = docs.into_iter().next() else {
+            return Err("empty API description".into());
+        };
+        from_yaml(first)
+    }
+
     pub(crate) fn get(&self, key: &str) -> Option<&Json> {
         match self {
             Self::Object(entries) => entries.iter().find(|(k, _)| k == key).map(|(_, v)| v),
@@ -117,6 +131,41 @@ impl<'de> Visitor<'de> for JsonVisitor {
     }
 }
 
+#[allow(clippy::cast_precision_loss)]
+fn from_yaml(value: Yaml) -> Result<Json, String> {
+    match value {
+        Yaml::Null | Yaml::BadValue => Ok(Json::Null),
+        Yaml::Boolean(b) => Ok(Json::Bool(b)),
+        Yaml::Integer(i) => Ok(Json::Number(i as f64)),
+        Yaml::Real(s) => s
+            .parse::<f64>()
+            .map(Json::Number)
+            .map_err(|e| format!("invalid YAML number {s:?}: {e}")),
+        Yaml::String(s) => Ok(Json::String(s)),
+        Yaml::Array(items) => items
+            .into_iter()
+            .map(from_yaml)
+            .collect::<Result<Vec<_>, _>>()
+            .map(Json::Array),
+        Yaml::Hash(map) => map
+            .into_iter()
+            .map(|(k, v)| Ok((yaml_key(k)?, from_yaml(v)?)))
+            .collect::<Result<Vec<_>, String>>()
+            .map(Json::Object),
+        Yaml::Alias(_) => Err("unresolved YAML alias".into()),
+    }
+}
+
+fn yaml_key(key: Yaml) -> Result<String, String> {
+    match key {
+        Yaml::String(s) | Yaml::Real(s) => Ok(s),
+        Yaml::Integer(i) => Ok(i.to_string()),
+        Yaml::Boolean(b) => Ok(b.to_string()),
+        Yaml::Null => Ok("null".into()),
+        _ => Err("YAML mapping key must be a scalar".into()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::Json;
@@ -132,5 +181,14 @@ mod tests {
         assert_eq!(keys, ["z", "a", "m"]);
         assert_eq!(json.array("a"), [Json::Bool(true), Json::Null]);
         assert_eq!(json.str("m"), Some("x"));
+    }
+
+    #[test]
+    fn yaml_preserves_property_order_identically_to_json() {
+        let json = Json::parse(r#"{"z": 1, "a": [true, null], "m": "x", "200": {"ok": false}}"#)
+            .expect("json");
+        let yaml =
+            Json::parse("z: 1\na:\n  - true\n  - null\nm: x\n200:\n  ok: false\n").expect("yaml");
+        assert_eq!(yaml, json);
     }
 }
