@@ -434,6 +434,45 @@ pub fn check_file_against_snapshot(truth: &SnapshotTruth, file: &File) -> Vec<Dr
     findings
 }
 
+/// Checks a Snapshot's own items for an incompatible or missing `SNAPSHOT_FORMAT` marker.
+#[allow(dead_code)]
+pub fn check_snapshot_format(
+    truth: &SnapshotTruth,
+    items: &[Item],
+    findings: &mut Vec<DriftFinding>,
+) {
+    match truth.format {
+        Some(found) if found != EXPECTED_SNAPSHOT_FORMAT => {
+            check_format_marker(truth, items, findings);
+        }
+        Some(_) => {}
+        None => {
+            let msg = format!(
+                "missing `SNAPSHOT_FORMAT` marker (expected {EXPECTED_SNAPSHOT_FORMAT}); re-run `gpui-admin introspect`"
+            );
+            if let Some(first) = items.first() {
+                findings.push(DriftFinding::at_node(
+                    first,
+                    DriftKind::IncompatibleSnapshotFormat,
+                    "<snapshot>",
+                    "SNAPSHOT_FORMAT",
+                    "pub",
+                    msg,
+                ));
+            } else {
+                findings.push(DriftFinding {
+                    kind: DriftKind::IncompatibleSnapshotFormat,
+                    resource: "<snapshot>".to_owned(),
+                    subject: "SNAPSHOT_FORMAT".to_owned(),
+                    needle: String::new(),
+                    error: syn::Error::new_spanned(quote::quote! {}, &msg),
+                    message: msg,
+                });
+            }
+        }
+    }
+}
+
 /// Checks a slice of declaration `syn::Item`s against `SnapshotTruth`.
 pub fn check_items_against_snapshot(
     truth: &SnapshotTruth,
@@ -446,6 +485,23 @@ pub fn check_items_against_snapshot(
     }
 }
 
+fn find_format_const(items: &[Item]) -> Option<&ItemConst> {
+    for item in items {
+        match item {
+            Item::Const(c) if c.ident == "SNAPSHOT_FORMAT" => return Some(c),
+            Item::Mod(m) => {
+                if let Some((_, inner)) = &m.content
+                    && let Some(found) = find_format_const(inner)
+                {
+                    return Some(found);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 fn check_format_marker(truth: &SnapshotTruth, items: &[Item], findings: &mut Vec<DriftFinding>) {
     if let Some(found) = truth.format
         && found != EXPECTED_SNAPSHOT_FORMAT
@@ -453,10 +509,7 @@ fn check_format_marker(truth: &SnapshotTruth, items: &[Item], findings: &mut Vec
         let msg = format!(
             "incompatible snapshot format {found} (expected {EXPECTED_SNAPSHOT_FORMAT}); re-run `gpui-admin introspect`"
         );
-        if let Some(Item::Const(c)) = items
-            .iter()
-            .find(|i| matches!(i, Item::Const(c) if c.ident == "SNAPSHOT_FORMAT"))
-        {
+        if let Some(c) = find_format_const(items) {
             findings.push(DriftFinding::at_node(
                 c,
                 DriftKind::IncompatibleSnapshotFormat,
@@ -1093,12 +1146,14 @@ pub fn validate_check_drift(args: &CheckDriftArgs, item: &Item) -> syn::Result<(
     match item {
         Item::Mod(m) => {
             if let Some((_, inner)) = &m.content {
-                let truth = match &args.truth {
-                    Some(t) => t.clone(),
-                    None => extract_snapshot_truth_from_items(inner),
-                };
-                check_format_marker(&truth, inner, &mut findings);
-                check_items_against_snapshot(&truth, inner, &mut findings);
+                if let Some(t) = &args.truth {
+                    check_format_marker(t, inner, &mut findings);
+                    check_items_against_snapshot(t, inner, &mut findings);
+                } else {
+                    let truth = extract_snapshot_truth_from_items(inner);
+                    check_snapshot_format(&truth, inner, &mut findings);
+                    check_items_against_snapshot(&truth, inner, &mut findings);
+                }
             }
         }
         Item::Fn(func) => {

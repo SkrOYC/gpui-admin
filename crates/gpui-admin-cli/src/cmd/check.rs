@@ -178,7 +178,9 @@ fn run_in_dir(
     let truth = drift::extract_snapshot_truth_from_file(&snapshot_ast);
     let mut reported = Vec::new();
 
-    let snap_findings = drift::check_file_against_snapshot(&truth, &snapshot_ast);
+    let mut snap_findings = Vec::new();
+    drift::check_snapshot_format(&truth, &snapshot_ast.items, &mut snap_findings);
+    drift::check_items_against_snapshot(&truth, &snapshot_ast.items, &mut snap_findings);
     append_reported(
         &snapshot_rel.to_string_lossy(),
         &snapshot_src,
@@ -497,5 +499,69 @@ pub fn users_resource() {
         assert_eq!(parsed["findings"][0]["kind"], "missing_relation_target");
         assert_eq!(parsed["findings"][0]["subject"], "Organization");
         assert_eq!(parsed["findings"][0]["line"], 3);
+    }
+
+    #[test]
+    fn nested_inline_incompatible_snapshot_format_exits_drift() {
+        let dir = scratch_project("nested-format");
+        std::fs::write(
+            dir.join("src/schema.rs"),
+            "pub mod schema {\n    pub const SNAPSHOT_FORMAT: u32 = 1;\n}\n",
+        )
+        .expect("write snapshot");
+
+        let mut stdout = Vec::new();
+        let mut stderr = Vec::new();
+        let code = run_in_dir(
+            &dir,
+            Path::new("src/schema.rs"),
+            Path::new("src/admin"),
+            Format::Json,
+            &mut stdout,
+            &mut stderr,
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+
+        assert_eq!(code, exit::DRIFT);
+        let parsed: serde_json::Value = serde_json::from_slice(&stdout).expect("valid json stdout");
+        assert_eq!(
+            parsed["findings"][0]["kind"],
+            "incompatible_snapshot_format"
+        );
+        assert_eq!(parsed["findings"][0]["line"], 2);
+    }
+
+    #[test]
+    fn missing_snapshot_format_marker_exits_drift() {
+        let dir = scratch_project("missing-format");
+        std::fs::write(
+            dir.join("src/schema.rs"),
+            "pub mod user {\n    pub struct User { pub id: i64 }\n}\n",
+        )
+        .expect("write snapshot");
+
+        let mut stdout = Vec::new();
+        let mut stderr = Vec::new();
+        let code = run_in_dir(
+            &dir,
+            Path::new("src/schema.rs"),
+            Path::new("src/admin"),
+            Format::Json,
+            &mut stdout,
+            &mut stderr,
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+
+        assert_eq!(code, exit::DRIFT);
+        let parsed: serde_json::Value = serde_json::from_slice(&stdout).expect("valid json stdout");
+        assert_eq!(
+            parsed["findings"][0]["kind"],
+            "incompatible_snapshot_format"
+        );
+        assert!(
+            parsed["findings"][0]["message"]
+                .as_str()
+                .is_some_and(|m| m.contains("SNAPSHOT_FORMAT"))
+        );
     }
 }
