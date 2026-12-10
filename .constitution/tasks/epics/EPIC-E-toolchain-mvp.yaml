@@ -7,10 +7,12 @@ depends_on: [A, B]
 scope:
   paths:
     - "crates/gpui-admin-cli/src/snapshot/{model.rs,emit.rs}"
+    - crates/gpui-admin-cli/src/snapshot/emit.rs
     - crates/gpui-admin-cli/src/main.rs
     - crates/gpui-admin-cli/src/cmd
     - backends/showcase/compose.yaml
     - backends/showcase/init
+    - backends/showcase/init/showcase-backend.sql
     - crates/gpui-admin-cli/src/cmd/showcase.rs
     - ".github/workflows/ci.yml"
     - crates/gpui-admin-cli/src/introspect/postgres
@@ -33,7 +35,9 @@ tickets:
     depends_on: []
     category: Feature-Evolution
     scope:
-      in: ["crates/gpui-admin-cli/src/snapshot/{model.rs,emit.rs}"]
+      in:
+        - "crates/gpui-admin-cli/src/snapshot/{model.rs,emit.rs}"
+        - crates/gpui-admin-cli/src/snapshot/emit.rs
       out: [crates/gpui-admin-cli/src/introspect]
     verification:
       command: cargo insta test -p gpui-admin-cli snapshot
@@ -90,6 +94,7 @@ tickets:
       in:
         - backends/showcase/compose.yaml
         - backends/showcase/init
+        - backends/showcase/init/showcase-backend.sql
         - crates/gpui-admin-cli/src/cmd/showcase.rs
         - ".github/workflows/ci.yml"
       out: [examples/showcase]
@@ -98,7 +103,7 @@ tickets:
       expected: exit 0 (data API serving seeded rows)
     stop_conditions:
       - "STOP if the seed DDL fails to apply cleanly; fix must go to the tech-spec data model, not an ad-hoc local patch."
-    description: "ADR-008's reproducible environment: containers for the database + data-API layer, seeded from the normative DDL in tech-spec/data-models/showcase-backend.sql via backends/showcase/init, wired to the showcase CLI verbs; CI Linux lane can start it as a service for Epic F/J jobs"
+    description: "ADR-008's reproducible environment: containers for the database + data-API layer, seeded from the normative DDL in backends/showcase/init/showcase-backend.sql via backends/showcase/init, wired to the showcase CLI verbs; CI Linux lane can start it as a service for Epic F/J jobs"
     acceptance:
       mode: gherkin
       evidence: |

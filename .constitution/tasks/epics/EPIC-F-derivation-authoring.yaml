@@ -7,6 +7,7 @@ depends_on: [D, E]
 scope:
   paths:
     - crates/gpui-admin-core/src/resource
+    - crates/gpui-admin-core/src/resource/mod.rs
     - crates/gpui-admin-macros/src
     - crates/gpui-admin-macros/src/drift.rs
     - crates/gpui-admin-macros/tests/ui
@@ -28,7 +29,9 @@ tickets:
     depends_on: []
     category: Feature-Evolution
     scope:
-      in: [crates/gpui-admin-core/src/resource]
+      in:
+        - crates/gpui-admin-core/src/resource
+        - crates/gpui-admin-core/src/resource/mod.rs
       out: [crates/gpui-admin-macros]
     verification:
       command: "cargo test -p gpui-admin-core resource:: && cargo doc -p gpui-admin-core --no-deps"

@@ -15,6 +15,7 @@ scope:
     - examples/showcase/src/tracer/edit_panel.rs
     - "crates/gpui-admin-ui/src/shell/{mod.rs,panel.rs}"
     - crates/gpui-admin-ui/src/state_store.rs
+    - crates/gpui-admin-ui/workspace-layout.schema.json
     - examples/showcase/src/main.rs
     - ".constitution/spikes/SPK-GA-C005.md"
   tech_spec_patchable:
@@ -124,6 +125,7 @@ tickets:
       in:
         - "crates/gpui-admin-ui/src/shell/{mod.rs,panel.rs}"
         - crates/gpui-admin-ui/src/state_store.rs
+        - crates/gpui-admin-ui/workspace-layout.schema.json
         - examples/showcase/src/main.rs
       out:
         - "Follow linkage, multi-workspace windows, placeholder-panel restoration (Epic G, deferred)"

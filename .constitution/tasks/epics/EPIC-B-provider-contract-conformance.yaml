@@ -11,8 +11,10 @@ scope:
     - rust-toolchain.toml
     - ".github/workflows/ci.yml"
     - "crates/gpui-admin-core/src/provider/{mod.rs,types.rs,query.rs}"
+    - crates/gpui-admin-core/src/provider/mod.rs
     - crates/gpui-admin-core/src/provider/error.rs
     - "crates/gpui-admin-core/src/provider/{traits.rs,capabilities.rs,auth.rs,object_store.rs}"
+    - crates/gpui-admin-core/src/provider/object_store.rs
     - crates/gpui-admin-core/src/provider/http.rs
     - crates/gpui-admin-conformance/src
     - crates/gpui-admin-conformance/src/mock.rs
@@ -64,13 +66,15 @@ tickets:
     depends_on: [GA-B000]
     category: Feature-Evolution
     scope:
-      in: ["crates/gpui-admin-core/src/provider/{mod.rs,types.rs,query.rs}"]
+      in:
+        - "crates/gpui-admin-core/src/provider/{mod.rs,types.rs,query.rs}"
+        - crates/gpui-admin-core/src/provider/mod.rs
       out: [crates/gpui-admin-ui]
     verification:
       command: "cargo test -p gpui-admin-core provider::"
       expected: exit 0
     stop_conditions:
-      - "STOP if implementing requires widening any signature in `tech-spec/contracts/provider.rs`; trigger a Stage 3 pass instead."
+      - "STOP if implementing requires widening any signature in `tech-spec/contracts/provider.md`; trigger a Stage 3 pass instead."
     description: "Implement the contract's foundation exactly as specified: Resource/FieldIdent traits, FieldSet (fixed-width mask; intersection is one bitwise AND), UpdatePatch (dirty-set + values), the typed Query model (closed FilterOp set, first-class search, extension escape hatch), Window/OpaqueCursor, GetListParams/GetListResult with total: Option"
     acceptance:
       mode: gherkin
@@ -122,13 +126,14 @@ tickets:
     scope:
       in:
         - "crates/gpui-admin-core/src/provider/{traits.rs,capabilities.rs,auth.rs,object_store.rs}"
+        - crates/gpui-admin-core/src/provider/object_store.rs
       out: [crates/gpui-admin-provider-supabase]
     verification:
       command: "cargo test -p gpui-admin-core provider:: && cargo doc -p gpui-admin-core --no-deps"
       expected: exit 0 (docs build proves missing_docs compliance)
     stop_conditions:
       - "STOP if async-fn-in-trait forces a dyn-compat workaround anywhere; providers are generic-only by contract (ADR-003)."
-    description: "The DataProvider trait including the bulk forms (create_many/update_many/delete_many with loop-fallback semantics and the singular-only ConditionalUpdate rule), the independent ObjectStore port trait per contracts/object_store.rs (put/get/delete, UploadHandle semantics; implementation adapters arrive in Epic J), Capabilities/PaginationMode declarations, SyncProvider signature (stub semantics; exercised in Epic D), the typed PermissionHints vocabulary (ResourcePermissions + FieldPermissionMask; advisory only), AuthProvider + shipping NoAuth (every method succeeds with anonymous identity — CAP-701)"
+    description: "The DataProvider trait including the bulk forms (create_many/update_many/delete_many with loop-fallback semantics and the singular-only ConditionalUpdate rule), the independent ObjectStore port trait per tech-spec/contracts/object_store.md, landing at crates/gpui-admin-core/src/provider/object_store.rs (put/get/delete, UploadHandle semantics; implementation adapters arrive in Epic J), Capabilities/PaginationMode declarations, SyncProvider signature (stub semantics; exercised in Epic D), the typed PermissionHints vocabulary (ResourcePermissions + FieldPermissionMask; advisory only), AuthProvider + shipping NoAuth (every method succeeds with anonymous identity — CAP-701)"
     acceptance:
       mode: gherkin
       evidence: |

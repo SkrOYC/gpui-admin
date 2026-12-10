@@ -1,4 +1,15 @@
 entries:
+  - version: v0.3.2
+    date: 2026-12-09
+    changed:
+      - "Stage 4 patch for the artifact move. Creating tickets now list the code path in scope.in, and the epic scope.paths list the same path: GA-B001 provider/mod.rs, GA-B003 provider/object_store.rs, GA-C004 workspace-layout.schema.json, GA-E001 snapshot/emit.rs, GA-E003 backends/showcase/init/showcase-backend.sql, GA-F001 resource/mod.rs. GA-E002 already owned crates/gpui-admin-cli/src/main.rs."
+      - "tech_spec_patchable was already sidecars and ADRs, never a raw artifact, and is unchanged. Deep links have no active ticket (deferred Epic G); no ticket and no epic path were added for crates/gpui-admin-core/src/registry."
+      - "Ticket text that named a deleted tech-spec file now names the companion or the code path. Estimates are unchanged. Rendered waves stay four, with C and E still together in wave 2."
+    upstream:
+      prd: v0.2.1
+      architecture: v0.2.1
+      tech-spec: v0.2.2
+    by: patch-lane
   - version: v0.3.1
     date: 2026-12-09
     changed:
