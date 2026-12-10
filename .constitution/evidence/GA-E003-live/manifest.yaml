@@ -1,0 +1,15 @@
+owner: GA-E003
+mode: live_probe
+produced:
+  date: 2026-12-10
+  commit: "7307160"
+  command: "cargo run -p gpui-admin-cli -- showcase up && curl -sf localhost:3000/users?limit=1; cargo run -p gpui-admin-cli -- showcase down"
+  host: "Ubuntu VM, Docker Compose v5.8.0"
+result: pass
+pass_criteria: "showcase up exits 0 after applying the normative DDL and seed; the seeded users read returns HTTP 200 with one JSON row; showcase down leaves no containers of the showcase project."
+files:
+  - path: users-limit-1.json
+    bytes: 246
+    role: transcript
+  - path: summary.md
+    role: summary
