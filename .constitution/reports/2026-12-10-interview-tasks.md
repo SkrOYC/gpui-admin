@@ -91,3 +91,17 @@ Stage 4 cannot write the epic graph until the upstream passes below land, becaus
 ## Authority and stop boundary
 
 The operator invoked `/interview` for Stage 4. This record grants no authority to run the stage passes, the fast-lane fix, or commits; the interviewer asks once before continuing.
+
+## Addendum — dependency refresh and fast-lane results (same session)
+
+After the interview the operator added, verbatim: "we're going to take this moment as well to bump all dependencies that make sense. Like, we can upgrade them. I don't have any reasons for not to, unless it makes it so that people using older runtimes or similar may have issues. So I'm going to leave that for your own judgment."
+
+Decisions taken under that delegation, each independently reviewed:
+
+- **D1, devenv inputs refreshed** (`devenv update`, nixpkgs 2026-07 to 2026-12). The old shell's glibc 2.42 could not load the host's Mesa Vulkan drivers (`GLIBC_2.44`), so GPUI found no GPU adapter inside the shell.
+- **D2, semver-compatible lock refresh, plus `dirs` 6 to 7.** No package declares a `rust-version` above the workspace MSRV 1.100.0, which is also the current stable toolchain, so Adopters need nothing newer. The `dirs` 7 break touches only `preference_dir` on Windows; the layout store uses `config_dir`.
+- **D3, `notify-rust` held at 4.18.2.** 4.19.0 pulls a second, heavy `zbus` (6.x) beside the 5.x that `ashpd` needs.
+- **D4, `syn` 3 and `prettyplease` 0.3 deferred to planned work.** `syn` 3 is already compiled transitively, so moving costs no build time, but it means migrating the derivation macros, the drift engine, and the scaffold emitter. Stage 4 plans that migration together with the R17 `drift.rs` crate extraction, since both touch the same files.
+- **D5, the GPUI substrate family is unchanged.** `gpui-pre` 0.3.16 and `gpui-component` 0.13.0 are the latest releases (checked with `cargo search` on 2026-12-10), so R20's grounding stands.
+
+Fast-lane results: PR #25 (`chore/dependency-refresh`: code commit plus a tech-spec pin-alignment commit, tech-spec v0.4.5 and v0.4.6) and PR #26 (`fix/linux-windowing-features`, R21: code commit plus a tech-spec note commit, v0.4.7), stacked, each to be merged with a rebase merge so the `Constitution-Lane: fast` trailer survives and code and specification stay in separate commits. R21 was verified on Linux (Hyprland, AMD RADV): the tracer maps a native Wayland window and, with `WAYLAND_DISPLAY` unset, an X11 window through XWayland; the relaunch logs `restored_from_disk=true`. The tracer window reports an empty title and window class; the Shell epic should set both.
