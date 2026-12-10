@@ -5,7 +5,7 @@
 # The committed `rust-toolchain.toml` is the source of truth for non-Nix
 # contributors (their rustup honours it automatically). Inside this devenv shell
 # Rust is provided by rust-overlay instead of rustup, and CI pins the version
-# explicitly in ci.yml — all three are kept in agreement by hand on 1.95.0.
+# explicitly in ci.yml — all three are kept in agreement by hand on 1.100.0.
 #
 # GPUI compiles against a native graphics/windowing/font stack; on Linux those
 # libraries are supplied here. On macOS they are system frameworks (Metal /
@@ -27,13 +27,13 @@ let
   ];
 in
 {
-  # --- Rust toolchain, pinned to 1.95.0 via rust-overlay ---
+  # --- Rust toolchain, pinned to 1.100.0 via rust-overlay ---
   # `channel` is an enum (nixpkgs|stable|beta|nightly); the literal version goes
   # in `version`, which is honoured only when channel != "nixpkgs".
   languages.rust = {
     enable = true;
     channel = "stable";
-    version = "1.95.0";
+    version = "1.100.0";
     components = [ "rustc" "cargo" "clippy" "rustfmt" "rust-analyzer" ];
   };
 

@@ -1,0 +1,30 @@
+[package]
+name = "showcase"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Showcase application for gpui-admin: the tracer-bullet vertical slice."
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[features]
+tracer = []
+
+[dependencies]
+gpui.workspace = true
+gpui_platform.workspace = true
+gpui-component.workspace = true
+gpui-admin-core.workspace = true
+gpui-admin-ui.workspace = true
+gpui-admin-macros.workspace = true
+gpui-admin-conformance = { path = "../../crates/gpui-admin-conformance" }
+tracing.workspace = true
+serde.workspace = true
+uuid.workspace = true
+time.workspace = true
+rust_decimal.workspace = true
+
+[lints]
+workspace = true
