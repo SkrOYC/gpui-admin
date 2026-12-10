@@ -1,4 +1,11 @@
 entries:
+  - version: v0.2.5
+    date: 2026-12-10
+    changed:
+      - "risks.md RSK-02 mitigation aligned with tech-spec ADR-011's 2026-12-10 revision: the substrate family is frozen together, registry-sourced where releases carry the planned features, git revs only for unreleased members (routed by the EPIC-P reconciliation, reports/2026-12-10-reconciliation.yaml). No boundary or flow change."
+    by: patch-lane
+    upstream:
+      prd: v0.2.2
   - version: v0.2.4
     date: 2026-12-10
     changed:
