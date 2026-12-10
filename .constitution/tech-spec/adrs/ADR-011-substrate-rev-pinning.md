@@ -1,3 +1,16 @@
+---
+id: ADR-0011
+status: accepted
+date: 2026-08-21
+supersedes:
+  - ADR-0004
+certainty: settled
+evidence:
+  kind: ruling
+  ref: .constitution/reports/2026-08-21-interview-realign.md
+  date: 2026-08-21
+  note: "Substrate sourcing ruling: family-wide git tracking via dual-location manifests at lockfile-frozen revs. Supersedes ADR-0004."
+---
 # ADR-011: Substrate Family Tracked via Git at Frozen Revs (Dual-Location Manifests)
 
 **Status:** Accepted (2026-08-21 realign). **Supersedes ADR-004's registry-only/no-git-deps policy.**

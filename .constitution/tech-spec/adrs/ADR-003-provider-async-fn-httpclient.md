@@ -1,3 +1,10 @@
+---
+id: ADR-0003
+status: accepted
+date: 2026-07-09
+certainty: assumed
+assumption: "Accepted in the 2026-07-09 Stage 3 session. The 2026-08-21 annotation defers the HttpClient source verdict (registry gpui_http_client versus zed-main http_client) to the substrate re-pin ticket. No 2026-07-09 interview file is in reports/."
+---
 # ADR-003: Provider Contract as `async fn` in Trait + Injected `HttpClient`
 
 **Status:** Accepted.

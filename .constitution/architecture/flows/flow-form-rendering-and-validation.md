@@ -1,3 +1,11 @@
+---
+job: JOB-05
+capabilities: [CAP-027, CAP-011, CAP-018, CAP-022]
+boundaries: [BND-10, BND-12]
+view: sequence
+certainty: assumed
+assumption: "Migrated from markdown; not yet exercised by an integration test. Job is JOB-05 because the flow is the edit surface: the input catalog, entry-time validation, and preserved input. CAP-011 is a JOB-03 presentation beat inside the same form. The mutation flow is the dispatch chapter of this job."
+---
 # Flow: Form Rendering, Input Catalog & Validation Layers
 
 **Mapping:** CAP-312 (declaration-derived input catalog incl. exact-decimal numbers and Object-Store-backed file/image inputs), CAP-211 (type-faithful temporal rendering), supporting CAP-301 (entry-time validation) and CAP-305 (backend precedence). The read-side companion is the Mutation Lifecycle flow.

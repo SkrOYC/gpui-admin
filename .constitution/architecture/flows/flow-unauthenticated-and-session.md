@@ -1,3 +1,11 @@
+---
+job: JOB-04
+capabilities: [CAP-052, CAP-053, CAP-054]
+boundaries: [BND-06, BND-11, BND-12, BND-13]
+view: sequence
+certainty: assumed
+assumption: "Migrated from markdown; not yet exercised by an integration test. Job is JOB-04 because none-mode is the air-gapped, no-third-party deployment. CAP-054 (legacy CAP-703) is restored from the mapping's CAP-702/703 slash form. The session-interruption beat also serves JOB-05 and stays inside this flow."
+---
 # Flow: None-Mode Operation & Session Interruption
 
 **Mapping:** CAP-701 (P0 — fully featured with no authentication). Also sketches the P1 routes it deliberately reserves (CAP-702/703) so their later addition is pure extension, not rework.

@@ -1,3 +1,260 @@
+---
+verification_commands:
+  - name: format
+    label: "fmt check (ci.yml fmt job, devenv ci script)"
+    command: "cargo fmt --all -- --check"
+    exists: true
+  - name: lint
+    label: "clippy deny warnings, locked (ci.yml, devenv ci script)"
+    command: "cargo clippy --workspace --all-targets --locked -- -D warnings"
+    exists: true
+  - name: build
+    label: "workspace build, locked (ci.yml, devenv ci script)"
+    command: "cargo build --workspace --locked"
+    exists: true
+  - name: test
+    label: "workspace tests, locked (ci.yml, devenv ci script)"
+    command: "cargo test --workspace --locked"
+    exists: true
+  - name: other
+    label: "GA-A001 workspace build and clippy"
+    command: "cargo build --workspace && cargo clippy --workspace --all-targets -- -D warnings"
+    exists: true
+  - name: other
+    label: "GA-A002 package file list"
+    command: "cargo package -p gpui-admin-core --list --allow-dirty"
+    exists: true
+  - name: other
+    label: "GA-A003 watch the CI run"
+    command: "gh run watch --exit-status"
+    exists: true
+  - name: other
+    label: "GA-A004 publish dry run"
+    command: "cargo publish -p <crate> --dry-run"
+    exists: true
+  - name: other
+    label: "GA-A005 repository visibility and branch protection"
+    command: "gh repo view --json visibility,defaultBranchRef && gh api repos/{owner}/{repo}/branches/master/protection"
+    exists: true
+  - name: other
+    label: "GA-B001 workspace build and test"
+    command: "cargo build --workspace && cargo test --workspace"
+    exists: true
+  - name: test
+    label: "GA-B provider tests"
+    command: "cargo test -p gpui-admin-core provider::"
+    exists: true
+  - name: test
+    label: "GA-B error taxonomy tests"
+    command: "cargo test -p gpui-admin-core error::"
+    exists: true
+  - name: docs
+    label: "GA-B provider tests and rustdoc"
+    command: "cargo test -p gpui-admin-core provider:: && cargo doc -p gpui-admin-core --no-deps"
+    exists: true
+  - name: test
+    label: "GA-B HttpClient adapter tests"
+    command: "cargo test -p gpui-admin-core http::"
+    exists: true
+  - name: test
+    label: "GA-B conformance suite"
+    command: "cargo test -p gpui-admin-conformance"
+    exists: true
+  - name: test
+    label: "GA-B mock provider passes conformance"
+    command: "cargo test -p gpui-admin-conformance mock_passes_conformance"
+    exists: true
+  - name: test
+    label: "GA-C minimal replica"
+    command: "cargo test -p gpui-admin-core replica::minimal"
+    exists: true
+  - name: other
+    label: "GA-C002 tracer showcase and list binding"
+    command: "cargo run -p showcase --features tracer && cargo test -p gpui-admin-ui list::"
+    exists: true
+  - name: test
+    label: "GA-C minimal mutation and form"
+    command: "cargo test -p gpui-admin-core mutation::minimal && cargo test -p gpui-admin-ui form::"
+    exists: true
+  - name: test
+    label: "GA-C dock round-trip"
+    command: "cargo test -p gpui-admin-ui shell::roundtrip"
+    exists: true
+  - name: other
+    label: "GA-C005 spike report exists (pre-rename path still quoted by the epic)"
+    command: "test -s .constitution/spikes/SPK-C005.md"
+    exists: true
+  - name: other
+    label: "GA-C005 spike report exists"
+    command: "test -s .constitution/spikes/SPK-GA-C005.md"
+    exists: true
+  - name: test
+    label: "GA-D replica store"
+    command: "cargo test -p gpui-admin-core replica::store"
+    exists: true
+  - name: test
+    label: "GA-D query entry"
+    command: "cargo test -p gpui-admin-core replica::entry"
+    exists: true
+  - name: test
+    label: "GA-D mutation lifecycle"
+    command: "cargo test -p gpui-admin-core mutation::"
+    exists: true
+  - name: test
+    label: "GA-D invalidation"
+    command: "cargo test -p gpui-admin-core replica::invalidation"
+    exists: true
+  - name: test
+    label: "GA-D freshness"
+    command: "cargo test -p gpui-admin-core replica::freshness"
+    exists: true
+  - name: test
+    label: "GA-D change feed"
+    command: "cargo test -p gpui-admin-core replica::feed"
+    exists: true
+  - name: test
+    label: "GA-D interleavings"
+    command: "cargo test -p gpui-admin-core --test interleavings"
+    exists: true
+  - name: test
+    label: "GA-E001 snapshot goldens"
+    command: "cargo insta test -p gpui-admin-cli snapshot"
+    exists: true
+  - name: test
+    label: "GA-E002 CLI command tree"
+    command: "cargo test -p gpui-admin-cli cli::tree"
+    exists: true
+  - name: probe
+    label: "GA-E003 showcase up and seeded read"
+    command: "cargo run -p gpui-admin-cli -- showcase up && curl -sf localhost:3000/users?limit=1"
+    exists: true
+  - name: test
+    label: "GA-E004 postgres introspect"
+    command: "cargo test -p gpui-admin-cli introspect::postgres"
+    exists: true
+  - name: test
+    label: "GA-E005 OpenAPI introspect"
+    command: "cargo test -p gpui-admin-cli introspect::openapi"
+    exists: true
+  - name: test
+    label: "GA-E frontend equivalence"
+    command: "cargo test -p gpui-admin-cli --test equivalence"
+    exists: true
+  - name: docs
+    label: "GA-F001 builder tests and rustdoc"
+    command: "cargo test -p gpui-admin-core resource:: && cargo doc -p gpui-admin-core --no-deps"
+    exists: true
+  - name: test
+    label: "GA-F002 derivation"
+    command: "cargo test -p gpui-admin-macros && cargo test -p gpui-admin-core derived::"
+    exists: true
+  - name: test
+    label: "GA-F003 drift UI test"
+    command: "cargo test -p gpui-admin-macros --test ui"
+    exists: true
+  - name: test
+    label: "GA-F004 scaffolder goldens"
+    command: "cargo insta test -p gpui-admin-cli scaffold && cargo test -p gpui-admin-cli --test scaffold_compiles"
+    exists: true
+  - name: test
+    label: "GA-F005 check command"
+    command: "cargo test -p gpui-admin-cli cmd::check"
+    exists: true
+  - name: other
+    label: "GA-F006 spike report exists (pre-rename path still quoted by the epic)"
+    command: "test -s .constitution/spikes/SPK-F006.md"
+    exists: true
+  - name: other
+    label: "GA-F006 spike report exists"
+    command: "test -s .constitution/spikes/SPK-GA-F006.md"
+    exists: true
+  - name: test
+    label: "GA-F007 boot assertions"
+    command: "cargo test -p gpui-admin-core registry::assert"
+    exists: true
+layout:
+  - path: Cargo.toml
+    purpose: "Workspace root: members, [workspace.dependencies], [workspace.lints], shared metadata."
+  - path: Cargo.lock
+    purpose: "Committed lockfile. Compatibility Policy section 2 and hermetic builds."
+  - path: rust-toolchain.toml
+    purpose: "Rust 1.95.0 plus rustfmt, clippy, and rust-analyzer. Source of truth for non-Nix contributors."
+  - path: LICENSE-MIT
+    purpose: "MIT license text. Apache-2.0 was removed in v0.1.1."
+  - path: README.md
+    purpose: "Identity, quickstart, and the pre-1.0 breaking-change policy."
+  - path: crates
+    purpose: "Workspace member crates."
+  - path: crates/gpui-admin
+    purpose: "Facade: prelude re-exports of core, ui, and macros. What Adopters cargo add."
+  - path: crates/gpui-admin-core
+    purpose: "R1 Provider Gateway, R2 Replica, R3 Mutation Coordinator."
+  - path: crates/gpui-admin-core/src
+    purpose: "Core library sources."
+  - path: crates/gpui-admin-core/src/provider
+    purpose: "Contract traits, error taxonomy, capabilities, and the reqwest HttpClient adapter on its own tokio thread."
+    exists: false
+  - path: crates/gpui-admin-core/src/replica
+    purpose: "Record store, query entries, overlay, and invalidation."
+    exists: false
+  - path: crates/gpui-admin-core/src/mutation
+    purpose: "Staged changes, undo window, per-Record FIFO, and settlement (R3)."
+    exists: false
+  - path: crates/gpui-admin-core/src/registry
+    purpose: "R4 airlocks, warmth, and boot assertions."
+    exists: false
+  - path: crates/gpui-admin-core/src/resource
+    purpose: "Typed builder authoring surface (contracts/resource_builder.rs)."
+    exists: false
+  - path: crates/gpui-admin-core/src/session
+    purpose: "R7 auth surface and none-mode."
+    exists: false
+  - path: crates/gpui-admin-core/src/diag
+    purpose: "R8 introspection traits and tracing helpers."
+    exists: false
+  - path: crates/gpui-admin-core/tests
+    purpose: "Headless gpui::test state-machine suites."
+    exists: false
+  - path: crates/gpui-admin-macros
+    purpose: "B4 derivation proc-macros. They consume the committed schema.rs."
+  - path: crates/gpui-admin-cli
+    purpose: "B1 and B3. Binary name gpui-admin (ADR-007)."
+  - path: crates/gpui-admin-cli/src
+    purpose: "CLI sources: introspect, snapshot, and scaffold."
+  - path: crates/gpui-admin-cli/src/introspect
+    purpose: "postgres catalog frontend and openapi document frontend."
+    exists: false
+  - path: crates/gpui-admin-cli/src/snapshot
+    purpose: "Neutral schema.rs emission (data-models/schema-snapshot.rs)."
+    exists: false
+  - path: crates/gpui-admin-cli/src/scaffold
+    purpose: "Builder-code emission via prettyplease."
+    exists: false
+  - path: crates/gpui-admin-ui
+    purpose: "R5 shell (dock, follow, feedback), R6 views and forms, R8 diagnostics panel, R9 layout store."
+  - path: crates/gpui-admin-conformance
+    purpose: "C1 harness: obligations, scripted backend, and fixtures."
+  - path: crates/gpui-admin-provider-supabase
+    purpose: "PostgREST transport (Range-header windows at P0, Realtime feed at P1). Consumes only public contracts."
+  - path: examples
+    purpose: "Example applications."
+    exists: false
+  - path: examples/showcase
+    purpose: "CAP-1001 app: composition of the workspace crates."
+    exists: false
+  - path: backends
+    purpose: "Repo-contained backend fixtures."
+    exists: false
+  - path: backends/showcase
+    purpose: "compose.yaml for PostgreSQL 17, PostgREST 13, and MinIO (ADR-008 as amended), seeded from data-models/showcase-backend.sql."
+    exists: false
+  - path: docs
+    purpose: "getting-started (CAP-1002 30-minute path) and provider-authoring."
+    exists: false
+  - path: ".github/workflows"
+    purpose: "ci.yml runs fmt, clippy, build, and test. release-plz.yml is not in the tree yet."
+commit_convention: "Conventional Commits, `type: subject` with an optional scope, matching the repository history (for example `docs(tech-spec): ...`). Epic branches use type/description names. An epic merges as one squash pull request (Epic A)."
+---
 # Guidelines — Structure & Standards
 
 ## Project Structure
@@ -40,7 +297,7 @@ gpui-admin/
 ├── examples/
 │   └── showcase/                   # CAP-1001 app: composition of everything above
 ├── backends/
-│   └── showcase/                   # compose.yaml (PostgreSQL 17 + PostgREST 13),
+│   └── showcase/                   # compose.yaml (PostgreSQL 17 + PostgREST 13 + MinIO),
 │                                   # seed from data-models/showcase-backend.sql
 ├── docs/                           # getting-started (CAP-1002 30-min path), provider-authoring
 └── .github/workflows/              # ci.yml (fmt, clippy, test, conformance), release-plz.yml
@@ -51,6 +308,26 @@ gpui-admin/
 ## Developer Environment
 
 A reproducible [devenv](https://devenv.sh) (Nix) shell provides the pinned Rust 1.95.0 toolchain and GPUI's native build dependencies — `wayland`, `libxkbcommon`, the xorg libs, `vulkan-loader`, `fontconfig`, and `freetype` on Linux; system frameworks on macOS. `rust-toolchain.toml` is the source of truth for non-Nix contributors — their local `rustup` selects `1.95.0` automatically; CI pins the same `1.95.0` explicitly in `ci.yml`, kept in lockstep with this file and `devenv.nix`. Enter with `devenv shell`; the `ci` script runs the full local gate (fmt, clippy `-D warnings`, build, test). CI runners are not under devenv and install the equivalent system libraries via `apt` on the Linux lane.
+
+## Development and verification policy
+
+The product is open source from the first release (`prd/vision.md`) and accepts contributions under the MIT license (README). Local verification is the four commands CI runs, with the toolchain already active: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo build --workspace --locked`, and `cargo test --workspace --locked`. Inside `devenv shell`, the `ci` script runs those four with `RUSTFLAGS=-D warnings`. The `devenv` binary is an environment prerequisite, not itself a verification command; it is not assumed to be on PATH.
+
+`.github/workflows/ci.yml` runs on pushes to `master` and on pull requests, for `ubuntu-latest` and `macos-latest` (NFC-40). Jobs are fmt-check, clippy `-D warnings`, build, and test, all `--locked`. The workflow is read-only and is separate from release. `release-plz` publishes the crate family and is not coupled to this workflow; `release-plz.yml` is not in the tree (GA-A003 left it out of scope, and no active ticket creates it).
+
+Contribution CI is those behavior checks. There is no coverage quota and no test-per-ticket rule. The testing expectations below are the ones the source guidelines require. The showcase probe `cargo run -p gpui-admin-cli -- showcase up && curl -sf localhost:3000/users?limit=1` is quoted because GA-E003 uses it. `cargo` and `curl` resolve, so the command is marked existing, but it does not succeed until that ticket lands the compose stack and the `showcase` verb. No separate live-verification recipe is declared while that stack is absent: the recipe would only restate a command whose runtime dependency does not exist yet. When GA-E003 lands, Stage 3 can add a recipe whose launch, doctor, drive, and cleanup are the showcase verbs.
+
+## Infrastructure and distribution
+
+Moved here from `stack.md` (the bill of materials and ADRs hold the pins and the decisions):
+
+- **Object Store (P0, CAP-608):** first-party implementation against the S3-compatible API (operator preference appendix), exercised in CI against the compose MinIO; contract at `contracts/object_store.rs`.
+- **CI:** GitHub Actions on `ubuntu-latest` and `macos-latest` (NFC-40: P0 platforms only; the Windows lane is P1). Jobs: fmt-check, clippy `-D warnings`, tests, and showcase build. The conformance suite runs against the compose backend on the Linux lane once that backend exists.
+- **Showcase backend:** repo-contained `docker compose` — PostgreSQL 17 + PostgREST 13 + **MinIO** (S3-compatible Object Store for CAP-608) with the seeded schema (`data-models/showcase-backend.sql`) (ADR-008 as amended). Reproducible on any contributor machine; a hosted demo instance is a later, separate concern.
+- **Release:** `release-plz` for versioning and publishing the crate family; `Cargo.lock` is committed at the workspace root.
+- **License:** `MIT` (operator decision, 2026-07-10; supersedes the earlier `MIT OR Apache-2.0`). MIT is compatible with the Apache-2.0-licensed substrate.
+
+Pins were verified against crates.io and upstream source on 2026-07-09; substrate sourcing was re-decided on 2026-08-21 (ADR-011: git-frozen revs). Entries marked pin-at-planning in `stack.yaml` (ICU4X family, `keyring`, `rust_decimal`) are committed when their ticket chooses a version, not invented in the spec. The versions `stack.yaml` records for the substrate family are the ones `Cargo.lock` locks today; ADR-011's git revs are not in the lockfile yet.
 
 ## Coding Standards
 

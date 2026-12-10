@@ -1,0 +1,171 @@
+id: C
+name: Tracer-Bullet Vertical
+kind: product
+priority: 2
+capabilities: [CAP-006, CAP-010, CAP-018, CAP-019, CAP-020, CAP-036]
+depends_on: [B]
+scope:
+  paths:
+    - "examples/showcase/src/tracer/{schema.rs,resource.rs}"
+    - "crates/gpui-admin-core/src/replica/{mod.rs,entry.rs}"
+    - "crates/gpui-admin-ui/src/list/{mod.rs,delegate.rs}"
+    - examples/showcase/src/tracer/list_panel.rs
+    - "crates/gpui-admin-ui/src/form/{mod.rs,field.rs}"
+    - crates/gpui-admin-core/src/mutation/mod.rs
+    - examples/showcase/src/tracer/edit_panel.rs
+    - "crates/gpui-admin-ui/src/shell/{mod.rs,panel.rs}"
+    - crates/gpui-admin-ui/src/state_store.rs
+    - examples/showcase/src/main.rs
+    - ".constitution/spikes/SPK-GA-C005.md"
+  tech_spec_patchable:
+    - tech-spec/data-models/workspace-layout.schema.meta.yaml
+estimated_diff_lines: 5250
+estimate_source: planned
+tickets:
+  - id: GA-C001
+    title: Hand-written tracer Resource and minimal replica slice
+    type: Feature
+    effort: 5
+    depends_on: []
+    category: Feature-Evolution
+    scope:
+      in:
+        - "examples/showcase/src/tracer/{schema.rs,resource.rs}"
+        - "crates/gpui-admin-core/src/replica/{mod.rs,entry.rs}"
+      out:
+        - "crates/gpui-admin-core/src/replica/{overlay.rs,invalidation.rs,freshness.rs}"
+        - crates/gpui-admin-macros
+    verification:
+      command: "cargo test -p gpui-admin-core replica::minimal"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if the minimal slice needs an API the contract lacks; trigger a Stage 3 pass."
+    description: "Hand-implement the Resource/FieldIdent traits for the tracer User (exactly the Snapshot exemplar shape) and the smallest honest replica: query entry keyed by (filter, sort), windowed fetch through the mock, record store install, change notification. Headless deterministic tests. No derivation macros in this epic; this hand-written code is the normative target Epic F must emit. Both substrate integration seams are proven here before deeper investment"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a warm replica and a query entry with rows 0..50 loaded
+        When rows 200..250 are demanded
+        Then exactly one window fetch is issued for the missing range
+        And observers are notified once the rows install
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-C002
+    title: Windowed table binding seam
+    type: Feature
+    effort: 5
+    depends_on: [GA-C001]
+    category: Perf
+    scope:
+      in:
+        - "crates/gpui-admin-ui/src/list/{mod.rs,delegate.rs}"
+        - examples/showcase/src/tracer/list_panel.rs
+      out: [crates/gpui-admin-ui/src/form]
+    verification:
+      command: "cargo run -p showcase --features tracer && cargo test -p gpui-admin-ui list::"
+      expected: "exit 0; manual seam check on the showcase run, then scrolling the tracer list renders placeholders then rows and the UI thread never blocks"
+    stop_conditions:
+      - "STOP if the table delegate cannot express visible-range demand-loading against the replica; record findings in SPK-C005 and halt the epic — this invalidates the random-access plan (RSK-03 fallback applies)."
+    description: "Bind the substrate's virtualized table to the query entry: rows_count from total, per-index cell render from the memoized view, visible-range callback → window demands, skeleton cells for unloaded rows, contained error row for a drifted record (CAP-201/205 seam)"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a tracer list over 100_000 mock rows
+        When the view scrolls to an unloaded region
+        Then placeholder rows render within the same frame
+        And real rows replace them when the window fetch settles
+        
+        Given one mock row scripted to deserialize as drifted
+        When the list renders that region
+        Then exactly one bounded error row appears and siblings render normally
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-C003
+    title: "Form, mutation and undo seam"
+    type: Feature
+    effort: 5
+    depends_on: [GA-C001]
+    category: Feature-Evolution
+    scope:
+      in:
+        - "crates/gpui-admin-ui/src/form/{mod.rs,field.rs}"
+        - crates/gpui-admin-core/src/mutation/mod.rs
+        - examples/showcase/src/tracer/edit_panel.rs
+      out: [crates/gpui-admin-core/src/mutation/fifo.rs]
+    verification:
+      command: "cargo test -p gpui-admin-core mutation::minimal && cargo test -p gpui-admin-ui form::"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if entity-held input state cannot host the parse-preserving field machine; capture the exact limitation before any workaround."
+    description: "Two typed fields (text + enum-select) over the substrate's input states, keeping parsed values through domain-rule failures; save produces a sparse patch + previous; the minimal mutation coordinator stages the overlay (visible next frame — NFC-03), runs an undo window (revoke = never dispatched), dispatches to the mock, settles confirm/rollback"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a dirty tracer edit form
+        When save is pressed and undo is clicked within the window
+        Then the list view shows the original value again
+        And the mock provider records zero mutation calls
+        
+        Given the same form saved without undo
+        When the mock confirms
+        Then the overlay graduates and the list shows the canonical value
+    flows: [flow-form-rendering-and-validation, flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned
+  - id: GA-C004
+    title: Dock panel and persistence seam
+    type: Feature
+    effort: 3
+    depends_on: [GA-C002]
+    category: Feature-Evolution
+    scope:
+      in:
+        - "crates/gpui-admin-ui/src/shell/{mod.rs,panel.rs}"
+        - crates/gpui-admin-ui/src/state_store.rs
+        - examples/showcase/src/main.rs
+      out:
+        - "Follow linkage, multi-workspace windows, placeholder-panel restoration (Epic G, deferred)"
+    verification:
+      command: "cargo test -p gpui-admin-ui shell::roundtrip"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if dock layout dump/load cannot rebuild the tracer panel by its kind string; this seam gates the whole workspace design."
+    description: "Mount the tracer list panel in the dock, register its kind string, persist layout to the schema-conformant JSON file on change, restore it at relaunch. Proves Routing-airlock entry 2 and the R9 envelope end to end at minimal scale"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a running tracer app with the list panel split beside the edit panel
+        When the app exits and relaunches
+        Then the same arrangement restores from the layout file
+        And the layout file validates against the workspace-layout JSON Schema
+    flows: [flow-workspace-persistence]
+    certainty: assumed
+    status: planned
+  - id: GA-C005
+    title: "Spike: windowed scrolling at the 10M envelope"
+    type: Spike
+    effort: 3
+    depends_on: [GA-C002]
+    category: Perf
+    scope:
+      in: [".constitution/spikes/SPK-GA-C005.md"]
+      out: [crates]
+    verification:
+      command: test -s .constitution/spikes/SPK-GA-C005.md
+      expected: exit 0 (completed report at the designated path)
+    stop_conditions:
+      - "STOP after the report; downstream tickets decide whether the fallback activates — do not implement either path here."
+    description: "RSK-03 / NFC-01: drive the tracer list over a synthetic 10,000,000-row mock; measure sustained frame times during continuous scroll and random scrollbar jumps; probe memoized-view rebuild cost and window-fetch coalescing under fast scrubbing. Deliver go/no-go on random-access windowing at envelope scale, with the sequential-frontier fallback as the documented alternative"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the completed spike report at .constitution/spikes/SPK-GA-C005.md
+        When it is reviewed
+        Then it contains measured frame-time distributions for scroll and jump scenarios
+        And an explicit chosen option with downstream ticket impact listed
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+    spike: SPK-GA-C005

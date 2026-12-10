@@ -1,0 +1,13 @@
+artifact: schema-snapshot.rs
+surface: data-model
+flows:
+  - flow-drift-detection-at-build
+  - flow-schema-capture-and-scaffold
+  - flow-schema-migration-reconcile
+boundaries:
+  - BND-02
+  - BND-04
+companion: schema-snapshot.md
+certainty: assumed
+assumption: "Normative format-2 Snapshot module shape. The companion states the invariants the Rust exemplar cannot. Not yet exercised by a golden test. The file stays beside this sidecar until the artifact-move phase."
+settles_when: "Snapshot goldens (cargo insta test -p gpui-admin-cli snapshot) match this shape, and a format-marker mismatch fails derivation with the re-run capture diagnostic."

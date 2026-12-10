@@ -1,0 +1,73 @@
+entries:
+  - version: v0.3.1
+    date: 2026-12-09
+    changed:
+      - "Conservation pass over the migrated epic graph. Kinds confirmed: A tooling (workspace, license, CI, publish, repository settings; no product behavior), B foundation (provider contract, conformance, and mock), C through F product vertical slices. No re-slice and no new parallelism."
+      - "Epic depends_on matches the lifted cross-epic ticket edges: C on B (GA-C001 needed GA-B006), D on C (GA-D001 needed GA-C001), E on A (GA-E001 and GA-E002 needed GA-A001), F on D (GA-F001 needed GA-D003) and E (GA-F002 needed GA-E001; GA-F004 needed GA-E006). Ticket depends_on stay inside the epic."
+      - "E also depends on B. GA-B000 and GA-E003 both edit .github/workflows/ci.yml, and two active epics with no dependency path cannot share a path. The 2026-07-09 interview already executes epics serially A then B then C then D then E then F, so B precedes E. C, D, and E stay path-disjoint and keep the source diagram's parallelism. Priorities record the serial preference: B 1, C 2, D 3, E 4, F 5."
+      - "Active planned diff estimates, estimate_source planned, 250 authored lines per point: B 5500 (22 points), C 5250 (21), D 6500 (26), E 5500 (22), F 7500 (30). No INFO-CAL ratio yet: EPIC-A is estimate_source migrated and has no actuals, and those actuals were not copied into any estimate. All five sit under the 10000 to 15000 line review guide."
+      - "Scope paths are the ticket in-scope paths, including paths the migrator dropped when a bullet held several backticked paths (Cargo.lock, README.md, backends/showcase/init, cli cmd and fixtures, macro UI fixtures). tech_spec_patchable names sidecars and ADRs each epic's source text amends, never a raw artifact."
+      - "Tickets name the architecture flows they implement. Tooling epic A implements none. Flows owned by deferred epics G through K (onboarding, deep link, drafts, master-detail follow, object upload) have no Phase 1 consumer."
+      - "Epic charters had no schema field, so they are recorded here. A stands up the workspace, CI, licensing, public repo, and crates.io reservations per guidelines and the Stage 4 interview (public on a personal account, default branch master, branch-per-epic PRs, copyright gpui-admin contributors). B materializes the provider and object-store contracts with conformance and a mock; UI-free; RSK-07 starts binding here. C is the de-risking tracer against the mock with no derivation macros, and its code is the normative target F must emit. D is the headless R2/R3 state machines and the RSK-01 interleaving suite. E is the offline capture half; scaffolder and drift-check land in F. F's exit criterion is deleting the tracer's hand-written code and regenerating it with identical behavior."
+      - "Phase 1, conserved from critical-path.md because render does not emit it, delivers a public CI-gated name-reserved OSS workspace; the Provider contract with conformance and a capable mock; the tracer vertical proving the windowed-table and dock-persistence seams plus the 10M-scroll verdict; the Replica and Mutation state machines with the adversarial interleaving suite; both introspection frontends with byte-equivalence; and the derivation pipeline whose exit criterion is deleting the tracer's hand-written code and regenerating it with identical behavior, with drift-as-build-failure, the Scaffolder, check, and the build-budget verdict."
+      - "Deferred, outlined, no tickets yet, each gets its own Stage 4 evolution pass informed by Phase 1. Epic G Shell and Dock full: multi-Workspace windows (one OS window each), full Registry warmth, Follow linkage, edit focus-not-duplicate, deep-link entry under Adopter-declared schemes including typed Query payloads (CAP-505/208), placeholder-panel restoration, feedback surface, declaration-driven sidebar and breadcrumbs (CAP-507), command palette (CAP-508), OS-following theming (CAP-509), prev/next navigation (CAP-209)."
+      - "Deferred Epic H Views and Forms full: all four Views per Resource over the input catalog (CAP-312), type-faithful temporal rendering (CAP-211), presentation-edge formatting (CAP-210), filters/sort/search UI including the labeled loaded-window fallback (CAP-203), column masks and sort overrides (CAP-207), saved-query bookmark UI (CAP-208), Draft persistence (CAP-309), destructive-action confirmation (CAP-308), provisional band rendering, server-validation routing to fields, mid-edit drift banner, degraded-connectivity UX, Quick Edit on simple widgets (CAP-310)."
+      - "Deferred Epic I Relations: relation airlock edges honoring Provider Bindings, cross-binding structurally-verified-only relations with UNVERIFIED markers (CAP-405), belongs-to inputs, has-many lists as target-replica queries, many-to-many over junctions including multi-select pickers (CAP-404), tree hierarchy cues (CAP-212), reparenting invalidation end to end."
+      - "Deferred Epic J Verified Provider, Object Store and E2E: PostgREST/Supabase Provider through conformance against the compose fixture (both dialect behaviors, bulk semantics), first-party S3-compatible ObjectStore implementation and MinIO compose wiring through the upload lifecycle (CAP-608), realtime feed at the P1 boundary, connectivity state machine wiring per binding."
+      - "Deferred Epic K Showcase and Launch: showcase app composing everything including multi-backend demo binding (CAP-607), onboarding docs (30-minute path, CAP-1002), diagnostics panel, release automation, first tagged release; the NFC-05 memory measurement ticket executes here (post-SPK-C005 methodology)."
+      - "P1/P2 product scope (auth session kit CAP-702, permission vocabulary affordances CAP-703, bulk actions UI CAP-901, custom actions, widget overrides, presence, Windows platform, grid-editing spike CAP-311) stays governed by prd/capabilities.yaml and enters planning only after the deferred P0 epics."
+      - "Concurrency mechanics from the same critical-path source (one worktree per epic, branch type/description, whole-epic squash into protected master) are proposed for constitution.yaml. That file is outside this pass; the block is recorded in the conservation notes."
+    upstream:
+      prd: v0.2.1
+      architecture: v0.2.0
+      tech-spec: v0.2.1
+    by: stage
+  - version: v0.3.0
+    date: 2026-08-21
+    changed:
+      - "Realign Evolution pass over tech-spec v0.2.0 (rulings: ../reports/2026-08-21-interview-realign.md)"
+      - "GA-B003 (2 to 3 points): scope now includes bulk contract forms with loop-fallback semantics and the typed PermissionHints vocabulary; gherkin extended accordingly"
+      - "GA-B005: conformance obligations extended to bulk semantics, partial-failure reporting, and permission-vocabulary shape"
+      - "GA-E001 (3 to 5 points): format-2 emitter — scalar kind taxonomy, temporal kinds, self_ref flags, Junction candidates, binding-namespace banner"
+      - "GA-F001 (5 to 8 points): full builder surface per the amended contract (binding key, undo_window, many_to_many, cross-binding UNVERIFIED markers, FormBuilder layout primitives, FieldRule set, quick_edit restriction)"
+      - "Recomputed critical-path.md: active story points 112 to 121, tickets 31 to 32; spine and build order gain GA-B000; deferred Epics G–K re-outlined to absorb realign scope (shell chrome/palette/theming, input catalog/drafts/confirmations/quick-edit, m2m and cross-binding relations, ObjectStore S3 implementation and MinIO, multi-backend demos, NFC-05 measurement)"
+    added:
+      - "GA-B000 (Chore, 3 points): substrate re-pin to frozen git revs per ADR-011 — dual-location manifests, HttpClient source verdict, seam re-exercise, registry-resolution CI lane. Heads Epic B"
+    by: migrate
+    upstream:
+      prd: v0.2.0
+      architecture: v0.2.0
+      tech-spec: v0.2.0
+  - version: v0.1.2
+    date: 2026-07-10
+    changed:
+      - "Epic A (Foundation and OSS Bootstrap) completed and archived. All five tickets done: GA-A001 (7-crate workspace and exact-pinned substrate, Cargo.lock committed), GA-A002 (MIT licensing and metadata), GA-A003 (Linux and macOS CI, verified green on both P0 platforms), GA-A004 (all seven crates published to crates.io as 0.0.1 placeholders), GA-A005 (repo public and master branch protection: PR required, the three CI checks required, no force-push, linear history)."
+      - "Delivered via PR #2 (whole-epic squash, commit 5a966ea) after a dual-axis review loop that reached two consecutive rounds with no P0/P1 findings. Branch protection and this closure landed in a follow-up PR once master was gated."
+      - Archived active/EPIC-A-foundation-oss-bootstrap.md to completed/ via git mv.
+      - "Recomputed critical-path.md: active story points 121 to 112, epics 6 to 5 (B–F, 31 tickets, 2 Spikes). Removed GA-A001 from the dependency spine and the Epic A subgraph from the build-order diagram. Advanced the file's version header from its lagging v0.1.0 to v0.1.2."
+      - "Ledger completeness: added tech-spec/guidelines.md to GA-A001's Deviations and Justifications touched-files list, so the archived record enumerates every constitution file the ticket touched."
+  - version: v0.1.1
+    date: 2026-07-10
+    changed:
+      - Epic A execution progress. The epic remained active at this entry because the remote tail was still open.
+      - "Ticket-document corrections: GA-A001's Gherkin names the three real substrate crates (gpui, gpui-component, gpui_http_client) after the non-existent gpui_platform was removed upstream (tech-spec v0.1.1). GA-A002's description and verification are MIT-only (operator decision, prd v0.1.1). Deviations appended to GA-A001 (devenv committed as a build necessity, plus the substrate spec correction) and GA-A002 (per-crate LICENSE-MIT symlinks for self-contained crate packaging)."
+      - "Local and registry deliverables landed: GA-A001 (7-crate workspace, exact-pinned substrate, Cargo.lock committed, clean clippy -D warnings), GA-A002 (MIT license, README, per-crate metadata), and GA-A004 (all seven family names published to crates.io as 0.0.1 placeholders, each README linking the repository). GA-A003's .github/workflows/ci.yml was committed and actionlint-clean."
+      - "Still open at this entry, deferred to the push/PR session by operator instruction: GA-A003's acceptance is remote (gh run watch green on ubuntu-latest and macos-latest) and required the branch to be pushed; GA-A005 (repo public and master branch protection) required the push plus repo-admin access. Because those two tickets were not yet satisfiable, the epic was not archived and critical-path.md story points stayed 121 points across 6 epics. Formal close happened in v0.1.2."
+  - version: v0.1.0
+    date: 2026-07-09
+    added:
+      - "Initial execution constitution, derived from tech-spec v0.1.0 with architecture and prd v0.1.0 upstream."
+      - "critical-path.md: 121 active story points across 36 tickets in 6 epics; dependency spine; build-order graph; Phase 1 active, with epics G–K outlined and deferred (interview decision: Phase 1 active, the rest re-planned via evolution passes)."
+      - "EPIC-A foundation-oss-bootstrap (5 tickets, 9 points): workspace and pins, licenses and README (gpui-admin contributors), CI on Linux and macOS, crates.io placeholder publishes, public repo on a personal account with protected master. Interview decisions: master retained, branch-per-epic PRs."
+      - "EPIC-B provider-contract-conformance (6 tickets, 18 points, before GA-B000): contract types, error taxonomy, provider and auth traits plus NoAuth, HTTP adapter, conformance skeleton, mock provider passing both pagination modes."
+      - "EPIC-C tracer-bullet-vertical (5 tickets, 21 points): hand-written resource and minimal replica, windowed-table seam, form/mutation/undo seam, dock persistence seam, Spike GA-C005 (10M scroll, RSK-03)."
+      - "EPIC-D replica-mutation-core (7 tickets, 26 points): record store, query layer (generations and ranges), overlay lifecycle (staged, undo, FIFO, settlement), field-aware invalidation, freshness and observation guards, feed reconciliation and reconnect, adversarial interleaving suite (RSK-01)."
+      - "EPIC-E toolchain-mvp (6 tickets, 20 points, before the format-2 emitter growth): snapshot emitter, CLI skeleton, compose fixture, both introspection frontends, byte-equivalence corpus (RSK-04)."
+      - "EPIC-F derivation-authoring (7 tickets, 27 points, before the full builder growth): builder surface (ADR-002), derivation macros (exit criterion: regenerate the tracer identically), drift diagnostics (NFC-12), Scaffolder, check, Spike GA-F006 (build budget, RSK-05), boot assertion sweep."
+      - "Created spikes/SPK-C005.md and SPK-F006.md placeholders from the master template, and an empty completed/ directory."
+      - "Decision provenance: Stage 4 interview 2026-07-09. Phase 1 phasing, GA- ticket ids, placeholder crates.io publishes now, public repo on a personal account, branch-per-epic on retained master, copyright line gpui-admin contributors."
+  - version: v0.0.1
+    date: 2026-07-09
+    added:
+      - "Schema stub. The markdown tasks changelog starts at v0.1.0; this entry exists so the oldest version is v0.0.1."
+    by: migrate

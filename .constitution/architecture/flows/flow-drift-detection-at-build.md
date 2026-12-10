@@ -1,3 +1,11 @@
+---
+job: JOB-02
+capabilities: [CAP-004]
+boundaries: [BND-01, BND-02, BND-04]
+view: sequence
+certainty: assumed
+assumption: "Migrated from markdown; not yet exercised by an integration test. Job is JOB-02 because the flow is the build refusing to ship when declarations contradict the Snapshot."
+---
 # Flow: Drift Detection at Build
 
 **Mapping:** CAP-104 (Drift fails the build, pointing at the stale declaration). Supports NFC-11 (air-gapped build), NFC-12 (exact-location failures).

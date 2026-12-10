@@ -1,0 +1,11 @@
+artifact: deep_link.md
+surface: native
+flows:
+  - flow-deep-link
+  - flow-filter-sort-search
+boundaries:
+  - BND-10
+  - BND-11
+certainty: assumed
+assumption: "Adopter-declared scheme grammar for Deep Link entry and typed Query serialization. Surface is native because the address is an OS and in-app entry scheme, not an HTTP API. Not yet exercised by a contract test. The file stays beside this sidecar until the artifact-move phase."
+settles_when: "A test parses and emits the path and query forms in this grammar, including exact Decimal values and the delimiter percent-encoding rule, through the Routing airlock."

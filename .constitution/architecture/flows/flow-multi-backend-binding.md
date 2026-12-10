@@ -1,3 +1,11 @@
+---
+job: JOB-04
+capabilities: [CAP-048, CAP-034]
+boundaries: [BND-06, BND-08, BND-10, BND-12]
+view: sequence
+certainty: assumed
+assumption: "Migrated from markdown; not yet exercised by an integration test. Job is JOB-04 because per-resource bindings and structurally-verified-only cross-provider relations are the ownership cost of spanning sovereign systems. CAP-048 also serves JOB-01; this flow extends the provider-contract story."
+---
 # Flow: Multi-Backend Binding & Cross-Provider Relations
 
 **Mapping:** CAP-607 (per-Resource Provider Binding), CAP-405 (cross-provider Relations, structurally verified only). Extends the Provider contract flow.

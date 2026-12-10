@@ -1,3 +1,11 @@
+---
+job: JOB-03
+capabilities: [CAP-006, CAP-021]
+boundaries: [BND-06, BND-08, BND-11, BND-12]
+view: sequence
+certainty: assumed
+assumption: "Migrated from markdown; not yet exercised by an integration test. Job is JOB-03 because the flow is browsing under lost connectivity: warm data stays usable. CAP-021 (legacy CAP-304) is restored from the mapping's CAP-201/304 slash form; the fail-fast mutation beat also serves JOB-05 and stays inside this unhappy path."
+---
 # Flow: Degraded Connectivity & Recovery
 
 **Mapping:** Unhappy-path companion to CAP-201/304 and NFC-23; implements the session-decided degraded mode and the reconnect rule from `resilience.md` (PRD boundary: `out-of-scope/offline-first.md` — graceful interruption, no durable offline queue).

@@ -1,3 +1,11 @@
+---
+job: JOB-04
+capabilities: [CAP-046, CAP-047, CAP-061]
+boundaries: [BND-05]
+view: sequence
+certainty: assumed
+assumption: "Migrated from markdown; not yet exercised by an integration test. Job is JOB-04 because the suite is how a contributor proves a provider with no private privilege. CAP-061 (legacy CAP-1003) is restored from the mapping; the matcher only saw three-digit ids. CAP-047 is also cited on the provider flow."
+---
 # Flow: Provider Conformance Validation
 
 **Mapping:** CAP-603 (public Conformance Suite validates any Provider). Enables CAP-604 (first-party Provider verified by the same suite) and CAP-1003 (P1 — Contributors prove third-party Providers).

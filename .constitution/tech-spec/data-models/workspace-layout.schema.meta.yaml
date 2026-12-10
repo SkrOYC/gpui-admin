@@ -1,0 +1,11 @@
+artifact: workspace-layout.schema.json
+surface: data-model
+flows:
+  - flow-draft-persistence
+  - flow-workspace-persistence
+boundaries:
+  - BND-15
+companion: workspace-layout.md
+certainty: assumed
+assumption: "JSON Schema 2020-12 envelope for the local Workspace store (ADR-010). Surface stays data-model because this is durable local state, not an API payload. The companion holds migration and total-restoration rules. Not yet exercised by a schema check. The file stays beside this sidecar until the artifact-move phase."
+settles_when: "A round-trip of a layout file validates against this schema, and an unknown format_version or panel_kind restores as a placeholder panel instead of failing."

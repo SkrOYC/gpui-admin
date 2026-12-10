@@ -1,0 +1,219 @@
+id: F
+name: "Derivation & Authoring Surface"
+kind: product
+priority: 5
+capabilities: [CAP-003, CAP-004, CAP-031, CAP-034]
+depends_on: [D, E]
+scope:
+  paths:
+    - crates/gpui-admin-core/src/resource
+    - crates/gpui-admin-macros/src
+    - crates/gpui-admin-macros/src/drift.rs
+    - crates/gpui-admin-macros/tests/ui
+    - crates/gpui-admin-cli/src/scaffold
+    - crates/gpui-admin-cli/src/cmd/check.rs
+    - ".constitution/spikes/SPK-GA-F006.md"
+    - crates/gpui-admin-core/src/registry/assert.rs
+  tech_spec_patchable:
+    - tech-spec/contracts/resource_builder.meta.yaml
+    - tech-spec/adrs/ADR-001-committed-snapshot-module.md
+    - tech-spec/adrs/ADR-002-typed-builders-canonical.md
+estimated_diff_lines: 7500
+estimate_source: planned
+tickets:
+  - id: GA-F001
+    title: Typed builder authoring surface
+    type: Feature
+    effort: 8
+    depends_on: []
+    category: Feature-Evolution
+    scope:
+      in: [crates/gpui-admin-core/src/resource]
+      out: [crates/gpui-admin-macros]
+    verification:
+      command: "cargo test -p gpui-admin-core resource:: && cargo doc -p gpui-admin-core --no-deps"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if any builder method would accept a stringly field reference; typed field identity is the surface's reason to exist (ADR-002)."
+    description: "Implement the normative builder API in full: resource::<R>(), Provider Binding key (default-binding fallback), undo_window(Duration) override, per-field config closures with the closed declarative FieldRule set plus closure escape hatch and quick_edit() restriction, relation declarations (belongs_to/has_many with typed targets; cross-binding accepted and marked UNVERIFIED; many_to_many over junction declarations), per-view projections with FormBuilder layout primitives (sections/columns), build() → ResourceDecl. Declarations are plain values: constructible in tests, iterable, registrable. The tracer resource's hand config is ported to it as the first consumer"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the tracer resource declared through the builder
+        When the declaration value is inspected in a unit test
+        Then field config, rules, layout sections, projections and relations match the hand-written original
+        
+        Given a declaration whose relation targets another Provider's Resource
+        When registration runs
+        Then it is accepted, structurally verified only, and carries the UNVERIFIED marker
+        
+        Given a declaration with a duplicate projection entry or a quick_edit on a rich widget
+        When registration runs
+        Then the startup assertion rejects it with a message naming the offense
+    flows:
+      - flow-schema-capture-and-scaffold
+      - flow-multi-backend-binding
+      - flow-relations
+      - flow-form-rendering-and-validation
+    certainty: assumed
+    status: planned
+  - id: GA-F002
+    title: Derivation macros over committed Snapshots
+    type: Feature
+    effort: 8
+    depends_on: [GA-F001]
+    category: Feature-Evolution
+    scope:
+      in: [crates/gpui-admin-macros/src]
+      out: [crates/gpui-admin-cli]
+    verification:
+      command: "cargo test -p gpui-admin-macros && cargo test -p gpui-admin-core derived::"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if derivation would read any file at expansion time; token-only operation is ADR-001's hermeticity guarantee."
+      - "STOP if the derived tracer resource behaves differently from the hand-written one in any Epic C/D test; that divergence is the epic's failure signal."
+    description: "The B4 engine: macros consuming committed Snapshot tokens to derive Resource/FieldIdent implementations, FieldSet widths, CreatePayload (server-owned exclusion), and registration glue — exactly the code Epic C wrote by hand. Format-marker check with the \"re-run introspect\" diagnostic. The tracer's hand-written derivation code is deleted and replaced; all Epic C/D suites must pass unchanged"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the tracer Snapshot module and its builder declaration
+        When the workspace builds with derivation replacing hand-written impls
+        Then every Epic C and Epic D test passes without modification
+        
+        Given a Snapshot with an incompatible format marker
+        When the build runs
+        Then it fails with the re-run-introspect diagnostic naming both versions
+    flows: [flow-schema-capture-and-scaffold, flow-schema-migration-reconcile]
+    certainty: assumed
+    status: planned
+  - id: GA-F003
+    title: Drift build-failure diagnostics
+    type: Feature
+    effort: 3
+    depends_on: [GA-F002]
+    category: Correctness
+    scope:
+      in:
+        - crates/gpui-admin-macros/src/drift.rs
+        - crates/gpui-admin-macros/tests/ui
+      out: [crates/gpui-admin-cli/src/cmd/check.rs]
+    verification:
+      command: cargo test -p gpui-admin-macros --test ui
+      expected: exit 0 (every fixture fails compilation with the expected pointed message)
+    stop_conditions:
+      - "STOP if any drift case produces a generic mismatch error; NFC-12 requires the exact stale declaration and location."
+    description: "The flow-drift-detection contract: each drift class (removed field referenced in config, nullability change contradicting required, relation target gone, projection over a vanished field) fails compilation with a span pointing at the stale declaration line. Compile-failure fixture tests lock the message quality"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a Snapshot regenerated with a field made nullable
+        When a stale required(true) declaration builds
+        Then compilation fails with a span on that exact builder call
+        And the message names the field and both truths
+    flows: [flow-drift-detection-at-build, flow-schema-migration-reconcile]
+    certainty: assumed
+    status: planned
+  - id: GA-F004
+    title: Scaffolder
+    type: Feature
+    effort: 5
+    depends_on: [GA-F001]
+    category: DX
+    scope:
+      in: [crates/gpui-admin-cli/src/scaffold]
+      out: [crates/gpui-admin-core/src/resource]
+    verification:
+      command: "cargo insta test -p gpui-admin-cli scaffold && cargo test -p gpui-admin-cli --test scaffold_compiles"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if inferred defaults would be applied invisibly; materialization means every default is written as explicit code (CAP-103)."
+    description: "Snapshot → one owned declaration file per Resource in canonical builder style (the normative example in the contract): inferred labels, widget mapping from types, required from nullability, relations from FK metadata, default projections; weak-truth markers surface as review comments. Emitted code is formatted, compiles, and is golden-tested; overwrite refusal without --force (exit 4)"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the showcase Snapshot
+        When scaffold runs for all three resources
+        Then the emitted files compile against the builder surface
+        And every inferred default appears as explicit, readable code
+        
+        Given a target file that already exists
+        When scaffold runs without --force
+        Then nothing is written and exit code 4 is returned
+    flows: [flow-schema-capture-and-scaffold]
+    certainty: assumed
+    status: planned
+  - id: GA-F005
+    title: Drift check command
+    type: Feature
+    effort: 2
+    depends_on: [GA-F003]
+    category: DX
+    scope:
+      in: [crates/gpui-admin-cli/src/cmd/check.rs]
+      out: [crates/gpui-admin-macros]
+    verification:
+      command: "cargo test -p gpui-admin-cli cmd::check"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if check's verdicts can disagree with the build's drift verdicts; one logic, two reporters."
+    description: "gpui-admin check: offline dry-run comparing Snapshot vs declarations, human and --format json output, exit 3 on drift with file:line per stale declaration — the CI-friendly face of GA-F003"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a project with one stale declaration
+        When check runs with --format json
+        Then stdout carries a machine-readable drift list with file and line
+        And the exit code is 3
+    flows: [flow-drift-detection-at-build, flow-schema-migration-reconcile]
+    certainty: assumed
+    status: planned
+  - id: GA-F006
+    title: "Spike: incremental build budget at envelope scale"
+    type: Spike
+    effort: 2
+    depends_on: [GA-F002]
+    category: Perf
+    scope:
+      in: [".constitution/spikes/SPK-GA-F006.md"]
+      out: [crates]
+    verification:
+      command: test -s .constitution/spikes/SPK-GA-F006.md
+      expected: exit 0 (completed report at the designated path)
+    stop_conditions:
+      - "STOP after the report; derivation-boundary changes it recommends become new tickets, not spike edits."
+    description: "RSK-05 / NFC-10: generate a synthetic ~200-resource Snapshot + scaffold stress corpus; measure cold and incremental (one-declaration-change) build times; identify whether derivation boundaries keep the <30 s incremental budget and where regeneration fan-out occurs. Deliver the derivation-boundary recommendation and the CI trend-metric definition"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the completed spike report at .constitution/spikes/SPK-GA-F006.md
+        When it is reviewed
+        Then it contains cold and incremental timings at the 200-resource envelope
+        And a chosen option with downstream ticket impact listed
+    flows: [flow-schema-capture-and-scaffold]
+    certainty: assumed
+    status: planned
+    spike: SPK-GA-F006
+  - id: GA-F007
+    title: Boot assertion sweep for derived registrations
+    type: Feature
+    effort: 2
+    depends_on: [GA-F002]
+    category: Correctness
+    scope:
+      in: [crates/gpui-admin-core/src/registry/assert.rs]
+      out: ["Full Registry/shell wiring (Epic G, deferred)"]
+    verification:
+      command: "cargo test -p gpui-admin-core registry::assert"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if any assertion failure can surface later than startup; fail-fast is the contract (CAP-402; `.constitution/architecture/containers.md`, R4 startup completeness assertions)."
+    description: "The startup completeness sweep over derived registrations: every declared relation target registered, every panel kind string claimed exactly once, duplicate resource keys rejected — each failure a clear, named panic at launch, never a mid-session surprise"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a registration set missing a declared relation target
+        When the boot assertion sweep runs
+        Then startup fails naming the source resource, the relation and the missing target
+    flows: [flow-relations]
+    certainty: assumed
+    status: planned

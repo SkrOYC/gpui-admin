@@ -1,0 +1,192 @@
+constraints:
+  - id: NFC-01
+    legacy_id: NFC-01
+    class: performance
+    statement: "List scrolling sustains the display's refresh rate over windowed collections of at least 10,000,000 Records."
+    scale: "Frame rate during continuous scroll of a windowed collection of at least 10,000,000 Records on reference hardware."
+    meter: "Instrumented frame-time capture during continuous scroll. Unloaded rows show placeholders and never block the scroll."
+    goal: "No sustained frame drops below 60 fps, the v1 floor for the display refresh rate. Unloaded rows show placeholders."
+    fail: "Any sustained frame rate below 60 fps during continuous scroll, or a scroll that blocks on unloaded rows."
+    certainty: assumed
+    assumption: "Not yet measured. Source section: Performance. Reference hardware is a mid-range developer laptop of the release year, defined precisely per release in test documentation."
+  - id: NFC-02
+    legacy_id: NFC-02
+    class: performance
+    statement: "Cold start reaches an interactive, restored Workspace."
+    scale: "Cold-start duration until an interactive, restored Workspace, excluding the first Backend response, on reference hardware."
+    meter: "Maximum wall-clock time from process start to an interactive restored Workspace."
+    goal: "< 500 ms"
+    fail: "500 ms or slower."
+    certainty: assumed
+    assumption: "Not yet measured. Source section: Performance. The source states a hard ceiling, read here as a maximum. Reference hardware is a mid-range developer laptop of the release year, defined precisely per release in test documentation."
+  - id: NFC-03
+    legacy_id: NFC-03
+    class: performance
+    statement: "A Pending Change is visible in every affected open Panel."
+    scale: "Delay from the Operator's action until the Pending Change is visible in every affected open Panel."
+    meter: "Maximum frame delay of the optimistic presentation. Backend latency is excluded from that presentation."
+    goal: "Within one frame of the Operator's action (about 16 ms)."
+    fail: "Later than one frame, or any optimistic presentation that waits on the Backend."
+    certainty: assumed
+    assumption: "Not yet measured. Source section: Performance. The one-frame ceiling is read as a maximum."
+  - id: NFC-04
+    legacy_id: NFC-04
+    class: performance
+    statement: "Interaction feedback for click, focus, panel drag, and tab switch."
+    scale: "Perceived response time of click, focus, panel drag, and tab switch, independent of the network."
+    meter: "Maximum time until feedback is shown. No interaction blocks on the network."
+    goal: "< 100 ms"
+    fail: "100 ms or slower, or any interaction that blocks on the network."
+    certainty: assumed
+    assumption: "Not yet measured. Source section: Performance. The source ceiling is read as a maximum. Reference hardware is a mid-range developer laptop of the release year, defined precisely per release in test documentation."
+  - id: NFC-05
+    legacy_id: NFC-05
+    class: performance
+    statement: "Warm memory envelope during active administration at scale."
+    scale: "Resident set with one 10,000,000-Record Resource under continuous browsing on reference hardware."
+    meter: "Instrumented run. Methodology is fixed by the post-spike measurement ticket."
+    goal: "<= 1 GB RSS. Initial target, recalibrated by measurement before release hardening."
+    fail: "> 2 GB sustained, or unbounded growth over an hour-long session."
+    certainty: assumed
+    assumption: "Initial target from constraints.md, set in the 2026-08-21 interview (D-Q15) and not yet measured. Recalibrate by the post-spike measurement before release hardening. Reference hardware is a mid-range developer laptop of the release year, defined precisely per release in test documentation."
+  - id: NFC-10
+    legacy_id: NFC-10
+    class: performance
+    statement: "Editing one Resource declaration reaches a rebuilt, running application."
+    scale: "Incremental rebuild on reference hardware, from editing one Resource declaration to a rebuilt running application."
+    meter: "Maximum wall-clock time of that incremental rebuild."
+    goal: "< 30 s"
+    fail: "30 s or slower."
+    certainty: assumed
+    assumption: "Not yet measured. Source section: Build & Iteration (the Adopter's experience). Classed performance because the meter is a rebuild-time ceiling. The source ceiling is read as a maximum. Reference hardware is a mid-range developer laptop of the release year, defined precisely per release in test documentation."
+  - id: NFC-11
+    legacy_id: NFC-11
+    class: operability
+    statement: "Snapshot capture and Scaffold generation run with no network access at build time."
+    scale: "Network access required to capture a Snapshot, generate a Scaffold, and build the application from a committed repository."
+    meter: "A build performed on a fully air-gapped machine."
+    goal: "The air-gapped build succeeds with no network access."
+    fail: "Any build-time network requirement for Snapshot capture, Scaffold generation, or building from a committed repository."
+    certainty: assumed
+    assumption: "Not yet measured. Source section: Build & Iteration (the Adopter's experience). Classed operability because the meter is air-gapped buildability, not a time budget."
+  - id: NFC-12
+    legacy_id: NFC-12
+    class: operability
+    statement: "Every Drift build failure names the exact stale declaration and its file location."
+    scale: "Drift build failures."
+    meter: "Share of those failures that name the exact stale declaration and its file location."
+    goal: "100 percent. Zero generic-mismatch failures."
+    fail: "Any Drift failure that does not name the exact stale declaration and its file location."
+    certainty: assumed
+    assumption: "Not yet measured. Source section: Build & Iteration (the Adopter's experience). Classed operability because the meter is failure diagnosability."
+  - id: NFC-20
+    legacy_id: NFC-20
+    class: reliability
+    statement: "One malformed Record never disables a View."
+    scale: "Sibling Records in a View when one Record is malformed."
+    meter: "Fault injection of any single malformed Record."
+    goal: "All sibling Records stay browsable and editable."
+    fail: "Any malformed Record that disables the View or a sibling Record."
+    certainty: assumed
+    assumption: "Not yet measured. Source section: Reliability & Data Safety."
+  - id: NFC-21
+    legacy_id: NFC-21
+    class: reliability
+    statement: "A rejected mutation never loses Operator input."
+    scale: "Rejected mutation paths, including after the originating form has closed."
+    meter: "Share of those paths on which the typed content remains recoverable by retry or discard."
+    goal: "100 percent."
+    fail: "Any rejection path that loses the typed content."
+    certainty: assumed
+    assumption: "Not yet measured. Source section: Reliability & Data Safety."
+  - id: NFC-22
+    legacy_id: NFC-22
+    class: reliability
+    statement: "Application relaunch restores the prior Workspace."
+    scale: "Clean exits and crash exits."
+    meter: "Share of relaunches that restore layout, panel arrangement, and open Views from the last persisted state."
+    goal: "100 percent."
+    fail: "Any clean or crash exit whose relaunch does not restore the last persisted Workspace."
+    certainty: assumed
+    assumption: "Not yet measured. Source section: Reliability & Data Safety."
+  - id: NFC-23
+    legacy_id: NFC-23
+    class: reliability
+    statement: "After Backend confirmation or reconnection, all open Panels converge to Backend truth without a manual refresh."
+    scale: "Open Panels after Backend confirmation or reconnection."
+    meter: "Whether those Panels converge to Backend truth without a manual refresh."
+    goal: "Convergence. Transient divergence is permitted."
+    fail: "Permanent divergence, or a Panel that requires a manual refresh to converge."
+    certainty: assumed
+    assumption: "Not yet measured. Source section: Reliability & Data Safety."
+  - id: NFC-30
+    legacy_id: NFC-30
+    class: security
+    statement: "The client is never the enforcement boundary."
+    scale: "Mutation paths when the Backend rejects the mutation."
+    meter: "Review that the path fails safely, surfaces the denial, and that UI affordances are advisory."
+    goal: "Every mutation path stays correct under Backend rejection."
+    fail: "Any path that treats the client as the enforcement boundary or hides a Backend denial."
+    certainty: assumed
+    assumption: "Not yet measured. Source section: Security & Privacy. Classed security because the meter is the enforcement boundary."
+  - id: NFC-31
+    legacy_id: NFC-31
+    class: privacy
+    statement: "No telemetry, phone-home, or external service contact unless the Adopter explicitly configures it."
+    scale: "Network connections of a default build, and any framework behavior for distribution, update checking, or error reporting."
+    meter: "Network capture on a default build."
+    goal: "Connections only to the configured Backend and the configured Object Store. Distribution, update checking, and error reporting stay the Adopter application's concerns. The framework's only exporter seam is its standard structured-logging subscriber hook."
+    fail: "Any default-build connection other than the configured Backend and the configured Object Store, or any framework-owned telemetry, update check, or error report."
+    certainty: assumed
+    assumption: "Not yet measured. Source section: Security & Privacy. Classed privacy because the meter is unwanted contact and phone-home."
+  - id: NFC-32
+    legacy_id: NFC-32
+    class: security
+    statement: "The framework never persists credentials in plaintext."
+    scale: "Credentials at rest."
+    meter: "Inspection of any persisted secret."
+    goal: "Platform secure storage, or absent."
+    fail: "Any credential persisted in plaintext."
+    certainty: assumed
+    assumption: "Not yet measured. Source section: Security & Privacy. Classed security because the meter is secret storage."
+  - id: NFC-40
+    legacy_id: NFC-40
+    class: compatibility
+    statement: "Platform coverage is Linux and macOS at P0, and Windows at P1."
+    scale: "Platforms the project publicly claims."
+    meter: "Continuous verification of each claimed platform."
+    goal: "Linux and macOS continuously verified at P0. Windows at P1. No public claim for an unverified platform."
+    fail: "A public claim for a platform that is not continuously verified, or a dropped P0 verification for Linux or macOS."
+    certainty: assumed
+    assumption: "Not yet measured as a standing gate. Source section: Operability & Distribution. Classed compatibility because the meter is which platforms are claimed and verified."
+  - id: NFC-41
+    legacy_id: NFC-41
+    class: operability
+    statement: "A built admin application is a self-contained distributable."
+    scale: "Runtime installation steps on a clean machine of the target platform."
+    meter: "Launch of the built artifact alone."
+    goal: "Runs with no runtime installation beyond the artifact itself."
+    fail: "Any required runtime installation step beyond the artifact."
+    certainty: assumed
+    assumption: "Not yet measured. Source section: Operability & Distribution."
+  - id: NFC-42
+    legacy_id: NFC-42
+    class: operability
+    statement: "The scale envelope is about 200 Resources per application, unbounded Record counts via windowed browsing, and tens of concurrent Operators per Backend under a low-contention assumption."
+    scale: "Resources per application, Record counts, and concurrent Operators per Backend."
+    meter: "Public documentation of the envelope and of behavior beyond it."
+    goal: "About 200 Resources per application. Record counts unbounded via windowed browsing. Tens of concurrent Operators per Backend under a low-contention assumption. Envelope documented publicly."
+    fail: "Silent breakage beyond the envelope, or an undocumented envelope."
+    certainty: assumed
+    assumption: "Design assumption stated in constraints.md, not a measured meter. Behavior beyond the envelope is best-effort, not silently broken. Source section: Operability & Distribution."
+  - id: NFC-50
+    legacy_id: NFC-50
+    class: operability
+    statement: "Core Operator flows (navigate, browse, edit, save, undo) are fully keyboard-operable."
+    scale: "Happy paths of core Operator flows and of panel management, completed without a pointing device."
+    meter: "Completion of each happy path with keyboard only."
+    goal: "Each P0 capability happy path, including navigate, browse, edit, save, and undo, completes without a pointing device. Full panel management is the P1 target."
+    fail: "Any P0 capability happy path that requires a pointing device."
+    certainty: assumed
+    assumption: "Not yet measured. Source section: Accessibility & Input. Classed operability because the meter is keyboard completion of Operator flows. The source names both a P0 bar for focus and edit flows and a P1 bar for full panel management; both are kept in the goal."
+deferred: []

@@ -1,0 +1,14 @@
+artifact: cli.md
+surface: cli
+flows:
+  - flow-adopter-onboarding
+  - flow-drift-detection-at-build
+  - flow-schema-capture-and-scaffold
+  - flow-schema-migration-reconcile
+boundaries:
+  - BND-01
+  - BND-03
+  - BND-04
+certainty: assumed
+assumption: "Normative command tree for the standalone gpui-admin binary (ADR-007). Not yet exercised by a contract test. The file stays beside this sidecar until the artifact-move phase."
+settles_when: "cargo test -p gpui-admin-cli cli::tree shows the command tree, flags, and exit codes match this contract, and the introspect, scaffold, and check verbs pass their ticket checks."

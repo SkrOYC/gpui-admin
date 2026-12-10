@@ -1,3 +1,11 @@
+---
+job: JOB-04
+capabilities: [CAP-049]
+boundaries: [BND-06, BND-07, BND-08, BND-09, BND-11, BND-12, BND-14]
+view: sequence
+certainty: assumed
+assumption: "Migrated from markdown; not yet exercised by an integration test. Job is JOB-04 because the independent object-store port is a separate egress the adopter configures and can leave unconfigured. The capability's jobs are JOB-01 and JOB-04. The upload is ordered inside the mutation lifecycle, so this flow is also a merge candidate with that JOB-05 story."
+---
 # Flow: Object Upload Lifecycle (file/image Fields)
 
 **Mapping:** CAP-608 (Object Store port, first-party implementation against the dominant de-facto object-storage standard), with PB-2 ruling (object-first inside the staged lifecycle). Companion to the Mutation Lifecycle flow.

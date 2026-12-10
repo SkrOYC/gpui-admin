@@ -1,3 +1,11 @@
+---
+job: JOB-05
+capabilities: [CAP-018, CAP-019, CAP-020, CAP-021, CAP-022, CAP-024, CAP-028]
+boundaries: [BND-06, BND-08, BND-09, BND-11, BND-12]
+view: sequence
+certainty: assumed
+assumption: "Migrated from markdown; not yet exercised by an integration test. Job is JOB-05 because the flow is the staged, revocable, never-silently-lost edit."
+---
 # Flow: Mutation Lifecycle (Create / Edit / Delete)
 
 **Mapping:** CAP-301 (typed forms, entry-time validation), CAP-302 (honest optimistic presentation), CAP-303 (Undo Window; revoked = never sent; duration Adopter-configurable per Resource), CAP-304 (rejection preserves input, retry/discard), CAP-305 (Backend validation lands on the exact Field, overriding client verdicts), CAP-308 (destructive actions require explicit confirmation before staging). Quick Edit (CAP-310) rides this same lifecycle with the row as the feedback surface instead of a form. File/image Fields add the Object Upload Lifecycle flow at dispatch. Supports NFC-03 (one-frame optimistic visibility), NFC-21.

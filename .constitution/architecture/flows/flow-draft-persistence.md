@@ -1,3 +1,11 @@
+---
+job: JOB-05
+capabilities: [CAP-025]
+boundaries: [BND-08, BND-11, BND-12, BND-15]
+view: sequence
+certainty: assumed
+assumption: "Migrated from markdown; not yet exercised by an integration test. Job is JOB-05 because a draft is unsaved operator input that must not be lost. It stays outside the mutation lifecycle on purpose and is a merge candidate with that flow."
+---
 # Flow: Draft Persistence & Restoration
 
 **Mapping:** CAP-309 (local Draft persistence, P0); NFC-21/NFC-22 adjacency. Companion to the Mutation Lifecycle flow — Drafts live entirely outside it, which is the point.

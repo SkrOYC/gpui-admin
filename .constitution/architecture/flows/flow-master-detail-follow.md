@@ -1,3 +1,11 @@
+---
+job: JOB-03
+capabilities: [CAP-037, CAP-038]
+boundaries: [BND-08, BND-11, BND-12]
+view: sequence
+certainty: assumed
+assumption: "Migrated from markdown; not yet exercised by an integration test. Job is JOB-03 because live master-detail is the operator's multi-panel story. CAP-038 also serves JOB-05; edit protection is a beat in this flow."
+---
 # Flow: Master-Detail Follow & Edit Protection
 
 **Mapping:** CAP-503 (detail Follows list selection live; source close freezes follower), CAP-504 (Edit never Follows; focus-not-duplicate).

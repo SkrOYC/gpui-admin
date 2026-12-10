@@ -1,3 +1,11 @@
+---
+job: JOB-03
+capabilities: [CAP-006, CAP-009, CAP-010]
+boundaries: [BND-06, BND-08, BND-10, BND-11, BND-12]
+view: sequence
+certainty: assumed
+assumption: "Migrated from markdown; not yet exercised by an integration test. Job is JOB-03 because fluid list and show browsing is the operator's desktop-grade story."
+---
 # Flow: Windowed Browsing (List & Show)
 
 **Mapping:** CAP-201 (fluid Lists at any collection size), CAP-204 (Show View), CAP-205 (per-Record fault containment). Supports NFC-01 (frame-rate scrolling at 10M Records), NFC-20.

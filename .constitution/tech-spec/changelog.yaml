@@ -1,0 +1,56 @@
+entries:
+  - version: v0.2.1
+    date: 2026-12-09
+    changed:
+      - "Conservation pass over the migrated tech-spec. Bill of materials roles and ecosystems reviewed against Cargo.toml, Cargo.lock, and rust-toolchain.toml. Crates the table parser had folded into a neighbor (serde_json, tracing-subscriber, quote, proc-macro2, gpui-component, gpui_http_client, gpui-macros) are separate entries. Infrastructure from stack.md (PostgreSQL 17, PostgREST 13, MinIO, GitHub Actions, release-plz, devenv) is in the bill of materials. Compatibility upgrade boundaries replace the migrate TODO."
+      - "guidelines.md verification commands are the CI commands plus every command an epic ticket quotes. Layout paths that are not in the tree are marked exists: false. The stack.md prose that migrate appended now lives in the guidelines body (infrastructure, license, development policy) or in stack.yaml and the changelog."
+      - "ADR front matter uses ADR-0001 through ADR-0011. ADR-0004 is superseded_by ADR-0011, and ADR-0011 supersedes ADR-0004. Decision dates are the source dates (2026-07-09, and 2026-08-21 for ADR-0011), not the migration date."
+      - "Contract and data-model sidecars name the flows they serve and a surface kind. They still use the legacy artifact field; moving the raw files into the code is a later phase."
+    fixed:
+      - "gpui's pin is 0.2.2, the version Cargo.lock locks. ADR-011's git rev is the policy and is not in the lockfile yet, so it is not the pin."
+    by: stage
+    upstream:
+      prd: v0.2.1
+      architecture: v0.2.0
+  - version: v0.2.0
+    date: 2026-08-21
+    changed:
+      - "Realign Evolution pass over prd v0.2.0 / architecture v0.2.0 (rulings: ../reports/2026-08-21-interview-realign.md)"
+      - "Compatibility Policy section 3 acknowledgments: the bulk methods are additive pre-release (no external consumers yet; loop-fallback documented in-contract); the create()/edit() builder signatures changed from bare projections to FormBuilder closures — both land before any registry publish, so no migration path is owed beyond release notes; each carries a paired conformance-suite obligation (RSK-07) to be implemented with Epic B"
+      - "ADR-003 annotated: HttpClient source verdict deferred to the substrate re-pin ticket"
+      - "Compatibility Policy section 1 rewritten around rev-freezing; dependency-direction rule updated (git-family policy; NFC-11 note); error-currency rule extended to the object-store taxonomy"
+      - "workspace-layout invariants updated: column masks, Saved Query bookmarks, Drafts are stored payload classes (operator input, not wholesale Record caches)"
+    added:
+      - "ADR-011 superseding ADR-004: substrate family tracked via git at lockfile-frozen revs, dual-location manifests, deliberate refreeze PRs, publish gate plus registry-resolution CI lane; NFC-11 hermeticity preserved via committed lockfile plus cargo vendor"
+      - "Contract object_store.rs: ObjectStore port (put/get/delete), ObjectRef/ObjectError, object-first dispatch ordering with best-effort cleanup semantics (PB-2)"
+      - "Contract deep_link.md: adopter-declared scheme grammar; readable path plus query serialization of typed Queries via snapshot-canonical field names; Decimal values serialized exactly"
+      - "Builder surface: provider() binding key, undo_window(), many_to_many(), cross-provider relation acceptance with UNVERIFIED markers, FormBuilder section/columns layout primitives, closed declarative FieldRule set alongside closures, quick_edit() for simple widgets, expanded Widget catalog (DecimalNumber, DateTime, Time, Password, Email, Url, RichText, Markdown, File/ImageUpload)"
+      - "Snapshot format 2: FieldKind scalar taxonomy (Decimal exact; TimestampNaive/TimestampAware distinction), self_ref relation flags, Junction candidates, per-binding namespace banner"
+      - "BOM: MinIO in showcase compose (ADR-008 amendment); ICU4X formatting family, keyring, and rust_decimal added as pin-at-planning entries; bulk methods plus typed PermissionHints vocabulary in provider.rs"
+    by: migrate
+    upstream:
+      prd: v0.2.0
+      architecture: v0.2.0
+  - version: v0.1.1
+    date: 2026-07-10
+    changed:
+      - Epic A execution updates (single tech-spec bump for the whole Epic A PR)
+      - "Substrate BOM correction (GA-A001): removed the non-existent gpui_platform = \"=0.2.2\" from the substrate family in stack.md, adrs/ADR-004-exact-pin-substrate.md, and the Compatibility Policy. Live crates.io verification (2026-07-10) shows the crate returns 404 under every name and version and is absent from gpui 0.2.2's dependency graph. GPUI selects its platform backend via feature flags on gpui (wayland/x11 default-on for Linux, metal for macOS), so no sibling crate and no version substitution is required. The substrate family at that date was three crates: gpui, gpui-component, gpui_http_client. All other pins were re-confirmed resolvable on 2026-07-10."
+      - "Licensing changed to MIT only (GA-A002): the License line in stack.md is MIT, and the repository-layout license file in guidelines.md is LICENSE-MIT only, replacing MIT OR Apache-2.0, tracking the operator preference in prd v0.1.1. The LICENSE-APACHE file and per-crate Apache symlinks were removed."
+      - "Developer environment and dependency-direction wording (GA-A001, refined during PR review): guidelines.md records the devenv (Nix) shell — pinned Rust 1.95.0 plus GPUI's native build dependencies. rust-toolchain.toml is the source of truth for non-Nix contributors, while CI mirrors the 1.95.0 pin explicitly (kept in lockstep, not auto-read). provider-supabase and conformance legitimately depend on gpui_http_client solely to name the injected HttpClient trait (ADR-003), which is not a boundary breach."
+  - version: v0.1.0
+    date: 2026-07-09
+    changed:
+      - "Initial implementation constitution, derived from prd v0.1.0 and architecture v0.1.0. All version pins were verified against crates.io and upstream source on this date."
+    added:
+      - "stack.md: Rust 1.95.0 (matches the substrate lineage); exact-pinned substrate family (gpui =0.2.2, gpui_platform =0.2.2, gpui-component =0.5.1, gpui_http_client =0.2.2 — the gpui_platform pin was later removed in v0.1.1); runtime, toolchain, and testing bill of materials with verified versions; GitHub Actions (Linux and macOS), compose showcase backend, release-plz, MIT OR Apache-2.0 (later MIT only); five-point Compatibility Policy."
+      - "guidelines.md: cargo workspace layout (facade plus core, macros, cli, ui, conformance, provider-supabase, showcase, and backends), enforced dependency directions, lint, format, docs, and unsafe rules, glossary naming discipline, testing expectations (deterministic state-machine suites, shared frontend fixture corpus, conformance-first, perf trend gates), tracing span contract, migration rules."
+      - "adrs/ (10): committed Snapshot module; typed builders canonical (three-persona interview decision); async-fn Provider plus injected HttpClient and an owned reqwest adapter; exact-pin substrate policy; Replica LWW, overlay, staged undo, and immutable records; pagination capability split; standalone gpui-admin binary; compose showcase backend; sparse patch plus previous-state and the ConditionalUpdate capability; versioned-JSON layout persistence."
+      - "data-models/: schema-snapshot.rs and companion (normative B2 format); workspace-layout.schema.json and companion (R9 envelope, JSON Schema 2020-12, total-restoration rules); showcase-backend.sql (PostgreSQL 17 DDL doubling as fixture, conformance target, and demo dataset)."
+      - "contracts/: provider.rs (Resource and FieldIdent traits, typed query model, Window and pagination types, DataError and MutationError taxonomy, DataProvider as async fn in trait, Capabilities, SyncProvider, AuthProvider and NoAuth); resource_builder.rs (canonical authoring surface); cli.md (command tree, exit codes, behavioral guarantees)."
+      - "Decision provenance: Stage 3 interview 2026-07-09 (typed builders canonical via three-persona analysis; other physical choices from that session's decision ledger and unobjected defaults). No interview file from that date is in reports/."
+  - version: v0.0.1
+    date: 2026-07-09
+    added:
+      - "History before the v0.1.0 implementation constitution. The migrate tool requires a directory to start at v0.0.1; the preserved markdown changelog begins at v0.1.0."
+    by: migrate

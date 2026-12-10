@@ -1,3 +1,7 @@
+---
+decision: rejected
+date: "2026-12-09"
+---
 # Out of Scope: Client-Side Security Enforcement
 
 **Status:** Rejected (structural, permanent).

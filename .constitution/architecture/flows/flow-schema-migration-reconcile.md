@@ -1,3 +1,11 @@
+---
+job: JOB-02
+capabilities: [CAP-004]
+boundaries: [BND-01, BND-02, BND-04]
+view: sequence
+certainty: assumed
+assumption: "Migrated from markdown; not yet exercised by an integration test. Job is JOB-02 because this is the reconcile chapter after drift has failed the build. It tells the same job as the drift-detection flow and is a merge candidate with that flow."
+---
 # Flow: Schema Migration & Declaration Reconcile
 
 **Mapping:** CAP-104 (drift as build failure) — the *adopted* workflow after drift, which the v0.1.0 constitution named as accepted friction ("regenerate-and-reconcile") but never specified.

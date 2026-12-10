@@ -1,3 +1,11 @@
+---
+job: JOB-05
+capabilities: [CAP-023, CAP-026]
+boundaries: [BND-06, BND-08, BND-12]
+view: sequence
+certainty: assumed
+assumption: "Migrated from markdown; not yet exercised by an integration test. Job is JOB-05 because the warning exists so an operator is not surprised by a concurrent change while editing."
+---
 # Flow: Mid-Edit Drift Warning
 
 **Mapping:** CAP-306 (non-blocking warning when an edited Record changes on the Backend). Bounds the accepted last-write-wins residual (RSK-06); upgraded by CAP-307 (P1) where the Backend cooperates.

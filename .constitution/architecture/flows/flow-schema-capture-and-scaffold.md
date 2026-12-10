@@ -1,3 +1,11 @@
+---
+job: JOB-01
+capabilities: [CAP-001, CAP-002, CAP-003]
+boundaries: [BND-01, BND-02, BND-03]
+view: sequence
+certainty: assumed
+assumption: "Migrated from markdown; not yet exercised by an integration test. Job is JOB-01 because capture and scaffold are how an adopter stands an admin up from a schema. CAP-001 also serves JOB-02; this flow tells the first-build story, and the drift flow tells the refusal story."
+---
 # Flow: Schema Capture & Scaffold
 
 **Mapping:** CAP-101 (offline Snapshot capture), CAP-102 (two Schema Source classes, one semantics), CAP-103 (one-time owned Scaffold).

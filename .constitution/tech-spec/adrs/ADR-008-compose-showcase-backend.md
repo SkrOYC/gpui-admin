@@ -1,3 +1,10 @@
+---
+id: ADR-0008
+status: accepted
+date: 2026-07-09
+certainty: assumed
+assumption: "Accepted in the 2026-07-09 Stage 3 session. The 2026-08-21 realign amended it to add MinIO (reports/2026-08-21-interview-realign.md, CAP-608). The original acceptance has no interview file in reports/, so the decision stays assumed."
+---
 # ADR-008: Repo-Contained Compose Stack as the Showcase Backend
 
 **Status:** Accepted.

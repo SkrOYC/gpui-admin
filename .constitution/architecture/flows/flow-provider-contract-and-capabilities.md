@@ -1,3 +1,11 @@
+---
+job: JOB-04
+capabilities: [CAP-044, CAP-045, CAP-047]
+boundaries: [BND-06, BND-08, BND-12]
+view: sequence
+certainty: assumed
+assumption: "Migrated from markdown; not yet exercised by an integration test. Job is JOB-04 because the pluggable contract and opt-in capabilities are how the adopter owns the tool and trusts no third party. CAP-044 and CAP-047 also serve JOB-01; this flow tells the sovereignty story."
+---
 # Flow: Provider Contract & Capability Negotiation
 
 **Mapping:** CAP-601 (sole pluggable communication path, elementary baseline), CAP-602 (opt-in Capabilities; absence degrades richness, never correctness), CAP-604 (a verified Provider against a real Backend ships in v1 — posture note below).

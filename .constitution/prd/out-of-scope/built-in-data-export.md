@@ -1,3 +1,7 @@
+---
+decision: deferred
+date: "2026-12-09"
+---
 # Out of Scope: Built-In Data Export
 
 **Status:** Deferred (expressible later as an action).

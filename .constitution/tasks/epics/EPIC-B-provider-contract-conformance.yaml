@@ -1,0 +1,233 @@
+id: B
+name: "Provider Contract, Conformance & Mock"
+kind: foundation
+priority: 1
+capabilities: [CAP-044, CAP-045, CAP-046, CAP-052]
+depends_on: []
+scope:
+  paths:
+    - Cargo.toml
+    - Cargo.lock
+    - rust-toolchain.toml
+    - ".github/workflows/ci.yml"
+    - "crates/gpui-admin-core/src/provider/{mod.rs,types.rs,query.rs}"
+    - crates/gpui-admin-core/src/provider/error.rs
+    - "crates/gpui-admin-core/src/provider/{traits.rs,capabilities.rs,auth.rs,object_store.rs}"
+    - crates/gpui-admin-core/src/provider/http.rs
+    - crates/gpui-admin-conformance/src
+    - crates/gpui-admin-conformance/src/mock.rs
+  tech_spec_patchable:
+    - tech-spec/stack.yaml
+    - tech-spec/adrs/ADR-003-provider-async-fn-httpclient.md
+    - tech-spec/adrs/ADR-011-substrate-rev-pinning.md
+    - tech-spec/contracts/provider.meta.yaml
+    - tech-spec/contracts/object_store.meta.yaml
+estimated_diff_lines: 5500
+estimate_source: planned
+tickets:
+  - id: GA-B000
+    title: Substrate re-pin to frozen git revs
+    type: Chore
+    effort: 3
+    depends_on: []
+    category: Dependency-Upgrade
+    scope:
+      in: [Cargo.toml, Cargo.lock, rust-toolchain.toml, ".github/workflows/ci.yml"]
+      out: ["crates/*/src"]
+    verification:
+      command: "cargo build --workspace && cargo test --workspace"
+      expected: exit 0 on both P0 platforms
+    stop_conditions:
+      - "STOP if the frozen revs cannot satisfy either integration seam (windowed table, dock persistence); record findings and trigger an ADR-011 revision instead of patching."
+    description: "Execute ADR-011: point the substrate family (gpui, gpui-platform, gpui_macros, gpui-component, gpui-base) at lockfile-frozen git revs with dual-location manifests (fallback registry versions declared). Deliver the gpui_http_client vs zed-main http_client verdict (ADR-003 annotation) and amend contracts if the trait source migrates. Re-exercise both tracer-bullet seams via the Epic A-era smoke paths. Add the CI registry-resolution lane (publish gate prerequisite)"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the workspace manifests declaring dual-location substrate dependencies
+        When cargo builds with the committed lockfile
+        Then every family member resolves from its frozen rev and the build is green
+        
+        Given the registry-resolution CI lane
+        When it runs against the same sources ignoring git locations
+        Then the outcome (pass/fail + missing-release list) is recorded in the PR description
+        
+        Given the HttpClient source verdict
+        When the re-pin PR merges
+        Then ADR-003 carries the decision and the conformance suite targets that source
+    flows: [flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned
+  - id: GA-B001
+    title: Core contract types
+    type: Feature
+    effort: 3
+    depends_on: [GA-B000]
+    category: Feature-Evolution
+    scope:
+      in: ["crates/gpui-admin-core/src/provider/{mod.rs,types.rs,query.rs}"]
+      out: [crates/gpui-admin-ui]
+    verification:
+      command: "cargo test -p gpui-admin-core provider::"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if implementing requires widening any signature in `tech-spec/contracts/provider.rs`; trigger a Stage 3 pass instead."
+    description: "Implement the contract's foundation exactly as specified: Resource/FieldIdent traits, FieldSet (fixed-width mask; intersection is one bitwise AND), UpdatePatch (dirty-set + values), the typed Query model (closed FilterOp set, first-class search, extension escape hatch), Window/OpaqueCursor, GetListParams/GetListResult with total: Option"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a hand-written test Resource with a 7-variant field enum
+        When a FieldSet of {filter fields} is intersected with a dirty set
+        Then the result is computed via a single mask operation and matches set semantics
+        
+        Given an UpdatePatch with two dirty Fields
+        When it is serialized through a test dialect
+        Then only the two dirty Fields appear in the payload
+    flows: [flow-provider-contract-and-capabilities, flow-filter-sort-search]
+    certainty: assumed
+    status: planned
+  - id: GA-B002
+    title: Error taxonomy
+    type: Feature
+    effort: 2
+    depends_on: [GA-B001]
+    category: Correctness
+    scope:
+      in: [crates/gpui-admin-core/src/provider/error.rs]
+      out: [crates/gpui-admin-core/src/replica]
+    verification:
+      command: "cargo test -p gpui-admin-core error::"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if a needed error case has no taxonomy variant; trigger a Stage 3 pass rather than adding ad-hoc variants."
+    description: "DataError and MutationError<R> per contract: unauthenticated/forbidden/not-found/unsupported-query/transport{retryable}/provider, plus typed per-Field Validation and Conflict. These are the only error types crossing crate boundaries (guidelines rule)"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a MutationError::Validation carrying two field entries
+        When it is matched by consumer code
+        Then each entry yields the typed Field identity and its message
+        
+        Given a transport failure marked retryable
+        When classified by a retry-policy helper
+        Then reads are eligible for retry and mutations are not
+    flows: [flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned
+  - id: GA-B003
+    title: "DataProvider, Capabilities, AuthProvider and NoAuth"
+    type: Feature
+    effort: 3
+    depends_on: [GA-B002]
+    category: Feature-Evolution
+    scope:
+      in:
+        - "crates/gpui-admin-core/src/provider/{traits.rs,capabilities.rs,auth.rs,object_store.rs}"
+      out: [crates/gpui-admin-provider-supabase]
+    verification:
+      command: "cargo test -p gpui-admin-core provider:: && cargo doc -p gpui-admin-core --no-deps"
+      expected: exit 0 (docs build proves missing_docs compliance)
+    stop_conditions:
+      - "STOP if async-fn-in-trait forces a dyn-compat workaround anywhere; providers are generic-only by contract (ADR-003)."
+    description: "The DataProvider trait including the bulk forms (create_many/update_many/delete_many with loop-fallback semantics and the singular-only ConditionalUpdate rule), the independent ObjectStore port trait per contracts/object_store.rs (put/get/delete, UploadHandle semantics; implementation adapters arrive in Epic J), Capabilities/PaginationMode declarations, SyncProvider signature (stub semantics; exercised in Epic D), the typed PermissionHints vocabulary (ResourcePermissions + FieldPermissionMask; advisory only), AuthProvider + shipping NoAuth (every method succeeds with anonymous identity — CAP-701)"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the NoAuth implementation
+        When check_session is awaited
+        Then it resolves to an anonymous Identity without any I/O
+        
+        Given a provider declaring SequentialCursor without counting
+        When Capabilities are inspected by consumer code
+        Then pagination mode and counting are independently readable
+        
+        Given a mock backend lacking native bulk support
+        When update_many is invoked over three ids
+        Then exactly three singular updates are dispatched in order
+    flows: [flow-provider-contract-and-capabilities, flow-unauthenticated-and-session]
+    certainty: assumed
+    status: planned
+  - id: GA-B004
+    title: HTTP client adapter
+    type: Feature
+    effort: 3
+    depends_on: [GA-B000]
+    category: Feature-Evolution
+    scope:
+      in: [crates/gpui-admin-core/src/provider/http.rs]
+      out: [crates/gpui-admin-core/src/provider/traits.rs]
+    verification:
+      command: "cargo test -p gpui-admin-core http::"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if clean shutdown cannot be guaranteed without substrate changes; document the ordering hazard (ADR-003 notes it) and report."
+    description: "The thin adapter implementing the injected HTTP trait over the pinned HTTP stack, running on a dedicated runtime thread (ADR-003). Redaction of secret-classified header values at this boundary (RSK-10). Tested against an in-process TCP fixture: request/response lifecycle, timeout mapping to the retryable transport error, clean shutdown"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the adapter and an in-process test server
+        When a request exceeds its configured timeout
+        Then the caller receives a transport error marked retryable
+        And the runtime thread survives for subsequent requests
+        
+        Given a request carrying an authorization header
+        When the request is traced/logged
+        Then the header value is redacted
+    flows: [flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned
+  - id: GA-B005
+    title: Conformance suite skeleton
+    type: Feature
+    effort: 5
+    depends_on: [GA-B003]
+    category: Correctness
+    scope:
+      in: [crates/gpui-admin-conformance/src]
+      out: [crates/gpui-admin-ui, crates/gpui-admin-cli]
+    verification:
+      command: cargo test -p gpui-admin-conformance
+      expected: exit 0
+    stop_conditions:
+      - "STOP if an obligation cannot be expressed against the public contract alone; the suite must never reach into non-public APIs."
+    description: "The executable meaning of the Provider contracts (flow-conformance-validation): core obligations (read semantics, window correctness per declared pagination mode, sparse-patch/previous-state handling in both dialects, bulk semantics incl. loop-fallback and partial-failure reporting, error-taxonomy fidelity, honest capability declaration, permission-vocabulary shape) as a runnable checklist over any DataProvider, with a precise failure report (obligation, observed vs required). Contract-suite atomicity (RSK-07) starts binding in this epic. UI-free and headless-testable, as is the rest of the epic"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a deliberately broken provider that returns wrong window offsets
+        When the suite runs
+        Then it fails naming the windowing obligation with observed vs required rows
+        
+        Given a provider declaring capabilities it does not honor
+        When the capability obligations run
+        Then the suite fails identifying the dishonest declaration
+    flows: [flow-conformance-validation, flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned
+  - id: GA-B006
+    title: Mock provider passing conformance
+    type: Feature
+    effort: 3
+    depends_on: [GA-B005]
+    category: Feature-Evolution
+    scope:
+      in: [crates/gpui-admin-conformance/src/mock.rs]
+      out: [crates/gpui-admin-provider-supabase]
+    verification:
+      command: cargo test -p gpui-admin-conformance mock_passes_conformance
+      expected: exit 0
+    stop_conditions:
+      - "STOP if passing requires weakening an obligation; obligations only change with a Stage 3 contract pass (RSK-07)."
+    description: "Full in-memory DataProvider with every Capability toggleable, deterministic scripted latency/failure/feed-event injection — plus bulk behaviors exercising loop-fallback and partial-failure reporting, and permission-vocabulary shapes for affordance tests — the test double for every later epic (tracer bullet, replica suites, interleaving tests). Passes the whole suite in both pagination modes"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the mock configured as RandomAccess with counting
+        When the full conformance suite runs
+        Then every obligation passes
+        
+        Given the mock reconfigured as SequentialCursor without counting
+        When the full conformance suite runs
+        Then every obligation passes with totals reported as absent
+    flows: [flow-conformance-validation]
+    certainty: assumed
+    status: planned

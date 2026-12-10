@@ -1,3 +1,10 @@
+---
+id: ADR-0002
+status: accepted
+date: 2026-07-09
+certainty: assumed
+assumption: "Status line cites the 2026-07-09 session interview and the three-persona analysis. That interview file is not in reports/, so the decision stays assumed until a ruling reference the tool can see is attached."
+---
 # ADR-002: Typed Builders as the Canonical Authoring Surface
 
 **Status:** Accepted (session interview 2026-07-09, three-persona analysis).

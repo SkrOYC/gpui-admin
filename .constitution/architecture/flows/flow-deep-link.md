@@ -1,3 +1,11 @@
+---
+job: JOB-03
+capabilities: [CAP-039, CAP-013, CAP-040]
+boundaries: [BND-08, BND-10, BND-11, BND-12, BND-15]
+view: sequence
+certainty: assumed
+assumption: "Migrated from markdown; not yet exercised by an integration test. Job is JOB-03 because a deep link opens the operator's workspace on one panel. Saved-query sharing (CAP-013) and OS handoff (CAP-040) ride that same entry."
+---
 # Flow: Deep Link Entry
 
 **Mapping:** CAP-505 (Deep Link = one primary Panel under the application's declared scheme, fresh Workspace, personal layout never encoded), CAP-208 (Saved Query sharing: links may carry the typed Query). Session decision: single process, one OS window per Workspace, links activate the running instance. (OS-level registration is P1: CAP-506.)

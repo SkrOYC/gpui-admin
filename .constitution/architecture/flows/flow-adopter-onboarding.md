@@ -1,3 +1,25 @@
+---
+job: JOB-01
+capabilities: [CAP-059, CAP-060]
+boundaries:
+  - BND-01
+  - BND-02
+  - BND-03
+  - BND-04
+  - BND-06
+  - BND-07
+  - BND-08
+  - BND-09
+  - BND-10
+  - BND-11
+  - BND-12
+  - BND-13
+  - BND-14
+  - BND-15
+view: sequence
+certainty: assumed
+assumption: "Migrated from markdown; not yet exercised by an integration test. Job is JOB-01 because the flow is the stand-up journey: the public showcase (CAP-059, legacy CAP-1001) and the 30-minute getting-started path (CAP-060, legacy CAP-1002). The migration matcher only recognized three-digit capability ids, so this file had been left citing CAP-000. Boundaries include R10 because the same flow's showcase note composes every runtime container; the sequence label says R1–R9."
+---
 # Flow: Adopter Onboarding & Showcase
 
 **Mapping:** CAP-1001 (public showcase demonstrating every P0 capability against the verified Backend), CAP-1002 (fresh install → working admin over the Adopter's own Schema Source in under 30 minutes).

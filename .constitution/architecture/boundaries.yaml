@@ -1,0 +1,416 @@
+boundaries:
+  - id: BND-01
+    legacy_id: "B1 — Introspection Frontends"
+    name: "B1 — Introspection Frontends"
+    kind: process
+    type: Offline CLI tool (adapter set)
+    responsibility: "Read one class of Schema Source — database catalog or machine-readable API description — and emit identical, source-neutral Snapshot semantics (types, nullability, defaults, server-owned fields, relations)"
+    inputs:
+      - "A reachable Schema Source, only at explicit invocation. Never during a build."
+    outputs: [A Schema Snapshot (handed to B2).]
+    depends_on: [BND-02]
+    certainty: assumed
+    assumption: "Restored from containers.md in the conservation pass. Kind process is the offline CLI tool; the schema has no CLI kind. Depends on BND-02, which owns the Snapshot format. Two frontends from v1 are what force that contract to stay neutral (CAP-102). Not yet mapped to a code path."
+  - id: BND-02
+    legacy_id: "B2 — Schema Snapshot Store"
+    name: "B2 — Schema Snapshot Store"
+    kind: other
+    type: Committed repository artifact (storage boundary)
+    responsibility: "Hold machine-owned, versioned, human-reviewable captures of external truth — one namespaced Snapshot per bound Provider/Source pair. Content includes type-faithful temporal kinds, exact-numeric scalars, nullability, server-owned classification, unique constraints, enums, relations, Junction candidates (dual-FK tables), and self-referencing Relation flags. Discipline: regeneration always overwrites; hand-edits are prohibited; every schema change appears as a reviewable diff (CAP-101)"
+    inputs: [Snapshots from B1.]
+    outputs: [Snapshot content consumed by B3 and B4 via file handoff.]
+    depends_on: []
+    certainty: assumed
+    assumption: "Restored from containers.md in the conservation pass. Kind other: a committed repository artifact, not a running module or process. It depends on nothing at run time, and it is why builds are air-gap-compatible (NFC-11). Not yet mapped to a code path."
+  - id: BND-03
+    legacy_id: "B3 — Scaffolder"
+    name: "B3 — Scaffolder"
+    kind: process
+    type: Offline CLI tool
+    responsibility: "One-time materialization of a Resource declaration from Snapshot truth: inferred labels, input kinds, requiredness, Relations, and Projections written out as explicit, thereafter Adopter-owned code (CAP-103). Never regenerates over owned declarations"
+    inputs: ["Schema Snapshot (B2), target Resource selection."]
+    outputs: [Adopter-owned Resource declarations.]
+    depends_on: [BND-02]
+    certainty: assumed
+    assumption: "Restored from containers.md in the conservation pass. Kind process is the offline CLI tool. Depends only on BND-02, and the read is hermetic. Not yet mapped to a code path."
+  - id: BND-04
+    legacy_id: "B4 — Derivation & Verification Engine"
+    name: "B4 — Derivation & Verification Engine"
+    kind: module
+    type: Build-step library boundary
+    responsibility: "At build time, unify owned declarations with Snapshot truth into the statically specialized artifacts the client consumes — typed Record shapes, per-Resource typed field identity (the single key reused by Filters, sort, Projections, sparse patches, invalidation, and validation routing), and per-Resource View/form derivations. Any contradiction (Drift) fails the build with a message naming the exact stale declaration (CAP-104, NFC-12)"
+    inputs: [Resource declarations + Schema Snapshot (file handoff).]
+    outputs:
+      - "Verified typed artifacts baked into the client; build failure signals."
+    depends_on: [BND-02]
+    certainty: assumed
+    assumption: "Restored from containers.md in the conservation pass. Kind module is the build-step library. Depends on BND-02. Deletion test, kept from the Depends on bullet: removing it disperses type verification into every runtime container and reintroduces runtime schema errors. Not yet mapped to a code path."
+  - id: BND-05
+    legacy_id: "C1 — Provider Contract & Conformance Suite"
+    name: "C1 — Provider Contract & Conformance Suite"
+    kind: module
+    type: Library boundary + executable test harness
+    responsibility: "Define the Provider contracts — singular and bulk reads/writes over windowed lists, sparse mutations carrying previous-state, structured error taxonomy, advisory permission vocabulary, and the Capability declarations (realtime change feed, cursor paging, conditional update, counting); plus the independent ObjectStore port contract; prove any implementation against them (CAP-601/602/603). First-party implementations are consumers with no private privileges"
+    inputs: [A candidate Provider implementation.]
+    outputs:
+      - "Conformance verdicts; the contract consumed by R1 and by Contributors (CAP-1003)."
+    depends_on: []
+    certainty: assumed
+    assumption: "Restored from containers.md in the conservation pass. Kind module is the library contract; the executable harness is the same boundary, not a second one. Depends on nothing else, so third parties can build against it in isolation. Not yet mapped to a code path."
+  - id: BND-06
+    legacy_id: "R1 — Provider Gateway"
+    name: "R1 — Provider Gateway"
+    kind: module
+    type: "Port/boundary (hexagonal edge), instantiated per declared Provider Binding"
+    responsibility: "Sole communication path to its Backend. Translates typed requests — including bulk forms — into Backend-specific transport; surfaces declared Capabilities to the rest of the client; normalizes every failure into the structured error taxonomy (unauthenticated / forbidden / not-found / unsupported-query / field-validation / conflict / transport / provider-internal); hosts the optional change-feed channel including reconnect detection; exposes per-binding connectivity state"
+    inputs:
+      - "Typed read/window/mutation requests routed by Resource Binding (in-process, async request-response); change-feed events (async event stream, when the Capability exists)."
+    outputs:
+      - "Typed results and normalized errors to R2/R3; connectivity state to R5/R8; feed events to R2."
+    depends_on: [Backend, BND-05]
+    certainty: assumed
+    assumption: "Restored from containers.md in the conservation pass. Kind module is the in-process hexagonal port, one instance per Provider Binding. Depends on its bound Backend and on BND-05. Not yet mapped to a code path."
+  - id: BND-07
+    legacy_id: "R10 — Object Store Port"
+    name: "R10 — Object Store Port"
+    kind: module
+    type: Port/boundary (hexagonal edge) + first-party adapter
+    responsibility: "The only path to binary-object storage: put/get/delete objects, progress surfacing, and best-effort cleanup deletion with orphan reporting to R8. Independent of the data Provider by design; absent configuration, callers degrade honestly (reference-as-text fields) rather than fail (CAP-608)"
+    inputs:
+      - Object bytes and lifecycle commands from R3 (dispatch-time upload/cleanup).
+    outputs:
+      - "Object references into mutation payloads; progress/error events to R6/R5."
+    depends_on: [Object Store]
+    certainty: assumed
+    assumption: "Restored from containers.md in the conservation pass. Kind module is the in-process object port plus its first-party adapter. Depends on the configured Object Store and on nothing else in the client. Deletion test from the card: folding it into the data gateway would couple record truth to storage vendors and forfeit unconfigured degradation. Not yet mapped to a code path."
+  - id: BND-08
+    legacy_id: "R2 — Resource Replica"
+    name: "R2 — Resource Replica"
+    kind: module
+    type: "In-memory state authority (one logical instance per Resource, statically specialized)"
+    responsibility: "Authoritative client-side truth for one Resource: normalized record store with per-record fault containment (CAP-205); query entries holding window state, memoized joined views, freshness age, and a generation counter that discards stale responses; the pending-change overlay applied at read time; field-aware invalidation (membership/order changes → refetch; display-only changes → in-place patch); last-write-wins reconciliation of feed events; staleness-driven refetch and eviction of unobserved queries. Exposes an observation surface so Views react to change, and an introspection surface for R8. Observed-status is tracked by framework-owned observation guards (registered on mount, released on drop) — deliberately independent of any substrate observer mechanism, which offers no count introspection"
+    inputs:
+      - "Fetched results and feed events (from R1), overlay commands (from R3), window demands and observation registrations (from R6 via R4)."
+    outputs:
+      - "Read-time query views; change notifications (in-process observation pattern)."
+    depends_on: [BND-06]
+    certainty: assumed
+    assumption: "Restored from containers.md in the conservation pass. Kind module is the in-process state authority. Depends on BND-06. Depth standard, kept from the Depends on bullet: the smallest interface (read view, request window, observe) hides the system's deepest complexity. Not yet mapped to a code path."
+  - id: BND-09
+    legacy_id: "R3 — Mutation Coordinator"
+    name: "R3 — Mutation Coordinator"
+    kind: module
+    type: In-process orchestrator
+    responsibility: "The mutation lifecycle: stage a Pending Change (overlay via R2) and run its Undo Window — revocation means the change is *never dispatched* (CAP-303); enforce per-Record FIFO dispatch; for file/image mutations, upload via R10 first and only then dispatch the record write (object-first ordering: uploads begin at dispatch, after the Undo Window, so revocation never leaves an uploaded object; record rejection or transport failure triggers best-effort cleanup); dispatch bulk operations through the contract's bulk forms; settle outcomes — confirmation graduates the change, rejection rolls back the overlay, preserves Operator input, routes field-validation errors to the owning form (R6) and everything else to the feedback surface (R5) even when the form is gone (CAP-302/304/305)"
+    inputs:
+      - "Mutation intents from R6; settlement results from R1; object lifecycle commands/results with R10 (upload at dispatch, cleanup on failure)."
+    outputs:
+      - "Overlay commands to R2; feedback events to R5; validation routing to R6; upload/cleanup commands to R10."
+    depends_on: [BND-06, BND-08]
+    certainty: assumed
+    assumption: "Restored from containers.md in the conservation pass. Kind module is the in-process orchestrator. Depends on BND-06 and BND-08. Deletion test, kept from the Depends on bullet: deleting it smears undo timing, ordering, and failure routing across the replica, the shell, and the view engine. Not yet mapped to a code path."
+  - id: BND-10
+    legacy_id: "R4 — Resource Registry"
+    name: "R4 — Resource Registry"
+    kind: module
+    type: "Composition & resolution boundary"
+    responsibility: "Owns the system's only two dynamic-resolution points (\"airlocks\"): (1) runtime string → concrete Resource handler under the application's declared link scheme, serving Deep Links (with optional typed Query payloads), Saved Query bookmarks, and Workspace restoration through one mechanism (CAP-505/502/208); (2) cross-Resource typed edges for Relations — resolved once and cached, honor each side's Provider Binding and visibly flagging cross-binding edges as structurally-verified-only (CAP-401/403/405). Holds the owning handles that keep Replicas warm (visited *or* referenced); runs startup completeness assertions so an unregistered Relation target or Panel kind fails at launch, not mid-session (CAP-402)"
+    inputs:
+      - "Resolution requests from R5/R6; registrations from derived artifacts at startup."
+    outputs: ["Concrete handlers/edges; startup assertion failures."]
+    depends_on: [BND-04, BND-08]
+    certainty: assumed
+    assumption: "Restored from containers.md in the conservation pass. Kind module is the in-process composition and resolution boundary. Depends on BND-04's derived artifacts and on the BND-08 instances it owns. Not yet mapped to a code path."
+  - id: BND-11
+    legacy_id: "R5 — Workspace Shell"
+    name: "R5 — Workspace Shell"
+    kind: container
+    type: UI orchestration container
+    responsibility: "One Workspace per OS window, all in one process: panel tree with split/tab/float; declaration-driven navigation sidebar (grouped resources) and panel breadcrumbs; global command palette (jump-to-resource/record/action, keyboard-first); Follow linkage as panel-local selection observation (browse-only); Edit panels keyed by (Resource, Record) with focus-not-duplicate (CAP-503/504); prev/next record navigation within source-list orderings (CAP-209); destructive-action confirmation gating before staging (CAP-308); Workspace persistence/restore through R9 and R4 (CAP-501/502); Deep Link entry incl. single-instance activation → new Workspace window (CAP-505); OS-following light/dark theming on substrate tokens with Adopter accent (CAP-509); the application-wide feedback surface (notifications, connectivity status, degraded-mode banner); routing of re-authentication interruptions from R7"
+    inputs:
+      - "Operator window/panel actions; restore payloads (R9); feedback events (R3/R1/R7)."
+    outputs: ["Mounted Views (R6); persisted layouts (R9)."]
+    depends_on: [BND-10, BND-12, BND-15, BND-13]
+    certainty: assumed
+    assumption: "Restored from containers.md in the conservation pass. Kind container matches the source logical type (UI orchestration container) inside the one client process. Depends on BND-10, BND-12, BND-15, and BND-13. Not yet mapped to a code path."
+  - id: BND-12
+    legacy_id: "R6 — View & Form Engine"
+    name: "R6 — View & Form Engine"
+    kind: container
+    type: UI presentation container (statically specialized per Resource)
+    responsibility: "The four core Views plus the declaration-derived input catalog. Lists: windowed binding — visible range demands windows from R2, placeholders for unloaded rows, provisional band for pending creations, contained error boundary per drifted Record (CAP-201/202/204/205, 302); typed Filters/sort/Search controls with labeled loaded-window fallback when Search is unsupported (CAP-202/203); operator column masks applied read-only over declared Projections (CAP-207); Quick Edit on simple widgets through the standard mutation lifecycle (CAP-310); m2m multi-select pickers over Junction-filtered queries (CAP-404); hierarchy cues for self-referencing Resources (CAP-212); prev/next navigation affordances fed by source-list orderings (CAP-209). Forms: catalog-driven widgets incl. exact-decimal numbers and type-faithful temporal rendering (CAP-312/211), declarative-rule + closure validation layers preserving typed input, cross-field validation at submission assembly, dirty tracking feeding Draft persistence, Backend validation errors landed on the exact Field with final precedence, and the non-blocking mid-edit drift warning (CAP-301/305/306)"
+    inputs:
+      - "Query views and change notifications (R2); validation routing (R3); Operator input."
+    outputs: ["Window demands and observations (R2); mutation intents (R3)."]
+    depends_on: [BND-08, BND-09, BND-10]
+    certainty: assumed
+    assumption: "Restored from containers.md in the conservation pass. Kind container matches the source logical type (UI presentation container). Depends on BND-08, BND-09, and BND-10. Not yet mapped to a code path."
+  - id: BND-13
+    legacy_id: "R7 — Session & Access"
+    name: "R7 — Session & Access"
+    kind: module
+    type: Identity boundary
+    responsibility: "Pluggable authentication surface with a fully functional none-mode default (CAP-701); session state and identity display; permission *affordance* state — advisory only, corrected by Backend denials, structurally distinct from authorization (P1: CAP-702/703); mid-session expiry raised as an interruption to R5, never handled inside Views"
+    inputs: ["Auth configuration; unauthenticated/forbidden errors from R1."]
+    outputs:
+      - "Session state; interruption events to R5; affordance hints to R6."
+    depends_on: [BND-06]
+    certainty: assumed
+    assumption: "Restored from containers.md in the conservation pass. Kind module is the in-process identity boundary, not a separate process. Depends on BND-06. Not yet mapped to a code path."
+  - id: BND-14
+    legacy_id: "R8 — Diagnostics & Logging"
+    name: "R8 — Diagnostics & Logging"
+    kind: container
+    type: Cross-cutting observability container (local only)
+    responsibility: "Correlated structured logging: every Operator action carries a trace identifier propagated through Gateway calls, feed events, and state changes; developer-mode diagnostics panel over the introspection surfaces of R1/R2/R3 (replica contents, query freshness/generations, pending mutations, declared Capabilities). Nothing ever leaves the machine (NFC-31)"
+    inputs:
+      - "Log/trace events from all runtime containers; introspection reads."
+    outputs:
+      - "Local log stream; diagnostics Views (mounted via R5, dev-mode gated)."
+    depends_on: [BND-06, BND-08, BND-09]
+    certainty: assumed
+    assumption: "Restored from containers.md in the conservation pass. Kind container matches the source logical type (observability container). It reads the introspection surfaces of BND-06, BND-08, and BND-09. Not yet mapped to a code path."
+  - id: BND-15
+    legacy_id: "R9 — Local State Store"
+    name: "R9 — Local State Store"
+    kind: module
+    type: Storage boundary (per-machine)
+    responsibility: "Persist and restore Workspace layouts, application preferences, per-Resource column masks and sort overrides, Saved Query bookmarks, and form Drafts locally (CAP-502, 207, 208, 309; NFC-22). Never stores credentials in plaintext (NFC-32) or anything shareable — Deep Links deliberately do not pass through here; bookmarks store queries, links stay content"
+    inputs: ["Layout snapshots, masks, bookmarks, and Drafts from R5/R6."]
+    outputs: [Restore payloads to R5/R6.]
+    depends_on: [Local filesystem/platform storage facilities]
+    certainty: assumed
+    assumption: "Restored from containers.md in the conservation pass. Kind module is the in-process store; the schema has no storage-boundary kind. Depends on local filesystem and platform storage facilities. Not yet mapped to a code path."
+edges:
+  - from: Adopter
+    to: BND-01
+    protocol: other
+    note: "CLI invocation of capture (diagram: invokes / CLI). Explicit invocation only."
+  - from: BND-01
+    to: Schema Source
+    protocol: request-response
+    note: "Introspects a catalog or API description (diagram: network, offline act). The only Schema Source egress."
+  - from: BND-01
+    to: BND-02
+    protocol: file-handoff
+    note: "Writes the Schema Snapshot (diagram: file handoff). Regeneration overwrites; hand-edits are prohibited."
+  - from: BND-02
+    to: BND-03
+    protocol: file-handoff
+    note: "Seeds the scaffolder (diagram: file handoff). Hermetic read; no network."
+  - from: BND-02
+    to: BND-04
+    protocol: file-handoff
+    note: "Snapshot the derivation verifies against (diagram: file handoff)."
+  - from: BND-03
+    to: BND-04
+    protocol: file-handoff
+    note: "Adopter-owned declarations consumed at build (diagram: file handoff)."
+  - from: BND-04
+    to: BND-10
+    protocol: file-handoff
+    note: "Typed artifacts registered into the client (diagram: build output)."
+  - from: BND-05
+    to: BND-06
+    protocol: in-process
+    note: "Contract implemented behind the gateway (diagram: library boundary). First-party providers have no private privileges."
+  - from: Operator
+    to: BND-11
+    protocol: other
+    note: "Operator arranges and works in the Workspace (diagram: UI)."
+  - from: BND-11
+    to: BND-12
+    protocol: in-process
+    note: "Mounts Views (diagram: in-process)."
+  - from: BND-11
+    to: BND-15
+    protocol: file-handoff
+    note: "Persists Workspace layouts (diagram: local file I/O)."
+  - from: BND-15
+    to: BND-11
+    protocol: file-handoff
+    note: "Restores Workspace layouts. The diagram's persist/restore edge is bidirectional local file I/O (workspace flow)."
+  - from: BND-11
+    to: BND-10
+    protocol: in-process
+    note: "Resolves panel kinds and Deep Links (diagram: in-process string airlock)."
+  - from: BND-12
+    to: BND-08
+    protocol: in-process
+    note: "Window demands, reads, and observation (diagram: in-process observation). Change notifications return on this same surface."
+  - from: BND-12
+    to: BND-09
+    protocol: in-process
+    note: "Submits mutation intents (diagram: in-process)."
+  - from: BND-09
+    to: BND-08
+    protocol: in-process
+    note: "Stages and settles the pending-change overlay (diagram: in-process)."
+  - from: BND-09
+    to: BND-06
+    protocol: request-response
+    note: "Dispatches mutations per-Record FIFO (diagram: async request-response). Mutations are never auto-retried."
+  - from: BND-08
+    to: BND-06
+    protocol: request-response
+    note: "Fetches windows and records (diagram: async request-response)."
+  - from: BND-06
+    to: Backend
+    protocol: request-response
+    note: "Reads and writes, including bulk forms, one gateway instance per binding (diagram: network request-response). Sole Backend egress."
+  - from: BND-09
+    to: BND-07
+    protocol: in-process
+    note: "Uploads and cleans objects at dispatch, after the Undo Window (diagram: in-process port call)."
+  - from: BND-07
+    to: Object Store
+    protocol: request-response
+    note: "put, get, and delete objects (diagram: network request-response). Sole Object Store egress. Absent configuration, callers degrade to reference-as-text and this edge is not used."
+  - from: Backend
+    to: BND-06
+    protocol: event
+    note: "Capability-gated change feed (diagram: async event stream). At-least-once and unordered; a reconnect assumes missed events."
+  - from: BND-13
+    to: BND-06
+    protocol: in-process
+    note: "Session context onto gateway calls (diagram: in-process)."
+  - from: BND-14
+    to: BND-08
+    protocol: in-process
+    note: "Developer-mode introspection of replica contents, freshness, and generations (diagram: in-process, dev-mode)."
+  - from: Adopter
+    to: BND-03
+    protocol: other
+    note: "CLI scaffold invocation (schema-capture flow). One-time; never regenerates owned declarations."
+  - from: BND-03
+    to: Adopter
+    protocol: file-handoff
+    note: Returns the one-time owned Resource declarations (schema-capture flow).
+  - from: Adopter
+    to: BND-04
+    protocol: other
+    note: "Invokes the build or check (onboarding, drift, and schema-migration flows). Offline."
+  - from: BND-04
+    to: Adopter
+    protocol: other
+    note: Reports a clean derivation or a failure naming the exact stale declaration (NFC-12).
+  - from: BND-06
+    to: BND-08
+    protocol: event
+    note: "Forwards change-feed events into the replica (R1 outputs, R2 inputs). Distinct from window fetches."
+  - from: BND-06
+    to: BND-11
+    protocol: in-process
+    note: "Per-binding connectivity state surfaced by the shell (R1 outputs; degraded-connectivity flow)."
+  - from: BND-06
+    to: BND-13
+    protocol: in-process
+    note: "Normalized unauthenticated and forbidden errors (R7 inputs; session flow)."
+  - from: BND-06
+    to: BND-12
+    protocol: in-process
+    note: "Loud normalized rejection of an unsupported query, never a silent drop (filter flow). Views never see raw transport errors."
+  - from: BND-06
+    to: BND-14
+    protocol: in-process
+    note: Connectivity state and local log/trace events for diagnostics (R1 outputs to R8). No network sink.
+  - from: BND-09
+    to: BND-11
+    protocol: in-process
+    note: "Mutation feedback, including rejection with preserved input (R3 outputs; mutation and object-upload flows)."
+  - from: BND-09
+    to: BND-12
+    protocol: in-process
+    note: Field-validation routing back to the owning form (R3 outputs).
+  - from: BND-12
+    to: BND-10
+    protocol: in-process
+    note: Resolution requests for relation edges (R4 inputs from R6).
+  - from: BND-10
+    to: BND-12
+    protocol: in-process
+    note: "Resolved handlers and relation edges, and declaration-derived forms (R4 outputs; form flow)."
+  - from: BND-13
+    to: BND-11
+    protocol: in-process
+    note: Sign-in surface and session interruption (R7 outputs). Views contain no authentication logic.
+  - from: BND-13
+    to: BND-12
+    protocol: in-process
+    note: "Advisory permission hints (R7 outputs). A Backend denial corrects a stale hint; the hint is not enforcement."
+  - from: BND-07
+    to: BND-12
+    protocol: in-process
+    note: Upload progress and error events (R10 outputs to R6).
+  - from: BND-07
+    to: BND-11
+    protocol: in-process
+    note: Progress and error on the shell feedback surface (R10 outputs to R5).
+  - from: BND-07
+    to: BND-14
+    protocol: in-process
+    note: "Orphaned-object reports after best-effort cleanup failure, plus local log/trace events (object-upload failure path)."
+  - from: BND-14
+    to: BND-06
+    protocol: in-process
+    note: Developer-mode introspection of connectivity and declared Capabilities (R8 over R1).
+  - from: BND-14
+    to: BND-09
+    protocol: in-process
+    note: Developer-mode introspection of pending mutations (R8 over R3).
+  - from: BND-08
+    to: BND-14
+    protocol: in-process
+    note: Local log/trace events from the replica (R8 inputs). No network sink.
+  - from: BND-09
+    to: BND-14
+    protocol: in-process
+    note: Local log/trace events from the mutation coordinator (R8 inputs). No network sink.
+  - from: BND-10
+    to: BND-14
+    protocol: in-process
+    note: Local log/trace events from the registry (R8 inputs). No network sink.
+  - from: BND-11
+    to: BND-14
+    protocol: in-process
+    note: Local log/trace events from the shell (R8 inputs). No network sink.
+  - from: BND-12
+    to: BND-14
+    protocol: in-process
+    note: Local log/trace events from views and forms (R8 inputs). Trace ids propagate with operator actions. No network sink.
+  - from: BND-13
+    to: BND-14
+    protocol: in-process
+    note: Local log/trace events from session and access (R8 inputs). No network sink.
+  - from: BND-15
+    to: BND-14
+    protocol: in-process
+    note: Local log/trace events from the local store (R8 inputs). No network sink.
+  - from: BND-12
+    to: BND-15
+    protocol: file-handoff
+    note: "Debounced Drafts, column masks, and Saved Query bookmarks (R9 inputs from R6; draft and deep-link flows)."
+  - from: BND-15
+    to: BND-12
+    protocol: file-handoff
+    note: "Restores Drafts, masks, and bookmarks (R9 outputs to R6)."
+  - from: Contributor
+    to: BND-05
+    protocol: other
+    note: Runs the conformance suite against a candidate Provider (conformance flow).
+  - from: BND-05
+    to: Candidate Provider
+    protocol: in-process
+    note: The harness drives contract and capability obligations through the candidate.
+  - from: Candidate Provider
+    to: Backend
+    protocol: request-response
+    note: The candidate executes against a real or scripted Backend. The suite opens no egress of its own.
+  - from: operating system shell
+    to: BND-11
+    protocol: ipc
+    note: P1 declared-scheme link handoff activates the single running instance and opens a fresh Workspace (deep-link flow). P0 entry is in-app on the Operator UI edge.
+  - from: BND-14
+    to: BND-11
+    protocol: in-process
+    note: "Diagnostics views mounted through the shell, developer-mode gated (R8 outputs)."

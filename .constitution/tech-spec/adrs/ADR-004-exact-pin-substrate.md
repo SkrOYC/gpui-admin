@@ -1,3 +1,11 @@
+---
+id: ADR-0004
+status: superseded
+date: 2026-07-09
+superseded_by: ADR-0011
+certainty: assumed
+assumption: "Accepted in the 2026-07-09 Stage 3 session and superseded on 2026-08-21 by ADR-0011 (see that ADR and reports/2026-08-21-interview-realign.md). The original acceptance has no interview file in reports/. The v0.1.1 correction that removed gpui_platform remains in the body as history."
+---
 # ADR-004: Exact-Pin Policy for the Substrate Family
 
 **Status:** Superseded by [ADR-011](./ADR-011-substrate-rev-pinning.md) (2026-08-21 realign). Retained for decision provenance; the correction note below remains historically accurate.

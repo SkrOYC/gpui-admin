@@ -1,3 +1,11 @@
+---
+job: JOB-03
+capabilities: [CAP-035, CAP-036]
+boundaries: [BND-10, BND-11, BND-12, BND-15]
+view: sequence
+certainty: assumed
+assumption: "Migrated from markdown; not yet exercised by an integration test. Job is JOB-03 because arranging and restoring panels is the multi-panel workspace story."
+---
 # Flow: Workspace Arrangement & Restoration
 
 **Mapping:** CAP-501 (split/tab/float Panels), CAP-502 (layout persists locally, restores intact). Supports NFC-22; implements RSK-08's total-restoration rule.

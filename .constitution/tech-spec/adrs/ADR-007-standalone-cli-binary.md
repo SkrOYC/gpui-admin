@@ -1,3 +1,10 @@
+---
+id: ADR-0007
+status: accepted
+date: 2026-07-09
+certainty: assumed
+assumption: "Accepted in the 2026-07-09 Stage 3 session (tech-spec changelog v0.1.0). The status line says Accepted and cites no interview file. reports/ has no 2026-07-09 interview record."
+---
 # ADR-007: Standalone `gpui-admin` Binary (Not a Cargo Subcommand)
 
 **Status:** Accepted.

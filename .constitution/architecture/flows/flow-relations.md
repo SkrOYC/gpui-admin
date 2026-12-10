@@ -1,3 +1,11 @@
+---
+job: JOB-03
+capabilities: [CAP-030, CAP-031, CAP-032, CAP-033]
+boundaries: [BND-06, BND-08, BND-10, BND-12]
+view: sequence
+certainty: assumed
+assumption: "Migrated from markdown; not yet exercised by an integration test. Job is JOB-03 because the flow is related-data browsing while operating. CAP-031 is a JOB-02 capability; its startup failure is a beat in this story, and the capability stays cited here."
+---
 # Flow: Relations (Pick-One & Related Lists)
 
 **Mapping:** CAP-401 (belongs-to inputs, has-many Lists), CAP-402 (unknown targets cannot ship), CAP-403 (related Lists behave identically to top-level Lists), CAP-404 (many-to-many over detected Junctions — compiles to a Junction-filtered query on the target Replica; multi-select pick-one where declared; non-pure junctions fall back to ordinary has-many editing).

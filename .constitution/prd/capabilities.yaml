@@ -1,0 +1,550 @@
+capabilities:
+  - id: CAP-001
+    legacy_id: CAP-101
+    group: "Epic E1 — Schema-to-Admin Toolchain"
+    priority: P0
+    statement: "Capture the structure of an external Schema Source into a versioned, human-reviewable Schema Snapshot, entirely offline, with type fidelity sufficient for honest presentation (exact-numeric scalars, distinct temporal kinds, nullability) and structural pattern recognition (Junction candidates, self-referencing Relations)"
+    rationale: "Schema truth must be visible, diffable in review, usable air-gapped, and rich enough that downstream rendering never guesses what the source actually declares"
+    jobs: [JOB-01, JOB-02]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-002
+    legacy_id: CAP-102
+    group: "Epic E1 — Schema-to-Admin Toolchain"
+    priority: P0
+    statement: "Support two distinct classes of Schema Source — database catalogs and machine-readable API descriptions — producing identical Snapshot semantics"
+    rationale: "Two real source classes force the Snapshot to stay neutral; the toolchain must not privilege one Backend shape"
+    jobs: [JOB-01]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-003
+    legacy_id: CAP-103
+    group: "Epic E1 — Schema-to-Admin Toolchain"
+    priority: P0
+    statement: "Generate a one-time, Adopter-owned Scaffold per Resource, with inferred defaults (labels, input kinds, requiredness, declarative validation rules derivable from truth, Relations including Many-to-Many convenience declarations over detected Junctions, Projections) written out as explicit, editable declarations"
+    rationale: "Infer-then-own: aggressive inference with zero hidden magic; the Adopter reviews and owns every default"
+    jobs: [JOB-01]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-004
+    legacy_id: CAP-104
+    group: "Epic E1 — Schema-to-Admin Toolchain"
+    priority: P0
+    statement: "Fail the build when owned declarations contradict a regenerated Schema Snapshot, with the failure pointing at the exact stale declaration"
+    rationale: "Drift surfaces before it ships, at the desk of the person who can fix it"
+    jobs: [JOB-02]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-005
+    legacy_id: CAP-105
+    group: "Epic E1 — Schema-to-Admin Toolchain"
+    priority: P2
+    statement: Derive a Schema Snapshot by observing live data when no structured Schema Source exists
+    rationale: "Weakest-truth fallback; extends reach to Backends with no catalog or description"
+    jobs: [JOB-01]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-006
+    legacy_id: CAP-201
+    group: "Epic E2 — Browsing & Views"
+    priority: P0
+    statement: "List Views stay fluid regardless of collection size, presenting only what is visible and fetching on demand"
+    rationale: Desktop-grade browsing over millions of Records is the identity claim
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-007
+    legacy_id: CAP-202
+    group: "Epic E2 — Browsing & Views"
+    priority: P0
+    statement: "Typed Filters and sorting per Resource (multi-column ordering expressible), where referencing a nonexistent Field is impossible to express (caught at build)"
+    rationale: Correctness pillar applied to the most-used browsing controls
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-008
+    legacy_id: CAP-203
+    group: "Epic E2 — Browsing & Views"
+    priority: P0
+    statement: "Free-text Search across a Resource where the Backend supports it; where it does not, a visibly labeled client-side fallback searches loaded rows (\"searching loaded rows\") rather than hiding the affordance or pretending completeness"
+    rationale: "Search-everywhere is a baseline admin expectation; honest degradation matches the framework's truth-telling posture"
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-009
+    legacy_id: CAP-204
+    group: "Epic E2 — Browsing & Views"
+    priority: P0
+    statement: Show Views present a Record through its declared Projection
+    rationale: Core read path of the four-View model
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-010
+    legacy_id: CAP-205
+    group: "Epic E2 — Browsing & Views"
+    priority: P0
+    statement: "A malformed Record renders as a single contained error boundary; every other Record in the View remains usable"
+    rationale: "One bad row must never take down an Operator's screen"
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-011
+    legacy_id: CAP-211
+    group: "Epic E2 — Browsing & Views"
+    priority: P0
+    statement: "Temporal Fields render type-faithfully: absolute instants display in the Operator's machine zone by default with Adopter-declared per-Projection overrides; naive timestamps and date-only values render verbatim, never converted, with their undeclared-zone nature marked at entry time"
+    rationale: "Time is where silent lying is easiest; the framework renders what the source actually declares, no fabricated conversions"
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-012
+    legacy_id: CAP-207
+    group: "Epic E2 — Browsing & Views"
+    priority: P1
+    statement: "Operators show/hide List columns and override per-list sort, persisted locally as a mask over the declared Projection; vanished Fields degrade gracefully on restore"
+    rationale: Daily-operator comfort over wide Resources without touching build-time ownership of Projections
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-013
+    legacy_id: CAP-208
+    group: "Epic E2 — Browsing & Views"
+    priority: P1
+    statement: "Named Saved Queries over a Resource are bookmarkable locally and shareable as Deep Links carrying the typed Query; received links open the query directly and can be bookmarked"
+    rationale: "Team workflows (\"use this filter\") plus personal reuse, both built on content-addressable addressing"
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-014
+    legacy_id: CAP-209
+    group: "Epic E2 — Browsing & Views"
+    priority: P1
+    statement: "Show/Edit Panels offer previous/next Record navigation following the source List's ordering at open time; disabled at frontiers; forward-only past the loaded frontier on sequential-paging Backends; blocked while the form carries unsaved input"
+    rationale: "The reflexive operator gesture after opening a record; cheap because query membership is already client-known"
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-015
+    legacy_id: CAP-210
+    group: "Epic E2 — Browsing & Views"
+    priority: P1
+    statement: "Number and date rendering follows a configurable presentation-edge policy (system-locale default, canonical alternative one declaration away), chosen by the Adopter-developer; string sort order always remains Backend-owned"
+    rationale: "Native-feeling output without crossing into translation territory; collation honesty preserved"
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-016
+    legacy_id: CAP-206
+    group: "Epic E2 — Browsing & Views"
+    priority: P2
+    statement: "Additional View archetypes beyond the core four (e.g., calendar, board)"
+    rationale: "Valuable, but outside the critical path; the four core Views define v1"
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-017
+    legacy_id: CAP-212
+    group: "Epic E2 — Browsing & Views"
+    priority: P2
+    statement: "Resources whose Snapshot shows a self-referencing Relation render hierarchy cues (indentation, root-to-leaf breadcrumb path) via depth-limited eager fetching"
+    rationale: "Hierarchy stops being invisible at bounded cost; fuller tree interaction stays under CAP-206"
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-018
+    legacy_id: CAP-301
+    group: "Epic E3 — Editing & Write Safety"
+    priority: P0
+    statement: "Create and Edit forms are derived from declarations, validating each Field at entry time (type fit plus a closed set of declarative rules — requiredness, enum membership, bounds, length, pattern — with Scaffolder-emitted defaults for the derivable ones, and Adopter closures for domain logic) while preserving what the Operator typed"
+    rationale: "Errors contained at the field edge; scaffolds validate out-of-the-box; backend validation always has final precedence"
+    jobs: [JOB-01, JOB-05]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-019
+    legacy_id: CAP-302
+    group: "Epic E3 — Editing & Write Safety"
+    priority: P0
+    statement: "Pending Changes appear immediately, and their presentation is honest about what is unconfirmed — a pending creation is visibly provisional rather than faked into a final position"
+    rationale: Optimistic speed without lying about what only the Backend can decide
+    jobs: [JOB-05]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-020
+    legacy_id: CAP-303
+    group: "Epic E3 — Editing & Write Safety"
+    priority: P0
+    statement: "Every Pending Change is revocable during an Undo Window before dispatch — window duration defaulting framework-wide and overridable per Resource by the Adopter — and a revoked change never reaches the Backend"
+    rationale: "Edit-without-fear: revocation by non-occurrence, not by compensating repair; regret windows differ by operation, so duration is developer-owned"
+    jobs: [JOB-05]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-021
+    legacy_id: CAP-304
+    group: "Epic E3 — Editing & Write Safety"
+    priority: P0
+    statement: "A rejected mutation rolls back visibly, preserves the Operator's input, and offers retry or discard — even if the originating form is closed"
+    rationale: Failure must never silently discard work or silently keep a lie on screen
+    jobs: [JOB-05]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-022
+    legacy_id: CAP-305
+    group: "Epic E3 — Editing & Write Safety"
+    priority: P0
+    statement: "Validation failures reported by the Backend land on the exact Field that caused them, overriding any client-side rule verdict"
+    rationale: "The Backend's word is final; the Operator should see it where they can act"
+    jobs: [JOB-05]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-023
+    legacy_id: CAP-306
+    group: "Epic E3 — Editing & Write Safety"
+    priority: P0
+    statement: "An Operator editing a Record is warned, without being blocked, when that Record changes on the Backend mid-edit"
+    rationale: "Cheap, cooperation-free protection against surprised overwrites"
+    jobs: [JOB-05]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-024
+    legacy_id: CAP-308
+    group: "Epic E3 — Editing & Write Safety"
+    priority: P0
+    statement: "Destructive actions — record deletion above all — require explicit confirmation before dispatch"
+    rationale: "Deletion responsibility sits with the Operator under an unambiguous \"are you sure?\" gate; the Undo Window complements but never replaces this confirmation"
+    jobs: [JOB-05]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-025
+    legacy_id: CAP-309
+    group: "Epic E3 — Editing & Write Safety"
+    priority: P0
+    statement: "Unsaved form input persists locally as a Draft (debounced), restores verbatim after relaunch or crash alongside any mid-edit drift warning, and clears only on confirmed save or explicit discard; Drafts are never dispatched to the Backend"
+    rationale: "No typed work is ever silently lost — offline, across crashes, across sessions — without spending the mutation lifecycle's guarantees"
+    jobs: [JOB-05]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-026
+    legacy_id: CAP-307
+    group: "Epic E3 — Editing & Write Safety"
+    priority: P1
+    statement: "Where the Backend supports it, updates can be made conditional so concurrent edits are never silently overwritten"
+    rationale: "Opt-in Capability: stronger guarantee for cooperating Backends"
+    jobs: [JOB-05]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-027
+    legacy_id: CAP-312
+    group: "Epic E3 — Editing & Write Safety"
+    priority: P0
+    statement: "Forms render every supported Field kind through a declaration-derived input catalog — text, multiline text, exact-decimal numbers (never binary-float approximations of exact-numeric truth), switches, dates, date-times, times, passwords, validated email/URL variants, enum selects, relation selects, rich text/markdown, file and image inputs backed by the configured Object Store — with widget inference materialized by the Scaffolder as explicit owned declarations and per-field divergence via the override escape hatch"
+    rationale: "Forms are the daily surface of an admin; this is the breadth commitment, and exact numerics exist because money silently corrupted through floating point is a correctness failure, not a UX nit"
+    jobs: [JOB-01, JOB-05]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-028
+    legacy_id: CAP-310
+    group: "Epic E3 — Editing & Write Safety"
+    priority: P1
+    statement: "Quick Edit: simple widgets — switches, enum-selects, numbers incl. exact-decimal numbers, and text — are editable directly in List rows through the same Pending Change lifecycle (Undo Window, FIFO dispatch, rollback), with row-level error display; Quick Edit never opens or duplicates an Edit Panel"
+    rationale: "Flipping one status should not require opening a form; reuses machinery that already exists"
+    jobs: [JOB-05]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-029
+    legacy_id: CAP-311
+    group: "Epic E3 — Editing & Write Safety"
+    priority: P2
+    statement: "Full multi-cell grid editing (range selection, batch staging, clipboard flows), pursued only if its feasibility spike demonstrates editor-state survival under virtualization and sound batch-undo semantics"
+    rationale: "DataGrip-class destination; staged deliberately so ambition never destabilizes the proven state machines"
+    jobs: [JOB-05]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-030
+    legacy_id: CAP-401
+    group: "Epic E4 — Relations"
+    priority: P0
+    statement: Declared Relations render as pick-one inputs (belongs-to) and as embedded related Lists (has-many)
+    rationale: Cross-Resource data is the substance of real admin work
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-031
+    legacy_id: CAP-402
+    group: "Epic E4 — Relations"
+    priority: P0
+    statement: "A Relation referencing an unknown Resource cannot make it into a running application (verified at build or startup, with a clear message)"
+    rationale: Correctness pillar applied to the cross-Resource graph
+    jobs: [JOB-02]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-032
+    legacy_id: CAP-403
+    group: "Epic E4 — Relations"
+    priority: P0
+    statement: "Related-data Lists behave identically to top-level Lists: windowed browsing, Filters, Pending Changes, and freshness all apply"
+    rationale: "One mental model; no second-class related views"
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-033
+    legacy_id: CAP-404
+    group: "Epic E4 — Relations"
+    priority: P0
+    statement: "Many-to-many Relations declare over detected Junction Resources (many_to_many<J, Target>(via_self, via_target) — junction FK fields, type-checked at registration), compiling to filtered queries through the Junction; pick-one inputs gain multi-select behavior where declared; non-pure junctions fall back to ordinary has-many editing"
+    rationale: "Junction-row UX is what operators hate; sugar compiles to existing query machinery, so runtime cost is near zero"
+    jobs: [JOB-01, JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-034
+    legacy_id: CAP-405
+    group: "Epic E4 — Relations"
+    priority: P1
+    statement: "A Relation may target a Resource bound to a different Provider, hand-declared and verified structurally only (target registered, field types compatible) — never against Snapshot truth — and visibly marked unverified in build output"
+    rationale: "Advanced setup for those who know what they are doing: cross-system administration without fabricating verification the source cannot provide"
+    jobs: [JOB-03, JOB-04]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-035
+    legacy_id: CAP-501
+    group: "Epic E5 — Workspace Shell"
+    priority: P0
+    statement: "Operators arrange Panels by splitting, tabbing, and floating them within one Workspace"
+    rationale: The multi-panel desktop experience is the product identity
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-036
+    legacy_id: CAP-502
+    group: "Epic E5 — Workspace Shell"
+    priority: P0
+    statement: "Workspace layout persists locally and restores intact on relaunch; unresolvable Panels restore as inert placeholders identifying what they referenced"
+    rationale: "Work is resumed, not restarted; restoration never crashes or drops the arrangement"
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-037
+    legacy_id: CAP-503
+    group: "Epic E5 — Workspace Shell"
+    priority: P0
+    statement: "A detail Panel opened from a List Follows that List's selection live; closing the source simply freezes the follower"
+    rationale: "The master-detail payoff of multi-panel; causally obvious, never spooky"
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-038
+    legacy_id: CAP-504
+    group: "Epic E5 — Workspace Shell"
+    priority: P0
+    statement: "Edit Panels never Follow, and re-opening a Record already being edited focuses the existing Panel instead of duplicating it"
+    rationale: "Losing unsaved edits to a moving selection — or to a twin Panel — is made structurally impossible"
+    jobs: [JOB-03, JOB-05]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-039
+    legacy_id: CAP-505
+    group: "Epic E5 — Workspace Shell"
+    priority: P0
+    statement: "A Deep Link addresses one primary Panel — optionally carrying its typed Query — under the application's own declared URL scheme, and opens a fresh Workspace; personal layout is never encoded in a shared link"
+    rationale: "Shareable addressing without leaking anyone's Workspace; scheme naming belongs to the Adopter's brand, not the framework"
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-040
+    legacy_id: CAP-506
+    group: "Epic E5 — Workspace Shell"
+    priority: P1
+    statement: Deep Links are invokable from outside the application via operating-system link handling for the declared scheme
+    rationale: "Completes the addressing story; polish, not critical path"
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-041
+    legacy_id: CAP-507
+    group: "Epic E5 — Workspace Shell"
+    priority: P1
+    statement: A declaration-driven navigation sidebar (Resources grouped by Adopter-declared sections) plus panel breadcrumbs orient the Operator across large Resource counts
+    rationale: "Flat sidebars collapse at envelope scale; grouping derives from owned declarations, not hidden config"
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-042
+    legacy_id: CAP-508
+    group: "Epic E5 — Workspace Shell"
+    priority: P1
+    statement: "A global command palette (keyboard-first) jumps to any Resource, Record, or action"
+    rationale: "The desktop-native answer to scale; doubles as the power-user discoverability surface aligned with NFC-50"
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-043
+    legacy_id: CAP-509
+    group: "Epic E5 — Workspace Shell"
+    priority: P1
+    statement: "Light and dark appearance follow the operating system's setting, built on substrate theme tokens, with Adopter-declared accent color"
+    rationale: "Table-stakes desktop polish; deep custom theming deliberately deferred until adopter feedback exists"
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-044
+    legacy_id: CAP-601
+    group: "Epic E6 — Backend Integration"
+    priority: P0
+    statement: "All Backend communication passes through pluggable Provider contracts whose baseline assumes only elementary read and write operations, in singular and bulk forms"
+    rationale: "Backend sovereignty: the core must be correct against an uncooperative Backend"
+    jobs: [JOB-01, JOB-04]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-045
+    legacy_id: CAP-602
+    group: "Epic E6 — Backend Integration"
+    priority: P0
+    statement: "Backend cooperation features — realtime change feeds, cursor paging, conditional updates, counting — are declared, opt-in Capabilities; their absence never degrades correctness, only richness"
+    rationale: "Cooperation is rewarded, never required"
+    jobs: [JOB-04]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-046
+    legacy_id: CAP-603
+    group: "Epic E6 — Backend Integration"
+    priority: P0
+    statement: A public Conformance Suite validates any Provider implementation against the contract
+    rationale: Keeps first-party Providers unprivileged and makes third-party Providers provable
+    jobs: [JOB-04]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-047
+    legacy_id: CAP-604
+    group: "Epic E6 — Backend Integration"
+    priority: P0
+    statement: "At least one verified Provider against a real, publicly reachable Backend ships with the first release"
+    rationale: "The demo must run against reality, not only mocks"
+    jobs: [JOB-01, JOB-04]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-048
+    legacy_id: CAP-607
+    group: "Epic E6 — Backend Integration"
+    priority: P0
+    statement: "Each Resource binds to one of several declared Providers at build time (default binding covers single-Backend apps), each Provider bringing its own namespaced Schema Snapshot"
+    rationale: "Real administration spans systems — internal database plus third-party APIs — and the seam is far cheaper to reserve now than to retrofit after the Registry assumes a singleton"
+    jobs: [JOB-01, JOB-04]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-049
+    legacy_id: CAP-608
+    group: "Epic E6 — Backend Integration"
+    priority: P0
+    statement: "File and Image fields store binary objects through a configurable Object Store addressed by its own contract (first-party implementation against the dominant de-facto object-storage standard); applications without a configured Object Store degrade those fields to reference-as-text inputs, never break"
+    rationale: "Binary content is infrastructure beside, not inside, the data Provider; upload ordering and cleanup semantics are defined so committed Records never carry dangling references"
+    jobs: [JOB-01, JOB-04]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-050
+    legacy_id: CAP-605
+    group: "Epic E6 — Backend Integration"
+    priority: P1
+    statement: "Where the Backend offers a realtime change feed, open Panels stay fresh without manual refresh and recover safely after connection loss"
+    rationale: "Freshness as a Capability; reconnection must not lie about missed changes"
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-051
+    legacy_id: CAP-606
+    group: "Epic E6 — Backend Integration"
+    priority: P1
+    statement: "Collections reachable only through sequential paging remain fully browsable, with totals treated as optional"
+    rationale: "Sovereignty applied to pagination physics; sequential Backends are first-class, just different"
+    jobs: [JOB-03, JOB-04]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-052
+    legacy_id: CAP-701
+    group: "Epic E7 — Identity & Access"
+    priority: P0
+    statement: Applications run fully featured with no authentication configured
+    rationale: Private-network and air-gapped deployments are first-class citizens
+    jobs: [JOB-04]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-053
+    legacy_id: CAP-702
+    group: "Epic E7 — Identity & Access"
+    priority: P1
+    statement: "A first-class session kit: declaration-derived login View, sign-out, identity display in shell chrome, credentials held in platform secure storage, and mid-session expiry routed as an interruption that preserves Operator work"
+    rationale: "Session death must be an interruption, not a data loss — promised since v0.1.0, now given concrete UX and storage mechanics"
+    jobs: [JOB-04, JOB-05]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-054
+    legacy_id: CAP-703
+    group: "Epic E7 — Identity & Access"
+    priority: P1
+    statement: "A minimal declarative permission vocabulary (per-Resource CRUD booleans, per-Field read/write masks) carried in advisory hints drives uniform hide/disable affordances; permission-aware UI is structurally distinct from authorization, and a Backend denial visibly corrects an over-permissive affordance"
+    rationale: "Uniform behavior across Providers, scaffoldable and introspectable — while enforcement truth stays exclusively with the Backend"
+    jobs: [JOB-03, JOB-04]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-055
+    legacy_id: CAP-801
+    group: "Epic E8 — Collaboration Awareness"
+    priority: P2
+    statement: "Transient collaboration signals (presence, notifications, broadcasts) can surface in Views but are never persisted into authoritative data"
+    rationale: Ambient awareness without polluting the source of truth
+    jobs: [JOB-03]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-056
+    legacy_id: CAP-901
+    group: "Epic E9 — Actions & Extensibility"
+    priority: P1
+    statement: "Operators select multiple Records and apply bulk actions, with selection surviving list refreshes; bulk operations ride contract-level bulk methods whose Providers loop internally when the Backend offers none"
+    rationale: "Bulk correction is a staple admin workflow; the data layer must not make it N network calls disguised as one action"
+    jobs: [JOB-03, JOB-05]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-057
+    legacy_id: CAP-902
+    group: "Epic E9 — Actions & Extensibility"
+    priority: P1
+    statement: Adopters declare custom Resource-level actions with confirmation and input-collection flows
+    rationale: Every real admin has verbs beyond CRUD
+    jobs: [JOB-01]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-058
+    legacy_id: CAP-903
+    group: "Epic E9 — Actions & Extensibility"
+    priority: P1
+    statement: Adopters override any single input widget or Projection entry without leaving the declaration model
+    rationale: "Contained escape hatch: divergence is one explicit block, not a fork"
+    jobs: [JOB-01]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-059
+    legacy_id: CAP-1001
+    group: "Epic E10 — Adoption & Showcase"
+    priority: P0
+    statement: A public showcase application demonstrates every P0 capability against the verified Backend(s)
+    rationale: "For an open-source, experience-led product, the demo *is* the argument"
+    jobs: [JOB-01]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-060
+    legacy_id: CAP-1002
+    group: "Epic E10 — Adoption & Showcase"
+    priority: P0
+    statement: "An Adopter reaches a working admin over their own Schema Source, from fresh install, in under 30 minutes by following the getting-started path"
+    rationale: "Time-to-first-success is the adoption funnel's only gate that matters"
+    jobs: [JOB-01]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-061
+    legacy_id: CAP-1003
+    group: "Epic E10 — Adoption & Showcase"
+    priority: P1
+    statement: A Contributor can author a new Provider and prove it correct using only public documentation and the Conformance Suite
+    rationale: Ecosystem growth without core-team bottleneck
+    jobs: [JOB-04]
+    certainty: assumed
+    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."

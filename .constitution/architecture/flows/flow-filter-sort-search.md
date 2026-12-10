@@ -1,3 +1,11 @@
+---
+job: JOB-03
+capabilities: [CAP-007, CAP-008, CAP-012, CAP-014]
+boundaries: [BND-06, BND-08, BND-12]
+view: sequence
+certainty: assumed
+assumption: "Migrated from markdown; not yet exercised by an integration test. Job is JOB-03 because typed filters, sort, and search are how an operator browses. CAP-014 (legacy CAP-209) is restored from the mapping's CAP-207/209 slash form, which the matcher split."
+---
 # Flow: Typed Filters, Sort & Search
 
 **Mapping:** CAP-202 (typed Filters/sort, invalid Fields inexpressible, multi-column ordering expressible), CAP-203 (free-text Search where the Backend supports it; labeled client-side fallback where it does not). Column show/hide masks and prev/next navigation (CAP-207/209) operate over these same query entries without changing their identity.
