@@ -3,7 +3,7 @@ id: ADR-0003
 status: accepted
 date: 2026-07-09
 certainty: assumed
-assumption: "Accepted in the 2026-07-09 Stage 3 session. The 2026-08-21 annotation defers the HttpClient source verdict (registry gpui_http_client versus zed-main http_client) to the substrate re-pin ticket. No 2026-07-09 interview file is in reports/."
+assumption: "Accepted in the 2026-07-09 Stage 3 session. No 2026-07-09 interview file is in reports/. The 2026-08-21 annotation deferred the HttpClient source verdict to the substrate re-pin ticket; GA-P001 delivered it on 2026-12-10 (see the verdict annotation)."
 ---
 # ADR-003: Provider Contract as `async fn` in Trait + Injected `HttpClient`
 
@@ -20,6 +20,8 @@ R1's contract could return the substrate's `Task` type (coupling every Provider 
 - We ship a thin **reqwest-backed `HttpClient` adapter** (`reqwest 0.13`) running on a dedicated tokio-runtime thread — the upstream pattern — inside `gpui-admin-core::provider`.
 
 > **Annotation (2026-08-21 realign, ADR-011):** with the substrate family tracked at frozen git revs, the correct source for the injected `HttpClient` trait (registry mirror `gpui_http_client` vs zed-main's `http_client`/`reqwest_client`) is re-verified during the substrate re-pin ticket; any source migration amends this ADR and the conformance suite together (RSK-07).
+
+> **Verdict (2026-12-10, GA-P001, ADR-011 revision):** the trait source is `gpui-pre-http-client =0.3.16`, zed-main's `http_client` republished for the `gpui-pre 0.3.16` snapshot the frozen substrate uses, with `FakeHttpClient` behind its `test-support` feature. It is consumed under the workspace key `gpui_http_client`, so `gpui_http_client::HttpClient` in the Provider contract and the conformance crate's dependency are unchanged and no contract amendment is needed. The registry `gpui_http_client` crate belongs to official standalone GPUI and does not interoperate with this snapshot. The in-house reqwest adapter decision stands.
 
 ## Consequences
 
