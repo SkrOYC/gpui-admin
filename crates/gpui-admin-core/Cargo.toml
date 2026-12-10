@@ -12,6 +12,9 @@ authors.workspace = true
 gpui.workspace = true
 gpui_http_client.workspace = true
 reqwest.workspace = true
+tokio.workspace = true
+futures.workspace = true
+anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -22,7 +25,6 @@ rust_decimal.workspace = true
 
 [dev-dependencies]
 insta.workspace = true
-anyhow.workspace = true
 
 [lints]
 workspace = true
