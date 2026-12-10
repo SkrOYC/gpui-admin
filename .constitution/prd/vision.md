@@ -2,7 +2,7 @@
 
 ## 0. Version
 
-**v0.2.2** — see [`changelog.yaml`](./changelog.yaml).
+**v0.3.0** — see [`changelog.yaml`](./changelog.yaml).
 
 ## Executive Summary
 
@@ -10,7 +10,7 @@
 
 Data-driven products need administration interfaces — the screens where staff browse, correct, and operate the business's records. Today those interfaces are either hand-built (weeks of repetitive effort) or produced by web-based admin frameworks that inherit the browser's ceilings: one view at a time, page-shaped navigation, runtime configuration errors discovered by users, and sluggishness on large collections.
 
-**The identity of this product is the experience it produces: an admin that feels like professional desktop software, not a web page.** Multi-panel workspaces — split, tabbed, and floating — with live master-detail browsing, instant startup, and fluid interaction over collections of millions of records. The workspace an operator arranges today is the workspace that greets them tomorrow.
+**The identity of this product is the experience it produces: an admin that feels like professional desktop software, not a web page.** Multi-panel workspaces — split, tabbed, and docked — with live master-detail browsing, instant startup, and fluid interaction over collections of millions of records. The workspace an operator arranges today is the workspace that greets them tomorrow.
 
 **Governing principle — a library, not a product:** every configurable behavior belongs to the Adopter-developer, expressed through declarations and code. The framework never hides decisions behind end-user settings or implicit defaults; inferred defaults are materialized as owned, editable declarations.
 
@@ -41,7 +41,7 @@ Developed and distributed as open source from the first release.
 
 - **Language/substrate:** Rust; GPUI (Zed's UI framework) with the `gpui-component` widget library. Pin exact published versions; upgrade deliberately.
 - **Schema Source frontends (v1):** relational-database catalog introspection (PostgreSQL) *and* API-description introspection (OpenAPI), both emitting one neutral snapshot format.
-- **First verified Provider:** Supabase/PostgREST, kept strictly behind the neutral Provider contract with a public conformance suite.
-- **Licensing/packaging:** `MIT` (updated 2026-07-10; supersedes the earlier `MIT OR Apache-2.0` hint); crates.io family `gpui-admin`, `gpui-admin-core`, `gpui-admin-macros`, `gpui-admin-cli`, `gpui-admin-ui`, `gpui-admin-conformance`, `gpui-admin-provider-supabase` (first four verified unclaimed 2026-07-09; remaining three checked at reservation time — the reservation ticket stops on any collision).
+- **First-party Providers (ruling 2026-12-10, `reports/2026-12-10-interview-tasks.md` R8):** first-party Providers target protocols, not vendors. The first is a direct PostgreSQL (wire-protocol) Provider, which reaches any PostgreSQL host, Supabase included; it replaces the earlier, never-ruled hint of Supabase/PostgREST. A PostgREST-class HTTP Provider for Backend Owners who expose only an API comes later or from the community. Every Provider stays strictly behind the neutral Provider contract and its public conformance suite.
+- **Licensing/packaging:** `MIT` (updated 2026-07-10; supersedes the earlier `MIT OR Apache-2.0` hint); crates.io family `gpui-admin`, `gpui-admin-core`, `gpui-admin-macros`, `gpui-admin-cli`, `gpui-admin-ui`, `gpui-admin-conformance`, and the first-party Provider crate, whose name follows the protocol it speaks (Stage 3 renames the `gpui-admin-provider-supabase` placeholder) (first four verified unclaimed 2026-07-09; remaining three checked at reservation time — the reservation ticket stops on any collision).
 - **Pre-constitution design exploration:** an architecture draft (v4, session artifact) with a source-verified substrate record exists and should seed Stage 2; its technology decisions bind nothing at this layer.
 - **Object storage & export seams (rulings 2026-08-21):** the dominant de-facto object-storage API (S3) is the committed first-party Object Store target; the log/export extensibility seam is the substrate ecosystem's structured-tracing subscriber mechanism.

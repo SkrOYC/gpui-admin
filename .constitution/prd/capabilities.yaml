@@ -6,8 +6,13 @@ capabilities:
     statement: "Capture the structure of an external Schema Source into a versioned, human-reviewable Schema Snapshot, entirely offline, with type fidelity sufficient for honest presentation (exact-numeric scalars, distinct temporal kinds, nullability) and structural pattern recognition (Junction candidates, self-referencing Relations)"
     rationale: "Schema truth must be visible, diffable in review, usable air-gapped, and rich enough that downstream rendering never guesses what the source actually declares"
     jobs: [JOB-01, JOB-02]
-    certainty: assumed
-    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: crates/gpui-admin-cli/src/snapshot/emit.rs
+      version: 92e89607929549f7cba41444fdbb6493adabb001
+      date: 2026-12-10
+      note: "cargo test --locked -p gpui-admin-cli at 92e8960: 57 unit tests pass, including the full-fixture and weak-truth Snapshot emit goldens. The Snapshot carries exact-numeric, temporal, and nullability kinds and the JUNCTIONS and self-reference markers (snapshot/model.rs is_self_ref, junction_sides); capture runs from a local catalog or description with no other network contact."
   - id: CAP-002
     legacy_id: CAP-102
     group: "Epic E1 — Schema-to-Admin Toolchain"
@@ -15,8 +20,13 @@ capabilities:
     statement: "Support two distinct classes of Schema Source — database catalogs and machine-readable API descriptions — producing identical Snapshot semantics"
     rationale: "Two real source classes force the Snapshot to stay neutral; the toolchain must not privilege one Backend shape"
     jobs: [JOB-01]
-    certainty: assumed
-    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: crates/gpui-admin-cli/tests/equivalence.rs
+      version: 92e89607929549f7cba41444fdbb6493adabb001
+      date: 2026-12-10
+      note: "cargo test --locked -p gpui-admin-cli at 92e8960 with the showcase stack running: both equivalence tests pass without skipping, proving the database-catalog and API-description captures of one Backend produce the same Snapshot apart from Weak-Truth Markers."
   - id: CAP-003
     legacy_id: CAP-103
     group: "Epic E1 — Schema-to-Admin Toolchain"
@@ -24,8 +34,13 @@ capabilities:
     statement: "Generate a one-time, Adopter-owned Scaffold per Resource, with inferred defaults (labels, input kinds, requiredness, declarative validation rules derivable from truth, Relations including Many-to-Many convenience declarations over detected Junctions, Projections) written out as explicit, editable declarations"
     rationale: "Infer-then-own: aggressive inference with zero hidden magic; the Adopter reviews and owns every default"
     jobs: [JOB-01]
-    certainty: assumed
-    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: crates/gpui-admin-cli/tests/scaffold_compiles.rs
+      version: 92e89607929549f7cba41444fdbb6493adabb001
+      date: 2026-12-10
+      note: "cargo test --locked -p gpui-admin-cli at 92e8960: the scaffold unit tests and scaffold_compiles pass; the generated per-Resource declarations, including Relation and Many-to-Many convenience declarations, compile as Adopter-owned source."
   - id: CAP-004
     legacy_id: CAP-104
     group: "Epic E1 — Schema-to-Admin Toolchain"
@@ -33,8 +48,13 @@ capabilities:
     statement: "Fail the build when owned declarations contradict a regenerated Schema Snapshot, with the failure pointing at the exact stale declaration"
     rationale: "Drift surfaces before it ships, at the desk of the person who can fix it"
     jobs: [JOB-02]
-    certainty: assumed
-    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: crates/gpui-admin-macros/tests/ui.rs
+      version: 92e89607929549f7cba41444fdbb6493adabb001
+      date: 2026-12-10
+      note: "cargo test --locked -p gpui-admin-macros at 92e8960: 6 compile-fail cases pass (removed field, vanished Projection field, nullability contradiction, Relation target gone, and others), each failing the build with a span on the stale declaration; the offline check command (crates/gpui-admin-cli/src/cmd/check.rs) reports the same drift."
   - id: CAP-005
     legacy_id: CAP-105
     group: "Epic E1 — Schema-to-Admin Toolchain"
@@ -276,8 +296,13 @@ capabilities:
     statement: "A Relation referencing an unknown Resource cannot make it into a running application (verified at build or startup, with a clear message)"
     rationale: Correctness pillar applied to the cross-Resource graph
     jobs: [JOB-02]
-    certainty: assumed
-    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: crates/gpui-admin-core/src/registry/assert.rs
+      version: 92e89607929549f7cba41444fdbb6493adabb001
+      date: 2026-12-10
+      note: "cargo test --locked -p gpui-admin-core -p gpui-admin-macros at 92e8960: boot assertions reject a Relation to an unregistered Resource with a message naming it, and the relation_target_gone compile-fail case stops it at build time."
   - id: CAP-032
     legacy_id: CAP-403
     group: "Epic E4 — Relations"
@@ -309,11 +334,15 @@ capabilities:
     legacy_id: CAP-501
     group: "Epic E5 — Workspace Shell"
     priority: P0
-    statement: "Operators arrange Panels by splitting, tabbing, and floating them within one Workspace"
-    rationale: The multi-panel desktop experience is the product identity
+    statement: "Operators arrange Panels within one Workspace by splitting them, grouping them into tabs, docking them to the Workspace's edges, and temporarily maximizing one Panel"
+    rationale: "The multi-panel desktop experience is the product identity. Free-floating Panels are a separate P2 capability (CAP-062)"
     jobs: [JOB-03]
-    certainty: assumed
-    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+    certainty: settled
+    evidence:
+      kind: ruling
+      ref: reports/2026-12-10-interview-tasks.md
+      date: 2026-12-10
+      note: "Ruling R20: P0 arrangement is split, tabs, edge docks, and maximize; floating moves to P2 because the UI foundation offers no free-floating Panels (grounding G1)."
   - id: CAP-036
     legacy_id: CAP-502
     group: "Epic E5 — Workspace Shell"
@@ -321,8 +350,13 @@ capabilities:
     statement: "Workspace layout persists locally and restores intact on relaunch; unresolvable Panels restore as inert placeholders identifying what they referenced"
     rationale: "Work is resumed, not restarted; restoration never crashes or drops the arrangement"
     jobs: [JOB-03]
-    certainty: assumed
-    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: crates/gpui-admin-ui/src/state_store.rs
+      version: 92e89607929549f7cba41444fdbb6493adabb001
+      date: 2026-12-10
+      note: "cargo test --locked -p gpui-admin-ui at 92e8960: atomic layout save, versioned load, and inert-placeholder restore of unknown Panels pass (state_store.rs, shell/panel.rs). Live on Linux at the windowing fix (bef0ad1, Wayland and X11): the relaunched tracer logs dock_mounted restored_from_disk=true."
   - id: CAP-037
     legacy_id: CAP-503
     group: "Epic E5 — Workspace Shell"
@@ -362,12 +396,16 @@ capabilities:
   - id: CAP-041
     legacy_id: CAP-507
     group: "Epic E5 — Workspace Shell"
-    priority: P1
-    statement: A declaration-driven navigation sidebar (Resources grouped by Adopter-declared sections) plus panel breadcrumbs orient the Operator across large Resource counts
-    rationale: "Flat sidebars collapse at envelope scale; grouping derives from owned declarations, not hidden config"
-    jobs: [JOB-03]
-    certainty: assumed
-    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+    priority: P0
+    statement: "A declaration-driven navigation sidebar lists the application's Resources, grouped by Adopter-declared sections, and opens a Resource's List from its entry"
+    rationale: "Without it a P0 Operator has no declared way to open a List. Flat sidebars collapse at envelope scale; grouping derives from owned declarations, not hidden config. Panel breadcrumbs are the separate P1 capability CAP-063"
+    jobs: [JOB-01, JOB-03]
+    certainty: settled
+    evidence:
+      kind: ruling
+      ref: reports/2026-12-10-interview-tasks.md
+      date: 2026-12-10
+      note: "Ruling R10: the sidebar half of the former CAP-041 is promoted to P0; breadcrumbs stay P1 as CAP-063."
   - id: CAP-042
     legacy_id: CAP-508
     group: "Epic E5 — Workspace Shell"
@@ -393,8 +431,13 @@ capabilities:
     statement: "All Backend communication passes through pluggable Provider contracts whose baseline assumes only elementary read and write operations, in singular and bulk forms"
     rationale: "Backend sovereignty: the core must be correct against an uncooperative Backend"
     jobs: [JOB-01, JOB-04]
-    certainty: assumed
-    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: crates/gpui-admin-core/src/provider/traits.rs
+      version: 92e89607929549f7cba41444fdbb6493adabb001
+      date: 2026-12-10
+      note: "cargo test --locked -p gpui-admin-conformance -p gpui-admin-core at 92e8960: the Conformance Suite drives the singular and bulk read and write contract through MockProvider with every optional Capability off (16 conformance tests, 87 core tests)."
   - id: CAP-045
     legacy_id: CAP-602
     group: "Epic E6 — Backend Integration"
@@ -402,8 +445,13 @@ capabilities:
     statement: "Backend cooperation features — realtime change feeds, cursor paging, conditional updates, counting — are declared, opt-in Capabilities; their absence never degrades correctness, only richness"
     rationale: "Cooperation is rewarded, never required"
     jobs: [JOB-04]
-    certainty: assumed
-    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: crates/gpui-admin-core/src/provider/capabilities.rs
+      version: 92e89607929549f7cba41444fdbb6493adabb001
+      date: 2026-12-10
+      note: "cargo test --locked -p gpui-admin-conformance at 92e8960: mock_passes_conformance_in_every_toggle_combination (crates/gpui-admin-conformance/src/tests.rs) passes the whole contract in every on/off combination of the optional Capabilities; an obligation for an undeclared Capability reports Skipped, never Failed (suite.rs Outcome::Skipped)."
   - id: CAP-046
     legacy_id: CAP-603
     group: "Epic E6 — Backend Integration"
@@ -417,11 +465,15 @@ capabilities:
     legacy_id: CAP-604
     group: "Epic E6 — Backend Integration"
     priority: P0
-    statement: "At least one verified Provider against a real, publicly reachable Backend ships with the first release"
-    rationale: "The demo must run against reality, not only mocks"
+    statement: "At least one first-party Provider, verified by the Conformance Suite against a real Backend, ships with the first release. The verification runs reproducibly against a locally started Backend, and before release also against a publicly reachable hosted Backend of the same class"
+    rationale: "The demo must run against reality, not only mocks. Reproducible local verification keeps contribution checks free of credentials; the hosted run proves the claim against a Backend nobody in the project controls"
     jobs: [JOB-01, JOB-04]
-    certainty: assumed
-    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+    certainty: settled
+    evidence:
+      kind: ruling
+      ref: reports/2026-12-10-interview-tasks.md
+      date: 2026-12-10
+      note: "Rulings R3, R7b, and R8: the first-party Provider speaks to relational databases directly; the local run gates demo-complete, and the hosted run is deferred with the first release."
   - id: CAP-048
     legacy_id: CAP-607
     group: "Epic E6 — Backend Integration"
@@ -534,11 +586,15 @@ capabilities:
     legacy_id: CAP-1002
     group: "Epic E10 — Adoption & Showcase"
     priority: P0
-    statement: "An Adopter reaches a working admin over their own Schema Source, from fresh install, in under 30 minutes by following the getting-started path"
-    rationale: "Time-to-first-success is the adoption funnel's only gate that matters"
+    statement: "An Adopter whose data lives in a Backend a first-party Provider supports reaches a working admin over their own Schema Source, from fresh install, in under 30 minutes by following the getting-started path"
+    rationale: "Time-to-first-success is the adoption funnel's only gate that matters. The proof is a walkthrough that follows the getting-started path verbatim from a clean environment"
     jobs: [JOB-01]
-    certainty: assumed
-    assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+    certainty: settled
+    evidence:
+      kind: ruling
+      ref: reports/2026-12-10-interview-tasks.md
+      date: 2026-12-10
+      note: "Rulings R8, R12, and R13: the path covers relational-database Backends reached by the first-party Provider; the 30-minute claim is proven by a scripted walkthrough of the documentation, without a separate human timed run."
   - id: CAP-061
     legacy_id: CAP-1003
     group: "Epic E10 — Adoption & Showcase"
@@ -548,3 +604,39 @@ capabilities:
     jobs: [JOB-04]
     certainty: assumed
     assumption: "Requirement migrated from capabilities.md (interviews 2026-07-09 and 2026-08-21). Jobs are the interim mapping of that text onto the five vision JTBDs. Priority legend conserved from the source: P0 is the demo-complete critical path, P1 the next phase, P2 optional. Delivery is not yet confirmed against shipped code."
+  - id: CAP-062
+    group: "Epic E5 — Workspace Shell"
+    priority: P2
+    statement: "Operators float a Panel freely inside the Workspace, outside the split, tab, and edge-dock arrangement, and the floating position persists and restores with the layout"
+    rationale: "Completes the original multi-panel vision. Deferred because the UI foundation the product builds on offers no free-floating Panels; revisit when it does, rather than maintaining a parallel layout engine"
+    jobs: [JOB-03]
+    certainty: settled
+    evidence:
+      kind: ruling
+      ref: reports/2026-12-10-interview-tasks.md
+      date: 2026-12-10
+      note: "Ruling R20, split from the former CAP-035 statement."
+  - id: CAP-063
+    group: "Epic E5 — Workspace Shell"
+    priority: P1
+    statement: "Panel breadcrumbs show the path by which the Operator reached the focused Panel's Record or List and navigate back along it"
+    rationale: "Orientation across deep master-detail chains at envelope scale; split from the former CAP-041, whose sidebar half became P0"
+    jobs: [JOB-03]
+    certainty: settled
+    evidence:
+      kind: ruling
+      ref: reports/2026-12-10-interview-tasks.md
+      date: 2026-12-10
+      note: "Ruling R10."
+  - id: CAP-064
+    group: "Epic E6 — Backend Integration"
+    priority: P0
+    statement: "While a Backend is unreachable or degraded, the Workspace shows a persistent Connectivity State indicator for that Backend; open Lists keep showing their loaded Records, visibly marked stale, and Pending Changes stay honestly pending or failed rather than appearing confirmed"
+    rationale: "When everything fails at once, one coherent signal beats a scatter of per-Panel errors, and stale data must never pass for fresh. Automatic reconvergence after reconnection remains the P1 freshness capability CAP-050"
+    jobs: [JOB-03, JOB-05]
+    certainty: settled
+    evidence:
+      kind: ruling
+      ref: reports/2026-12-10-interview-tasks.md
+      date: 2026-12-10
+      note: "Ruling R11."

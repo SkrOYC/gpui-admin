@@ -54,7 +54,7 @@ terms:
     definition: The persistent arrangement of Panels an Operator composes
     do_not_use: []
   - term: Panel
-    definition: "One dockable unit (split, tabbed, or floating) hosting a View"
+    definition: "One dockable unit (split, tabbed, or docked to a Workspace edge) hosting a View"
     do_not_use: [pane]
   - term: Follow
     definition: "Live master-detail linkage in which a detail Panel tracks a List Panel's selection. Browsing-only"
@@ -97,3 +97,7 @@ terms:
     definition: "A per-Field mark in a Schema Snapshot recording that the Schema Source understated one aspect (nullability, uniqueness, a Relation, or a kind), so the captured reading is the safer inference rather than declared truth"
     do_not_use: ["inferred flag"]
     since: v0.2.3
+  - term: Connectivity State
+    definition: "The Operator-visible condition of the link to one Backend: connected, degraded, or unreachable. It qualifies what the Operator sees as fresh, stale, pending, or failed"
+    do_not_use: ["online status"]
+    since: v0.3.0

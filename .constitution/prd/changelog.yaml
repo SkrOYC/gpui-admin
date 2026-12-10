@@ -1,4 +1,21 @@
 entries:
+  - version: v0.3.0
+    date: 2026-12-10
+    added:
+      - "CAP-062 (P2): free-floating Panels, split from CAP-035 and deferred until the UI foundation supports them (ruling R20)."
+      - "CAP-063 (P1): Panel breadcrumbs, split from the former CAP-041 (ruling R10)."
+      - "CAP-064 (P0): a persistent Connectivity State indicator per Backend, with loaded Records kept visible and marked stale and Pending Changes kept honest while a Backend is unreachable or degraded (ruling R11)."
+      - "Glossary: Connectivity State."
+    changed:
+      - "Evolution pass from the Stage 4 interview (reports/2026-12-10-interview-tasks.md)."
+      - "CAP-035 narrowed to splitting, tabbing, edge docking, and temporarily maximizing Panels (R20). The vision summary and the Panel glossary definition say docked instead of floating."
+      - "CAP-041 is now the P0 declaration-driven sidebar; it also serves JOB-01 (R10)."
+      - "CAP-047 restated: a first-party Provider verified by the Conformance Suite against a real Backend, reproducibly on a local Backend and before release against a publicly reachable hosted one (R3, R7b, R8)."
+      - "CAP-060 restated for Backends a first-party Provider supports, proven by a walkthrough of the getting-started path from a clean environment (R8, R12, R13)."
+      - "vision.md operator-preferences appendix: first-party Providers target protocols, not vendors; the first is a direct PostgreSQL Provider, replacing the never-ruled Supabase/PostgREST hint (R8). The crate list no longer names the Supabase placeholder."
+      - "Certainty: CAP-035, 041, 047, 060, 062, 063, and 064 settled by ruling; CAP-001, 002, 003, 004, 031, 036, 044, and 045 settled by repository evidence from test runs at 92e8960, with the showcase stack running so no live test skipped (R14)."
+    upstream: {}
+    by: stage
   - version: v0.2.3
     date: 2026-12-10
     added:
