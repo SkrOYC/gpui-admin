@@ -135,4 +135,53 @@ tickets:
         Then each declared top-level module is an empty module file and the crates compile
     flows: [flow-provider-contract-and-capabilities]
     certainty: assumed
-    status: planned
+    status: done
+    deviations:
+      - files:
+          - devenv.nix
+          - devenv.yaml
+          - devenv.lock
+        justification: "The refrozen substrate (gpui-pre 0.3.16) needs Rust 1.100.0, and stack.yaml requires devenv.nix to agree with rust-toolchain.toml and ci.yml, so the toolchain mirrors and the rust-overlay lock input moved with rust-toolchain.toml."
+      - files:
+          - examples/showcase/Cargo.toml
+        justification: "Besides the listed dependencies, showcase depends on gpui_platform (gpui-pre-platform 0.3.16): the pinned GPUI opens a real Application only through gpui_platform::application(), which the EPIC-C tracer window needs, and only this ticket edits manifests."
+      - files:
+          - .constitution/tech-spec/adrs/ADR-003-provider-async-fn-httpclient.md
+        justification: "The ticket description and acceptance require ADR-003 to carry the HttpClient verdict; the epic's tech_spec_patchable list omitted the file."
+closeout:
+  tickets_completed: [GA-P001]
+  tickets_deferred: []
+  points_completed: 5
+  spec_patches:
+    - path: tech-spec/adrs/ADR-011-substrate-rev-pinning.md
+      summary: "Revised: the family is frozen together, registry-sourced when a release carries the planned features, dual-location git only for unreleased members; current freeze is all-registry on gpui-pre 0.3.16 and gpui-component 0.13.0 with Rust 1.100.0."
+      commit: d113e0a
+    - path: tech-spec/stack.yaml
+      summary: "Substrate rows renamed to their lockfile packages and repinned (gpui-pre, gpui-pre-platform, gpui-pre-http-client, gpui-pre-macros 0.3.16; gpui-component, gpui-base 0.13.0); Rust 1.100.0; time and rust_decimal settled by Cargo.lock; CI lanes and compatibility policy updated."
+      commit: d113e0a
+    - path: tech-spec/adrs/ADR-003-provider-async-fn-httpclient.md
+      summary: "HttpClient source verdict: gpui-pre-http-client 0.3.16 under the gpui_http_client key; no contract change."
+      commit: d113e0a
+  changelog_entries:
+    - directory: tech-spec
+      type: changed
+      text: "ADR-011 revised (GA-P001): substrate family frozen together; all-registry freeze on gpui-pre 0.3.16 (gpui, gpui_platform, gpui_http_client keys) and gpui-component 0.13.0; Rust toolchain 1.95.0 -> 1.100.0."
+    - directory: tech-spec
+      type: changed
+      text: "ADR-003 carries the HttpClient verdict: gpui-pre-http-client 0.3.16 consumed as gpui_http_client; the Provider contract path is unchanged."
+    - directory: tech-spec
+      type: added
+      text: "CI rejects git dependencies without a 40-hex rev and runs the informational registry-resolution lane (ADR-011 publish-gate prerequisite)."
+  candidate_terms: []
+  routed_upstream:
+    - stage: architecture
+      item: "risks.md RSK-02 mitigation still says the substrate is git-tracked at frozen revs; align it with ADR-011's 2026-12-10 revision (family frozen together, registry releases where they carry the planned features)."
+    - stage: tech-spec
+      item: "guidelines.md still names Rust 1.95.0 (toolchain row, layout tree comment, devenv section) and describes substrate sourcing as git-frozen revs; align with rust-toolchain.toml 1.100.0 and ADR-011's revision."
+  follow_ups: []
+  code_decisions:
+    - summary: "Workspace cargo lint unused_dependencies is allowed, because only the dependency-baseline epic edits manifests and crates declare dependencies before their modules use them."
+      kind: convention
+      paths: [Cargo.toml]
+      commit: b11c681
+  settled: []
