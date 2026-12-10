@@ -1,0 +1,172 @@
+id: F
+name: Derivation and drift
+kind: product
+priority: 5
+capabilities: [CAP-004, CAP-031]
+depends_on: [M, C, D, R, E]
+scope:
+  paths:
+    - crates/gpui-admin-macros/src
+    - crates/gpui-admin-macros/src/drift.rs
+    - crates/gpui-admin-macros/tests/ui
+    - crates/gpui-admin-macros/tests/ui.rs
+    - crates/gpui-admin-core/src/derived.rs
+    - crates/gpui-admin-cli/src/cmd/check.rs
+    - ".constitution/spikes/SPK-GA-F006.md"
+    - crates/gpui-admin-core/src/registry/assert.rs
+    - crates/gpui-admin-core/src/registry/mod.rs
+    - examples/showcase/src/tracer/schema.rs
+    - examples/showcase/src/tracer/resource.rs
+  out_of_scope:
+    - Cargo.toml
+    - Cargo.lock
+    - ".github/workflows/ci.yml"
+    - crates/gpui-admin-core/src/lib.rs
+    - crates/gpui-admin-core/src/resource
+    - crates/gpui-admin-core/src/registry
+  tech_spec_patchable:
+    - tech-spec/adrs/ADR-001-committed-snapshot-module.md
+    - tech-spec/adrs/ADR-002-typed-builders-canonical.md
+    - tech-spec/contracts/resource_builder.meta.yaml
+estimated_diff_lines: 4250
+estimate_source: planned
+tickets:
+  - id: GA-F002
+    title: Derivation macros over committed Snapshots
+    type: Feature
+    effort: 8
+    depends_on: []
+    category: Feature-Evolution
+    scope:
+      in:
+        - crates/gpui-admin-macros/src
+        - crates/gpui-admin-core/src/derived.rs
+        - examples/showcase/src/tracer/schema.rs
+        - examples/showcase/src/tracer/resource.rs
+      out: [crates/gpui-admin-cli]
+    verification:
+      command: "cargo test -p gpui-admin-macros && cargo test -p gpui-admin-core derived::"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if derivation would read any file at expansion time; token-only operation is ADR-001's hermeticity guarantee."
+      - "STOP if the derived tracer resource behaves differently from the hand-written one in any Epic M suite (replica::minimal, mutation::minimal), Epic C test, or Epic D test; that divergence is the epic's failure signal."
+      - "STOP if a needed dependency is missing from the manifests P committed; route to a Stage 3 then Stage 4 pass, do not edit a manifest or Cargo.lock."
+    description: "The B4 engine: macros consuming committed Snapshot tokens to derive Resource/FieldIdent implementations, FieldSet widths, CreatePayload (server-owned exclusion), and registration glue — exactly the code Epic M wrote by hand. Format-marker check with the \"re-run introspect\" diagnostic. The tracer's hand-written derivation code is deleted and replaced; Epic M's replica::minimal and mutation::minimal suites and all Epic C and Epic D suites must pass unchanged. GA-P001 declared mod derived in core lib.rs and created empty derived.rs. This ticket fills that file so derived:: tests compile. It does not edit lib.rs, showcase lib.rs, a manifest, or Cargo.lock."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the tracer Snapshot module and its builder declaration
+        When the workspace builds with derivation replacing hand-written impls
+        Then every Epic M suite (replica::minimal, mutation::minimal) and every Epic C and Epic D test passes without modification
+        
+        Given a Snapshot with an incompatible format marker
+        When the build runs
+        Then it fails with the re-run-introspect diagnostic naming both versions
+    flows: [flow-adopter-onboarding, flow-drift-detection-at-build]
+    certainty: assumed
+    status: planned
+  - id: GA-F003
+    title: Drift build-failure diagnostics
+    type: Feature
+    effort: 3
+    depends_on: [GA-F002]
+    category: Correctness
+    scope:
+      in:
+        - crates/gpui-admin-macros/src/drift.rs
+        - crates/gpui-admin-macros/tests/ui
+        - crates/gpui-admin-macros/tests/ui.rs
+      out: [crates/gpui-admin-cli/src/cmd/check.rs]
+    verification:
+      command: cargo test -p gpui-admin-macros --test ui
+      expected: exit 0 (every fixture fails compilation with the expected pointed message)
+    stop_conditions:
+      - "STOP if any drift case produces a generic mismatch error; NFC-12 requires the exact stale declaration and location."
+    description: "The flow-drift-detection contract: each drift class (removed field referenced in config, nullability change contradicting required, relation target gone, projection over a vanished field) fails compilation with a span pointing at the stale declaration line. Compile-failure fixture tests lock the message quality. This ticket creates crates/gpui-admin-macros/tests/ui.rs, the integration target the verification command runs. crates/gpui-admin-macros/tests/ui holds the fixtures."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a Snapshot regenerated with a field made nullable
+        When a stale required(true) declaration builds
+        Then compilation fails with a span on that exact builder call
+        And the message names the field and both truths
+    flows: [flow-drift-detection-at-build]
+    certainty: assumed
+    status: planned
+  - id: GA-F005
+    title: Drift check command
+    type: Feature
+    effort: 2
+    depends_on: [GA-F003]
+    category: DX
+    scope:
+      in: [crates/gpui-admin-cli/src/cmd/check.rs]
+      out: [crates/gpui-admin-macros]
+    verification:
+      command: "cargo test -p gpui-admin-cli cmd::check"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if check's verdicts can disagree with the build's drift verdicts; one logic, two reporters."
+    description: "gpui-admin check: offline dry-run comparing Snapshot vs declarations, human and --format json output, exit 3 on drift with file:line per stale declaration — the CI-friendly face of GA-F003. GA-E002 declared mod check in cmd/mod.rs. This ticket fills cmd/check.rs so cmd::check tests compile. It does not edit cmd/mod.rs, main.rs, a manifest, or Cargo.lock."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a project with one stale declaration
+        When check runs with --format json
+        Then stdout carries a machine-readable drift list with file and line
+        And the exit code is 3
+    flows: [flow-drift-detection-at-build]
+    certainty: assumed
+    status: planned
+  - id: GA-F006
+    title: "Spike: incremental build budget at envelope scale"
+    type: Spike
+    effort: 2
+    depends_on: [GA-F002]
+    category: Perf
+    scope:
+      in: [".constitution/spikes/SPK-GA-F006.md"]
+      out: [crates]
+    verification:
+      command: test -s .constitution/spikes/SPK-GA-F006.md
+      expected: exit 0 (completed report at the designated path)
+    stop_conditions:
+      - "STOP after the report; derivation-boundary changes it recommends become new tickets, not spike edits."
+    description: "RSK-05 / NFC-10: generate a synthetic ~200-resource Snapshot + scaffold stress corpus; measure cold and incremental (one-declaration-change) build times; identify whether derivation boundaries keep the <30 s incremental budget and where regeneration fan-out occurs. Deliver the derivation-boundary recommendation and the CI trend-metric definition"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the completed spike report at .constitution/spikes/SPK-GA-F006.md
+        When it is reviewed
+        Then it contains cold and incremental timings at the 200-resource envelope
+        And a chosen option with downstream ticket impact listed
+    flows: [flow-adopter-onboarding]
+    certainty: assumed
+    status: planned
+    spike: SPK-GA-F006
+  - id: GA-F007
+    title: Boot assertion sweep for derived registrations
+    type: Feature
+    effort: 2
+    depends_on: [GA-F002]
+    category: Correctness
+    scope:
+      in:
+        - crates/gpui-admin-core/src/registry/assert.rs
+        - crates/gpui-admin-core/src/registry/mod.rs
+      out: ["Full Registry/shell wiring (Epic G, deferred)", crates/gpui-admin-core/src/registry]
+    verification:
+      command: "cargo test -p gpui-admin-core registry::assert"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if any assertion failure can surface later than startup; fail-fast is the contract (CAP-402; `.constitution/architecture/containers.md`, R4 startup completeness assertions)."
+    description: "The startup completeness sweep over derived registrations: every declared relation target registered, every panel kind string claimed exactly once, duplicate resource keys rejected — each failure a clear, named panic at launch, never a mid-session surprise. GA-P001 declared mod registry in core lib.rs and created empty registry/mod.rs. This ticket adds only the mod assert line in that file and creates assert.rs. It does not take the registry directory and does not implement deep links. It does not edit core lib.rs, a manifest, or Cargo.lock."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a registration set missing a declared relation target
+        When the boot assertion sweep runs
+        Then startup fails naming the source resource, the relation and the missing target
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned

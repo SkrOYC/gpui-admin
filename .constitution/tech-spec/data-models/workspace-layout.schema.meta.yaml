@@ -1,0 +1,11 @@
+artifact_path: crates/gpui-admin-ui/workspace-layout.schema.json
+surface: data-model
+flows:
+  - flow-mutation-lifecycle
+  - flow-windowed-browsing
+boundaries:
+  - BND-15
+companion: workspace-layout.md
+certainty: assumed
+assumption: "JSON Schema 2020-12 envelope for the local Workspace store (ADR-010). Surface stays data-model because this is durable local state, not an API payload. The companion holds migration and total-restoration rules. Not yet exercised by a schema check. The file in the ui crate is byte-identical to the spec copy. GA-C004's layout store reads it."
+settles_when: "A round-trip of a layout file validates against this schema, and an unknown format_version or panel_kind restores as a placeholder panel instead of failing."

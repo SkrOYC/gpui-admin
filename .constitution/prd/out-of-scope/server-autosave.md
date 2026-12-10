@@ -1,3 +1,7 @@
+---
+decision: deferred
+date: "2026-12-09"
+---
 # Out of Scope: Server-Dispatching Autosave
 
 ## Context

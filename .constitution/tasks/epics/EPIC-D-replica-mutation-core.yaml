@@ -1,0 +1,244 @@
+id: D
+name: "Replica & Mutation Core"
+kind: product
+priority: 4
+capabilities: [CAP-006, CAP-010, CAP-019, CAP-020, CAP-021, CAP-050, CAP-051]
+depends_on: [M]
+scope:
+  paths:
+    - crates/gpui-admin-core/src/replica/mod.rs
+    - crates/gpui-admin-core/src/replica/store.rs
+    - "crates/gpui-admin-core/src/replica/{entry.rs,range_set.rs}"
+    - crates/gpui-admin-core/src/replica/entry.rs
+    - crates/gpui-admin-core/src/replica/overlay.rs
+    - "crates/gpui-admin-core/src/mutation/{mod.rs,fifo.rs,settle.rs}"
+    - crates/gpui-admin-core/src/mutation/mod.rs
+    - crates/gpui-admin-core/src/replica/invalidation.rs
+    - crates/gpui-admin-core/src/replica/freshness.rs
+    - crates/gpui-admin-core/src/replica/feed.rs
+    - crates/gpui-admin-conformance/src/mock.rs
+    - crates/gpui-admin-core/tests/interleavings.rs
+  out_of_scope:
+    - ".github/workflows/ci.yml"
+    - Cargo.toml
+    - Cargo.lock
+    - examples/showcase
+    - crates/gpui-admin-core/src/lib.rs
+  tech_spec_patchable: [tech-spec/adrs/ADR-005-replica-lww-overlay.md]
+estimated_diff_lines: 6500
+estimate_source: planned
+tickets:
+  - id: GA-D001
+    title: Record store with immutable records and drift containment
+    type: Feature
+    effort: 2
+    depends_on: []
+    category: Correctness
+    scope:
+      in:
+        - crates/gpui-admin-core/src/replica/store.rs
+        - crates/gpui-admin-core/src/replica/mod.rs
+      out: [crates/gpui-admin-ui]
+    verification:
+      command: "cargo test -p gpui-admin-core replica::store"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if any consumer needs mutable access to a stored record; records are immutable by contract (ADR-005)."
+      - "STOP if a needed dependency is missing from the manifests P committed; route to a Stage 3 then Stage 4 pass, do not edit a manifest or Cargo.lock."
+    description: "Id → Result<Arc<Record>, DriftError>: installs are pointer swaps (LWW), deserialization failures stored as contained per-record faults (CAP-205), never propagated. GA-P001 declared mod replica and created empty replica/mod.rs. GA-M001 declares mod entry there. This ticket adds mod store so replica::store tests compile. It does not edit core lib.rs, a manifest, or Cargo.lock."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a store holding a record observed by two query snapshots
+        When a new version installs
+        Then both snapshots see the new Arc on next read without record cloning
+        
+        Given a feed payload that fails to conform to the Record shape
+        When it installs
+        Then the store holds a per-record fault and sibling records are unaffected
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-D002
+    title: "Query layer: windows, generations, memoized views"
+    type: Feature
+    effort: 5
+    depends_on: [GA-D001]
+    category: Correctness
+    scope:
+      in:
+        - "crates/gpui-admin-core/src/replica/{entry.rs,range_set.rs}"
+        - crates/gpui-admin-core/src/replica/entry.rs
+        - crates/gpui-admin-core/src/replica/mod.rs
+      out: [crates/gpui-admin-core/src/replica/overlay.rs]
+    verification:
+      command: "cargo test -p gpui-admin-core replica::entry"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if in-flight cancellation cannot ride task-drop semantics; that guarantee is load-bearing (resilience.md generation discipline)."
+    description: "Full QueryEntry: requested-vs-loaded RangeSet (in-flight dedup), generation counter (invalidation bumps + drops in-flight tasks; stale-generation responses discarded), total: Option, cursor continuation for sequential mode, memoized joined view rebuilt only on relevant change, per-frame notification coalescing (RSK-09). This ticket adds mod range_set in replica/mod.rs. GA-M001 already declared mod entry. It does not edit a manifest or Cargo.lock."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given an entry with a window fetch in flight
+        When the same range is demanded again
+        Then no duplicate fetch is issued
+        
+        Given an entry invalidated while a fetch is in flight
+        When the stale response arrives after new data installed
+        Then the stale response is discarded by generation check
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-D003
+    title: "Overlay lifecycle: staged, undo, FIFO, settlement"
+    type: Feature
+    effort: 5
+    depends_on: [GA-D002]
+    category: Correctness
+    scope:
+      in:
+        - crates/gpui-admin-core/src/replica/overlay.rs
+        - crates/gpui-admin-core/src/replica/mod.rs
+        - "crates/gpui-admin-core/src/mutation/{mod.rs,fifo.rs,settle.rs}"
+        - crates/gpui-admin-core/src/mutation/mod.rs
+      out: [crates/gpui-admin-ui/src/form]
+    verification:
+      command: "cargo test -p gpui-admin-core mutation::"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if rollback ever requires a compensating write; rollback is subtraction-only by contract (ADR-005)."
+    description: "Full three-state lifecycle over the tracer's minimal version: staged overlays with undo windows (revoke = never dispatched), per-record FIFO dispatch, sparse patch + previous at dispatch, settlement routing — confirm graduates (membership-affecting confirms mark queries stale), field-validation and failures roll back by overlay removal with preserved input surfaced through a feedback event type. Pending creates live in the provisional band structure with client-evaluated simple-predicate membership; failed creates stay in the band in error state. GA-M002 filled mutation/mod.rs. This ticket adds mod fifo and mod settle there, and mod overlay in replica/mod.rs, so mutation:: tests compile. It does not edit a manifest or Cargo.lock."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given two staged updates to the same record
+        When both undo windows elapse
+        Then dispatches occur strictly in order, the second awaiting the first's settlement
+        
+        Given a dispatched create rejected by the provider
+        When settlement processes
+        Then the overlay rolls back, the band entry enters error state
+        And the preserved payload is available for retry or discard
+    flows: [flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned
+  - id: GA-D004
+    title: Field-aware invalidation
+    type: Feature
+    effort: 3
+    depends_on: [GA-D002]
+    category: Perf
+    scope:
+      in:
+        - crates/gpui-admin-core/src/replica/invalidation.rs
+        - crates/gpui-admin-core/src/replica/mod.rs
+      out: [crates/gpui-admin-core/src/replica/freshness.rs]
+    verification:
+      command: "cargo test -p gpui-admin-core replica::invalidation"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if correctness ever depends on the fine-grained path; the coarse policy must remain a correct fallback (flow-windowed-browsing note)."
+    description: "Diff a changed record's fields (FieldSet AND) against each entry's filter/sort field-set: filter/sort touch or create/delete → mark stale + refetch (generation bump); display-only → in-place view patch, no refetch. Payloads without old-row data degrade to coarse per-resource invalidation. This ticket adds mod invalidation in replica/mod.rs so replica::invalidation tests compile."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a query filtered by status and a feed event changing only a display field
+        When invalidation runs
+        Then the view patches in place and no refetch is issued
+        
+        Given the same query and an event changing status
+        When invalidation runs
+        Then the entry is marked stale and refetches
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-D005
+    title: "Freshness, observation guards and eviction"
+    type: Feature
+    effort: 3
+    depends_on: [GA-D004]
+    category: Perf
+    scope:
+      in:
+        - crates/gpui-admin-core/src/replica/freshness.rs
+        - crates/gpui-admin-core/src/replica/mod.rs
+      out: [crates/gpui-admin-core/src/registry]
+    verification:
+      command: "cargo test -p gpui-admin-core replica::freshness"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if observation counting requires substrate observer introspection; guards are framework-owned bookkeeping by design (see `.constitution/architecture/containers.md`, R2 observation-guard note)."
+    description: "The 2×2 policy: fresh→serve; stale+observed→serve-then-background-refetch; stale+unobserved→evict on the low-frequency sweep. Observation via RAII guard objects (Drop decrements). Wall-clock fetched_at with revalidation on activation (suspend-safety). This ticket adds mod freshness in replica/mod.rs so replica::freshness tests compile."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a stale entry with one live observation guard
+        When it is read
+        Then the stale view serves immediately and one background refetch is issued
+        
+        Given a stale entry whose last guard dropped
+        When the eviction sweep runs
+        Then the entry is removed and the record store is untouched
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-D006
+    title: Change-feed reconciliation and reconnect staleness
+    type: Feature
+    effort: 3
+    depends_on: [GA-D004]
+    category: Correctness
+    scope:
+      in:
+        - crates/gpui-admin-core/src/replica/feed.rs
+        - crates/gpui-admin-core/src/replica/mod.rs
+        - crates/gpui-admin-conformance/src/mock.rs
+      out: [crates/gpui-admin-provider-supabase]
+    verification:
+      command: "cargo test -p gpui-admin-core replica::feed"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if any path assumes ordered or exactly-once delivery; the contract is at-least-once, unordered (resilience.md)."
+    description: "LWW installs of feed upserts/deletes routed through invalidation; duplicate and reordered delivery absorbed idempotently; feed interruption → global staleness pass over warm replicas (observed queries refetch) — same rule reused for unreachable→healthy recovery. This ticket adds mod feed in replica/mod.rs so replica::feed tests compile."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a feed delivering the same upsert twice and out of order with a delete
+        When reconciliation processes all events
+        Then the final store state is identical regardless of arrival order
+        
+        Given a feed disconnect and reconnect
+        When recovery runs
+        Then every warm replica's observed queries are marked stale and refetch
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-D007
+    title: Adversarial interleaving suite
+    type: Feature
+    effort: 5
+    depends_on: [GA-D003, GA-D005, GA-D006]
+    category: Correctness
+    scope:
+      in: [crates/gpui-admin-core/tests/interleavings.rs]
+      out: [src]
+    verification:
+      command: cargo test -p gpui-admin-core --test interleavings
+      expected: exit 0
+    stop_conditions:
+      - "STOP if an invariant violation reveals a contract gap rather than a bug; trigger a Stage 3 pass before patching around it."
+    description: "The RSK-01 named cases as deterministic tests with simulated time: settlement racing a feed event racing an invalidation; undo racing window-elapse; stale-generation response after refetch; feed echo landing post-confirm (must self-heal); eviction racing observation re-registration. Executable invariants: one-way truth, subtraction-only rollback, generation monotonicity, notification coalescing bounds. This ticket creates crates/gpui-admin-core/tests/interleavings.rs, the integration target the verification command runs."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given every named interleaving scenario
+        When the suite runs under the deterministic executor
+        Then all scenarios pass with invariants asserted
+        
+        Given the post-confirm stale-echo scenario
+        When the stale feed event lands after confirmation
+        Then the transient regression self-heals on the next event as documented
+    flows: [flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned

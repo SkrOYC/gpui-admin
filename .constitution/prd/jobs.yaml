@@ -1,0 +1,36 @@
+jobs:
+  - id: JOB-01
+    legacy_id: JTBD 1
+    actor: Adopter
+    statement: "Stand up an admin in hours. *When my product's data already lives in a backend, I want to generate a trustworthy administration interface from its schema in hours, not weeks, so my team can operate the business without me hand-building screens.*"
+    priority: P0
+    certainty: assumed
+    assumption: "Vision JTBD 1 is the Adopter's story: my product's data, generate an admin so my team can operate. The five JTBDs are co-equal identity jobs with no later-phase marker, so priority stays P0."
+  - id: JOB-02
+    legacy_id: JTBD 2
+    actor: Adopter
+    statement: "Make drift impossible to ship. *When my backend schema evolves, I want the admin to refuse to build until its declarations agree with the new truth, so a schema migration can never silently ship a broken screen.*"
+    priority: P0
+    certainty: assumed
+    assumption: "Vision JTBD 2 is the Adopter's build: my schema evolves, the admin must refuse to build. Co-equal identity job, so priority stays P0."
+  - id: JOB-03
+    legacy_id: JTBD 3
+    actor: Operator
+    statement: "Operate data at desktop grade. *When operators spend their day in the admin, I want multi-panel workflows, live master-detail, and fluid browsing of huge collections, so operating data feels like using a professional tool rather than clicking through pages.*"
+    priority: P0
+    certainty: assumed
+    assumption: "Vision JTBD 3 is the story the Operator finishes: multi-panel work, live master-detail, and fluid browsing match the Operator goals in actors.md. The Adopter sponsors that outcome and does not finish the job. Co-equal identity job, so priority stays P0."
+  - id: JOB-04
+    legacy_id: JTBD 4
+    actor: Adopter
+    statement: "Own the tool completely. *When my organization's rules restrict tooling (compliance, air-gap, vendor policy), I want an admin I can build, audit, and run entirely under my own control, so adoption never requires trusting a third party.*"
+    priority: P0
+    certainty: assumed
+    assumption: "Vision JTBD 4 matches the Adopter goal to build, audit, and run the admin under their own control. Co-equal identity job, so priority stays P0."
+  - id: JOB-05
+    legacy_id: JTBD 5
+    actor: Operator
+    statement: "Edit without fear. *When I correct records as an operator, I want my changes visible immediately, revocable for a moment, and never silently lost on failure, so I can work fast and stay confident.*"
+    priority: P0
+    certainty: assumed
+    assumption: "Vision JTBD 5 says 'as an operator' and matches the Operator goal to edit with immediate feedback, a brief chance to revoke, and no silent loss. Co-equal identity job, so priority stays P0."

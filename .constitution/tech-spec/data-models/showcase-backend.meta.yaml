@@ -1,0 +1,11 @@
+artifact_path: backends/showcase/init/showcase-backend.sql
+surface: data-model
+flows:
+  - flow-adopter-onboarding
+  - flow-provider-contract-and-capabilities
+boundaries:
+  - BND-01
+  - BND-05
+certainty: assumed
+assumption: "PostgreSQL 17 DDL for the showcase backend. It is the introspection fixture, the conformance dataset, and the demo seed (ADR-008). The file in the code tree is byte-identical to the spec copy. Not yet applied by compose. GA-E003 wires it through backends/showcase/init."
+settles_when: "showcase up applies this DDL and the data API serves the seeded resources (GA-E003)."

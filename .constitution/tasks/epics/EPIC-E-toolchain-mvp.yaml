@@ -1,0 +1,213 @@
+id: E
+name: Toolchain MVP
+kind: product
+priority: 2
+capabilities: [CAP-001, CAP-002]
+depends_on: [P]
+scope:
+  paths:
+    - "crates/gpui-admin-cli/src/snapshot/{model.rs,emit.rs}"
+    - crates/gpui-admin-cli/src/snapshot/emit.rs
+    - crates/gpui-admin-cli/src/main.rs
+    - crates/gpui-admin-cli/src/cmd
+    - backends/showcase/compose.yaml
+    - backends/showcase/init
+    - backends/showcase/init/showcase-backend.sql
+    - crates/gpui-admin-cli/src/cmd/showcase.rs
+    - ".github/workflows/ci.yml"
+    - crates/gpui-admin-cli/src/introspect/postgres
+    - crates/gpui-admin-cli/src/introspect/openapi
+    - crates/gpui-admin-cli/tests/equivalence.rs
+    - crates/gpui-admin-cli/tests/fixtures
+    - crates/gpui-admin-cli/src/snapshot/mod.rs
+    - crates/gpui-admin-cli/src/introspect/mod.rs
+  out_of_scope:
+    - Cargo.toml
+    - Cargo.lock
+    - rust-toolchain.toml
+    - crates/gpui-admin-cli/Cargo.toml
+  tech_spec_patchable:
+    - tech-spec/contracts/cli.meta.yaml
+    - tech-spec/adrs/ADR-007-standalone-cli-binary.md
+    - tech-spec/adrs/ADR-008-compose-showcase-backend.md
+    - tech-spec/data-models/schema-snapshot.meta.yaml
+    - tech-spec/data-models/showcase-backend.meta.yaml
+estimated_diff_lines: 5500
+estimate_source: planned
+tickets:
+  - id: GA-E001
+    title: Snapshot emitter
+    type: Feature
+    effort: 5
+    depends_on: []
+    category: Feature-Evolution
+    scope:
+      in:
+        - "crates/gpui-admin-cli/src/snapshot/{model.rs,emit.rs}"
+        - crates/gpui-admin-cli/src/snapshot/emit.rs
+        - crates/gpui-admin-cli/src/snapshot/mod.rs
+      out: [crates/gpui-admin-cli/src/introspect, Cargo.toml, Cargo.lock]
+    verification:
+      command: cargo insta test -p gpui-admin-cli snapshot
+      expected: exit 0 (golden outputs match)
+    stop_conditions:
+      - "STOP if emission needs source-dialect concepts in the neutral model; the model's neutrality is the CAP-102 guarantee."
+      - "STOP if a needed dependency is missing from the manifests P committed; route to a Stage 3 then Stage 4 pass, do not edit a manifest or Cargo.lock."
+    description: "The single emitter both frontends feed: neutral model (types incl. the format-2 scalar taxonomy — Decimal exact, temporal kinds naive/aware —, nullability, server-owned, unique, enums, relations with self_ref flags, Junction candidates) → generation banner (incl. binding namespace) + format marker + Record structs + field enums + metadata tables, formatted for human review. Golden-tested from hand-built model fixtures. The rust_decimal, uuid, and time pins are the baseline GA-P001 committed (rust_decimal 1.43.0, uuid 1.23.4, time 0.3.55). This ticket does not choose them and does not edit a manifest, Cargo.lock, or tech-spec/stack.yaml. GA-P001 declared mod snapshot in main.rs and created empty snapshot/mod.rs. This ticket adds mod model and mod emit there so the snapshot tests compile."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a neutral model fixture with nullable, server-owned and relation fields
+        When the emitter runs
+        Then the output matches the golden snapshot byte-for-byte
+        And carries the generation banner and format marker
+    flows: [flow-adopter-onboarding]
+    certainty: assumed
+    status: planned
+  - id: GA-E002
+    title: CLI skeleton and exit-code discipline
+    type: Feature
+    effort: 2
+    depends_on: []
+    category: DX
+    scope:
+      in: [crates/gpui-admin-cli/src/main.rs, crates/gpui-admin-cli/src/cmd]
+      out:
+        - "Frontend implementations (stubs return \"not yet implemented\" with exit 1)"
+    verification:
+      command: "cargo test -p gpui-admin-cli cli::tree"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if any flag or exit code diverges from `tech-spec/contracts/cli.md`; the command tree is contract."
+    description: "The full command tree (introspect postgres|openapi, scaffold, check, showcase up|down|seed) with the contract's flags, help texts, exit codes 0–4, stderr/stdout separation, and credential-never-persisted handling. GA-P001 already wrote mod cmd, mod snapshot, mod introspect, and mod scaffold in main.rs and created empty cmd/mod.rs. This ticket extends main.rs and fills cmd/mod.rs, including mod check, and does not remove those module lines. It does not edit a manifest or Cargo.lock."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the built binary
+        When invoked with --help at each tree level
+        Then commands, flags and defaults match the CLI contract
+        
+        Given scaffold pointed at an existing owned file without --force
+        When it runs
+        Then it refuses with exit code 4 and touches nothing
+    flows: [flow-adopter-onboarding]
+    certainty: assumed
+    status: planned
+  - id: GA-E003
+    title: Showcase backend compose fixture
+    type: Chore
+    effort: 2
+    depends_on: [GA-E002]
+    category: DX
+    scope:
+      in:
+        - backends/showcase/compose.yaml
+        - backends/showcase/init
+        - backends/showcase/init/showcase-backend.sql
+        - crates/gpui-admin-cli/src/cmd/showcase.rs
+        - ".github/workflows/ci.yml"
+      out: [examples/showcase]
+    verification:
+      command: "cargo run -p gpui-admin-cli -- showcase up && curl -sf localhost:3000/users?limit=1"
+      expected: exit 0 (data API serving seeded rows)
+    stop_conditions:
+      - "STOP if the seed DDL fails to apply cleanly; fix must go to the tech-spec data model, not an ad-hoc local patch."
+    description: "ADR-008's reproducible environment: containers for the database + data-API layer, seeded from the normative DDL in backends/showcase/init/showcase-backend.sql via backends/showcase/init, wired to the showcase CLI verbs; CI Linux lane can start it as a service for Epic F/J jobs"
+    acceptance:
+      mode: gherkin
+      supplementary: [live_probe]
+      evidence: |
+        Given a clean machine with container tooling
+        When showcase up runs
+        Then the data API serves the three seeded resources
+        And showcase down leaves no running containers
+        
+        Live probe showcase-stack, from the recipe seed state after showcase up applies the normative DDL. The drive command returns the HTTP response body of the seeded users read. That body is the evidence the client sees.
+      recipe: showcase-stack
+    flows: [flow-adopter-onboarding]
+    certainty: assumed
+    status: planned
+  - id: GA-E004
+    title: Database catalog frontend
+    type: Feature
+    effort: 5
+    depends_on: [GA-E001, GA-E003]
+    category: Feature-Evolution
+    scope:
+      in:
+        - crates/gpui-admin-cli/src/introspect/postgres
+        - crates/gpui-admin-cli/src/introspect/mod.rs
+      out: [crates/gpui-admin-cli/src/introspect/openapi]
+    verification:
+      command: "cargo test -p gpui-admin-cli introspect::postgres"
+      expected: exit 0 (integration against the compose fixture)
+    stop_conditions:
+      - "STOP if a catalog concept has no neutral-model representation; extend the model via a Stage 3 data-model pass, never with a dialect leak."
+    description: "Read the catalog (tables, columns, types, nullability, defaults→server-owned classification, unique constraints, enums, FK relations) for the selected schema/globs into the neutral model → emitter. Connection credentials from flags/env only, never persisted (CLI contract). GA-P001 created empty introspect/mod.rs and declared mod introspect in main.rs. This ticket adds mod postgres so introspect::postgres tests compile. It does not edit main.rs, a manifest, or Cargo.lock."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the running showcase fixture
+        When introspect postgres runs against it
+        Then the emitted Snapshot classifies id/created_at/updated_at as server-owned
+        And captures both enum types and all three FK relations
+    flows: [flow-adopter-onboarding, flow-drift-detection-at-build]
+    certainty: assumed
+    status: planned
+  - id: GA-E005
+    title: API-description frontend
+    type: Feature
+    effort: 5
+    depends_on: [GA-E001]
+    category: Feature-Evolution
+    scope:
+      in:
+        - crates/gpui-admin-cli/src/introspect/openapi
+        - crates/gpui-admin-cli/src/introspect/mod.rs
+      out: [crates/gpui-admin-cli/src/introspect/postgres]
+    verification:
+      command: "cargo test -p gpui-admin-cli introspect::openapi"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if weak-truth cases (missing nullability/relations) tempt silent guessing; conservatism must be visible in the model (Snapshot invariant 5)."
+    description: "Parse 3.0/3.1 documents (file or URL) into the same neutral model: schemas→Records, formats→types, required→nullability (conservative when unstated), reference-shaped fields→relations where expressible, weak-truth markers for Scaffolder visibility. Fixture set includes a document generated by the showcase data-API layer. This ticket adds mod openapi in introspect/mod.rs so introspect::openapi tests compile. It does not edit main.rs, a manifest, or Cargo.lock."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a document omitting nullability for a field
+        When introspection runs
+        Then the neutral model marks the field with a conservative, reviewable weak-truth flag
+        
+        Given the showcase-generated API description
+        When introspection runs
+        Then all three resources emit with types matching the catalog frontend's reading
+    flows: [flow-adopter-onboarding, flow-drift-detection-at-build]
+    certainty: assumed
+    status: planned
+  - id: GA-E006
+    title: Shared fixture corpus and frontend equivalence
+    type: Feature
+    effort: 3
+    depends_on: [GA-E004, GA-E005]
+    category: Correctness
+    scope:
+      in:
+        - crates/gpui-admin-cli/tests/equivalence.rs
+        - crates/gpui-admin-cli/tests/fixtures
+      out: [Frontend internals (test-only ticket)]
+    verification:
+      command: cargo test -p gpui-admin-cli --test equivalence
+      expected: exit 0
+    stop_conditions:
+      - "STOP if equivalence requires weakening the byte-identical guarantee; divergence is an RSK-04 defect, not a tolerance."
+    description: "The toolchain's conformance analogue: paired fixtures (catalog dump ↔ equivalent API description) through both frontends must produce byte-identical Snapshots; weak-truth divergences appear only as the documented conservative markers"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given each paired fixture in the corpus
+        When both frontends process their half
+        Then the two emitted Snapshots are byte-identical
+        Or differ only in documented weak-truth markers listed by the test report
+    flows: [flow-adopter-onboarding]
+    certainty: assumed
+    status: planned

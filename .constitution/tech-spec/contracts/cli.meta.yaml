@@ -1,0 +1,13 @@
+artifact_path: crates/gpui-admin-cli/src/main.rs
+surface: cli
+flows:
+  - flow-adopter-onboarding
+  - flow-drift-detection-at-build
+boundaries:
+  - BND-01
+  - BND-03
+  - BND-04
+companion: cli.md
+certainty: assumed
+assumption: "Normative command tree for the standalone gpui-admin binary (ADR-007). Not yet exercised by a contract test. The decisions and invariants stay in the companion. GA-E002 implements the command tree in the binary entrypoint, which already exists as a stub."
+settles_when: "cargo test -p gpui-admin-cli cli::tree shows the command tree, flags, and exit codes match this contract, and the introspect, scaffold, and check verbs pass their ticket checks."

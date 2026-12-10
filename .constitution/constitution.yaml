@@ -1,0 +1,25 @@
+schema_version: 1
+acronym: GA
+archetype:
+  primary: Library/SDK
+  secondary: [CLI/Tooling, System/Native]
+  confidence: high
+  rationale: "the product's users are developers (Adopters) integrating against arbitrary backends; value is delivered as compiled artifacts they own, not as a hosted service. The CLI is a distinct shipped surface with its own contract; the operator-facing desktop application is the *output* of the library, which maps to System/Native concerns (frame budgets, windowing, platform integration)"
+surfaces:
+  - ".constitution/tech-spec/contracts/**"
+  - ".constitution/tech-spec/data-models/**"
+  - "backends/showcase/**"
+  - "crates/gpui-admin-ui/workspace-layout.schema.json"
+  - "crates/gpui-admin/src/**"
+  - "crates/gpui-admin-cli/src/**"
+  - "crates/gpui-admin-conformance/src/**"
+  - "crates/gpui-admin-core/src/**"
+  - "crates/gpui-admin-macros/src/**"
+  - "crates/gpui-admin-provider-supabase/src/**"
+  - "crates/gpui-admin-ui/src/**"
+diff_exclusions: ["**/Cargo.lock", "**/*.snap"]
+default_branch: master
+concurrency:
+  worktree: "one worktree per epic"
+  branch: "type/description"
+  merge: squash

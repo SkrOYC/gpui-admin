@@ -1,6 +1,6 @@
 # Workspace Layout Store — companion notes (R9)
 
-**Contract file:** [`workspace-layout.schema.json`](./workspace-layout.schema.json) (JSON Schema 2020-12, generated from the persisted types via `schemars` — code and contract cannot drift).
+**Artifact:** `crates/gpui-admin-ui/workspace-layout.schema.json` (JSON Schema 2020-12, generated from the persisted types via `schemars` — code and contract cannot drift). The R9 layout store reads that file. GA-C004 creates the store.
 
 ## Purpose & location
 

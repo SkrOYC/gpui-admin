@@ -1,0 +1,91 @@
+terms:
+  - term: Adopter
+    definition: The developer who uses the framework and toolchain to build an admin application
+    do_not_use: [integrator]
+  - term: Operator
+    definition: The person who uses a built admin application to browse and edit data
+    do_not_use: ["end user", staff]
+  - term: Backend
+    definition: The sovereign external system of record an admin application reads from and writes to. Its owner may be uncooperative or a third party
+    do_not_use: []
+  - term: Provider
+    definition: The pluggable contract through which an admin application communicates with a Backend
+    do_not_use: [adapter, connector, driver]
+  - term: Capability
+    definition: "An optional Backend cooperation feature (e.g., realtime change feed, cursor paging, conditional update) a Provider declares; absence never breaks correctness"
+    do_not_use: ["feature flag", add-on]
+  - term: Resource
+    definition: A managed collection of like Records exposed for administration
+    do_not_use: []
+  - term: Record
+    definition: A single item belonging to a Resource
+    do_not_use: []
+  - term: Field
+    definition: "A named, typed attribute of a Record"
+    do_not_use: []
+  - term: Relation
+    definition: "A declared, typed link from one Resource to another"
+    do_not_use: [association, "foreign key"]
+  - term: Schema Source
+    definition: The external machine-readable truth describing Resources (a database catalog or an API description)
+    do_not_use: ["schema file"]
+  - term: Schema Snapshot
+    definition: "The versioned, human-reviewable capture of a Schema Source produced offline by the toolchain"
+    do_not_use: ["generated schema"]
+  - term: Scaffold
+    definition: "The one-time generated, thereafter Adopter-owned declaration of a Resource, with inferred defaults written out explicitly"
+    do_not_use: [boilerplate, "codegen output"]
+  - term: Drift
+    definition: "Divergence between owned declarations and regenerated Schema Snapshot truth, or a Record that no longer matches its declared shape"
+    do_not_use: [mismatch, corruption, desync]
+  - term: View
+    definition: "A presentation of a Resource. Core four: List, Show, Create, Edit"
+    do_not_use: []
+  - term: Projection
+    definition: The ordered subset of Fields a View displays
+    do_not_use: ["column set"]
+  - term: Filter
+    definition: A typed predicate constraining which Records a List shows
+    do_not_use: []
+  - term: Search
+    definition: "Free-text matching across a Resource, distinct from Filters"
+    do_not_use: ["full-text", "quick find"]
+  - term: Workspace
+    definition: The persistent arrangement of Panels an Operator composes
+    do_not_use: []
+  - term: Panel
+    definition: "One dockable unit (split, tabbed, or floating) hosting a View"
+    do_not_use: [pane]
+  - term: Follow
+    definition: "Live master-detail linkage in which a detail Panel tracks a List Panel's selection. Browsing-only"
+    do_not_use: []
+  - term: Pending Change
+    definition: An optimistic local mutation shown immediately but not yet confirmed by the Backend
+    do_not_use: ["dirty write", "queued edit"]
+  - term: Undo Window
+    definition: "The brief period during which a Pending Change can be revoked before it is dispatched; revoked changes never reach the Backend"
+    do_not_use: ["grace period"]
+  - term: Deep Link
+    definition: "A shareable address under the application's declared scheme, identifying one primary Panel and optionally the typed Query behind it; never encodes a full Workspace or personal layout"
+    do_not_use: [permalink]
+  - term: Object Store
+    definition: "The pluggable external storage for binary objects (files, images), addressed by an independent contract beside the Provider; ships with an industry-standard first-party implementation. Unconfigured apps degrade to reference-as-text fields, never break"
+    do_not_use: ["blob storage", "file system"]
+  - term: Saved Query
+    definition: "A named, shareable Filter/Sort/Search combination over one Resource, serializable into a Deep Link and bookmarkable locally by an Operator"
+    do_not_use: ["preset view", "smart folder"]
+  - term: Draft
+    definition: "Operator form input persisted locally before dispatch, restored verbatim after relaunch or crash, cleared on confirmed save or discard. Never sent to the Backend"
+    do_not_use: [autosave]
+  - term: Provider Binding
+    definition: "The build-time association between one Resource and one Provider, allowing a single application to span multiple Backends"
+    do_not_use: ["connection mapping"]
+  - term: Junction
+    definition: "A Resource whose Snapshot shows exactly two foreign-key relations, serving as the join table for a Many-to-Many declaration between two other Resources"
+    do_not_use: ["join table", pivot]
+  - term: Quick Edit
+    definition: "Single-Field inline editing directly in a List row for simple widgets, dispatched through the same Pending Change lifecycle as forms; not an Edit Panel"
+    do_not_use: ["inline editing", "cell edit"]
+  - term: Conformance Suite
+    definition: The public test harness any Provider implementation must pass to be considered valid
+    do_not_use: ["test kit", certification]

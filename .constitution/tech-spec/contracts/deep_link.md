@@ -1,6 +1,6 @@
 # Deep Link Grammar — Adopter-Declared Scheme (CAP-505 / CAP-208)
 
-Normative format for the address form produced and consumed by the Routing airlock (R4). The scheme name itself is **declared by the Adopter application** (library principle); the framework registers nothing globally. Payloads are readable path + query parameters — never opaque blobs — so links stay reviewable in version control, chat, and diffs.
+Normative format for the address form produced and consumed by the Routing airlock (R4). The planned module is `crates/gpui-admin-core/src/registry`. Epic G owns that entry and is deferred, so no active ticket creates it. The scheme name itself is **declared by the Adopter application** (library principle); the framework registers nothing globally. Payloads are readable path + query parameters — never opaque blobs — so links stay reviewable in version control, chat, and diffs.
 
 ## Address forms
 
@@ -21,7 +21,7 @@ Typed `Query<R>` serializes losslessly using snapshot-canonical field names (`Fi
 
 Delimiter rule: the delimiters themselves (`:`, `,`, `&`, `=`) are always literal structure; any occurrence of one of them *inside* a value (or inside a `<record-id>` path segment) is RFC 3986 percent-encoded (`%3A`, `%2C`, `%26`, `%3D`). List values are percent-encoded the same way — no backslash-style escaping exists in this grammar. Decoding is therefore unambiguous.
 
-Percent-encoding per RFC 3986 applies to values; field names are already identifier-safe. Decimal values serialize exactly (never through binary floats).
+Percent-encoding per RFC 3986 applies to values; field names are already identifier-safe. `rust_decimal::Decimal` values serialize exactly (never through binary floats).
 
 ## Behavioral guarantees
 

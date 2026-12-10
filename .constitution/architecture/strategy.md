@@ -2,7 +2,7 @@
 
 ## 0. Version
 
-**v0.2.0** — see [`changelog.md`](./changelog.md).
+**v0.2.1** — see [`changelog.yaml`](./changelog.yaml).
 
 ## Architectural Pattern
 

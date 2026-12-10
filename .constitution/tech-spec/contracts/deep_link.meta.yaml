@@ -1,0 +1,11 @@
+artifact_path: crates/gpui-admin-core/src/registry
+surface: native
+flows:
+  - flow-windowed-browsing
+boundaries:
+  - BND-10
+  - BND-11
+companion: deep_link.md
+certainty: assumed
+assumption: "Adopter-declared scheme grammar for Deep Link entry and typed Query serialization. Surface is native because the address is an OS and in-app entry scheme, not an HTTP API. Not yet exercised by a contract test. The grammar stays in the companion. The Routing airlock (R4) is the planned module. Epic G owns deep links and is deferred, with no ticket, so no ticket scope was added for this path."
+settles_when: "A test parses and emits the path and query forms in this grammar, including exact Decimal values and the delimiter percent-encoding rule, through the Routing airlock."

@@ -1,3 +1,10 @@
+---
+id: ADR-0008
+status: accepted
+date: 2026-07-09
+certainty: assumed
+assumption: "Accepted in the 2026-07-09 Stage 3 session. The 2026-08-21 realign amended it to add MinIO (reports/2026-08-21-interview-realign.md, CAP-608). The original acceptance has no interview file in reports/, so the decision stays assumed."
+---
 # ADR-008: Repo-Contained Compose Stack as the Showcase Backend
 
 **Status:** Accepted.
@@ -8,7 +15,7 @@ CAP-604/1001 require a real, publicly reachable Backend class for the verified P
 
 ## Decision
 
-`backends/showcase/compose.yaml`: **PostgreSQL 17 + PostgREST 13 + MinIO (S3-compatible object store)**, seeded by `data-models/showcase-backend.sql`. This is simultaneously: the introspection target for the catalog frontend, a realistic OpenAPI source (PostgREST serves a generated description) for the second frontend, the live Backend for the Supabase/PostgREST Provider, the Object Store behind file/image fields (CAP-608), and the Conformance Suite's integration target in CI.
+`backends/showcase/compose.yaml`: **PostgreSQL 17 + PostgREST 13 + MinIO (S3-compatible object store)**, seeded by `backends/showcase/init/showcase-backend.sql`. This is simultaneously: the introspection target for the catalog frontend, a realistic OpenAPI source (PostgREST serves a generated description) for the second frontend, the live Backend for the Supabase/PostgREST Provider, the Object Store behind file/image fields (CAP-608), and the Conformance Suite's integration target in CI.
 
 ## Consequences
 

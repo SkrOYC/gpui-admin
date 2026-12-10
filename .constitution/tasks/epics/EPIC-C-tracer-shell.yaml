@@ -1,0 +1,124 @@
+id: C
+name: Tracer shell
+kind: product
+priority: 4
+capabilities: [CAP-006, CAP-010, CAP-036]
+depends_on: [M]
+scope:
+  paths:
+    - "crates/gpui-admin-ui/src/list/{mod.rs,delegate.rs}"
+    - examples/showcase/src/tracer/list_panel.rs
+    - examples/showcase/src/tracer/mod.rs
+    - "crates/gpui-admin-ui/src/shell/{mod.rs,panel.rs}"
+    - crates/gpui-admin-ui/src/state_store.rs
+    - crates/gpui-admin-ui/workspace-layout.schema.json
+    - examples/showcase/src/main.rs
+    - ".constitution/spikes/SPK-GA-C005.md"
+  out_of_scope:
+    - crates/gpui-admin-core/src/replica/entry.rs
+    - crates/gpui-admin-core/src/replica/mod.rs
+    - crates/gpui-admin-core/src/mutation/mod.rs
+    - crates/gpui-admin-conformance/src/mock.rs
+    - Cargo.toml
+    - examples/showcase/Cargo.toml
+    - examples/showcase/src/lib.rs
+    - crates/gpui-admin-ui/src/lib.rs
+    - Cargo.lock
+    - ".github/workflows/ci.yml"
+  tech_spec_patchable: [tech-spec/data-models/workspace-layout.schema.meta.yaml]
+estimated_diff_lines: 2750
+estimate_source: planned
+tickets:
+  - id: GA-C002
+    title: Windowed table binding seam
+    type: Feature
+    effort: 5
+    depends_on: []
+    category: Perf
+    scope:
+      in:
+        - "crates/gpui-admin-ui/src/list/{mod.rs,delegate.rs}"
+        - examples/showcase/src/tracer/list_panel.rs
+        - examples/showcase/src/tracer/mod.rs
+      out: [crates/gpui-admin-ui/src/form]
+    verification:
+      command: "cargo test -p gpui-admin-ui list::"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if the table delegate cannot express visible-range demand-loading against the replica; record findings in SPK-GA-C005 and halt the epic — this invalidates the random-access plan (RSK-03 fallback applies)."
+      - "STOP if a needed dependency is missing from the manifests P committed; route to a Stage 3 then Stage 4 pass, do not edit a manifest or Cargo.lock."
+    description: "Bind the substrate's virtualized table to the query entry: rows_count from total, per-index cell render from the memoized view, visible-range callback → window demands, skeleton cells for unloaded rows, contained error row for a drifted record (CAP-201/205 seam). GA-P001 declared mod list in ui lib.rs and created empty list/mod.rs, and declared mod tracer in showcase lib.rs and created empty tracer/mod.rs. This ticket fills list/ and adds mod list_panel in tracer/mod.rs. It does not edit either crate root, a manifest, or Cargo.lock. The verification command is the list tests, which exit. The showcase process seam stays the tracer-window live probe: cargo run -p showcase --features tracer, scroll an unloaded region, quit, and relaunch. Evidence is a screenshot or a log line showing placeholder rows, then real rows, and a restored dock."
+    acceptance:
+      mode: gherkin
+      supplementary: [live_probe]
+      evidence: |
+        Given a tracer list over 100_000 mock rows
+        When the view scrolls to an unloaded region
+        Then placeholder rows render within the same frame
+        And real rows replace them when the window fetch settles
+        
+        Given one mock row scripted to deserialize as drifted
+        When the list renders that region
+        Then exactly one bounded error row appears and siblings render normally
+        
+        Live probe tracer-window. From a fresh process, scroll an unloaded region, quit, and relaunch. The evidence is a screenshot, or a log line, showing placeholder rows, then real rows, and a restored dock.
+      recipe: tracer-window
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-C004
+    title: Dock panel and persistence seam
+    type: Feature
+    effort: 3
+    depends_on: [GA-C002]
+    category: Feature-Evolution
+    scope:
+      in:
+        - "crates/gpui-admin-ui/src/shell/{mod.rs,panel.rs}"
+        - crates/gpui-admin-ui/src/state_store.rs
+        - crates/gpui-admin-ui/workspace-layout.schema.json
+        - examples/showcase/src/main.rs
+      out:
+        - "Follow linkage, multi-workspace windows, placeholder-panel restoration (Epic G, deferred)"
+    verification:
+      command: "cargo test -p gpui-admin-ui shell::roundtrip"
+      expected: exit 0
+    stop_conditions:
+      - "STOP if dock layout dump/load cannot rebuild the tracer panel by its kind string; this seam gates the whole workspace design."
+    description: "Mount the tracer list panel in the dock, register its kind string, persist layout to the schema-conformant JSON file on change, restore it at relaunch. Proves Routing-airlock entry 2 and the R9 envelope end to end at minimal scale. GA-P001 declared mod shell and mod state_store in ui lib.rs and created those empty files. This ticket fills them. examples/showcase/src/main.rs is the bin Cargo discovers beside the library root GA-P001 created, and it mounts the list panel. GA-C002 added mod list_panel in tracer/mod.rs. This ticket does not edit examples/showcase/Cargo.toml, examples/showcase/src/lib.rs, or ui lib.rs."
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a running tracer app with the list panel split beside the edit panel
+        When the app exits and relaunches
+        Then the same arrangement restores from the layout file
+        And the layout file validates against the workspace-layout JSON Schema
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-C005
+    title: "Spike: windowed scrolling at the 10M envelope"
+    type: Spike
+    effort: 3
+    depends_on: [GA-C002]
+    category: Perf
+    scope:
+      in: [".constitution/spikes/SPK-GA-C005.md"]
+      out: [crates]
+    verification:
+      command: test -s .constitution/spikes/SPK-GA-C005.md
+      expected: exit 0 (completed report at the designated path)
+    stop_conditions:
+      - "STOP after the report; downstream tickets decide whether the fallback activates — do not implement either path here."
+    description: "RSK-03 / NFC-01: drive the tracer list over a synthetic 10,000,000-row mock; measure sustained frame times during continuous scroll and random scrollbar jumps; probe memoized-view rebuild cost and window-fetch coalescing under fast scrubbing. Deliver go/no-go on random-access windowing at envelope scale, with the sequential-frontier fallback as the documented alternative"
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the completed spike report at .constitution/spikes/SPK-GA-C005.md
+        When it is reviewed
+        Then it contains measured frame-time distributions for scroll and jump scenarios
+        And an explicit chosen option with downstream ticket impact listed
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+    spike: SPK-GA-C005

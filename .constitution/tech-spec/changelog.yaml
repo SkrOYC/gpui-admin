@@ -1,0 +1,134 @@
+entries:
+  - version: v0.3.5
+    date: 2026-12-10
+    fixed:
+      - "The guidelines row that quoted the unlocked build-then-test conjunction was labeled GA-P001, but GA-P001 quotes the locked test row. The label now says what the row is and no ticket owns it. The command string is unchanged."
+    by: patch-lane
+    upstream:
+      prd: v0.2.2
+      architecture: v0.2.4
+  - version: v0.3.4
+    date: 2026-12-10
+    added:
+      - "uuid 1.23.4 and time 0.3.55 on the bill of materials. uuid is the record id (Snapshot exemplar User.id and User.org_id, Provider FilterValue Uuid). The direct requirement is 1.23.4 with feature serde, default std left on. v4 is not enabled: the exemplar and the contract carry Uuid values and do not generate them. Cargo.lock already locks 1.23.4 transitively (gpui 0.2.2 requires uuid ^1.1.2 with v4, v5, v7, and serde; gpui-component 0.5.1 requires uuid ^1.10). crates.io latest stable on 2026-12-10 is 1.29.3 (edition 2021, rust-version 1.89.0). It is not the pin, because a different version contradicts the lockfile and TS-004 would be an error. 1.23.4 is edition 2021, rust-version 1.85.0, within workspace rust-version 1.95.0 and edition 2024. Certainty is settled by Cargo.lock. time is the aware timestamp (time::OffsetDateTime for TimestampAware). The direct requirement is 0.3.55 with feature serde. formatting, parsing, serde-human-readable, serde-well-known, and macros are not enabled: the exemplar does not format timestamps, and presentation formatting stays the ICU4X row. Edition 2024, rust-version 1.88.0. This is not std::time. Not in Cargo.lock. Certainty stays assumed until EPIC-P lands it."
+    changed:
+      - "rust_decimal moves from *(pin at planning)* to 1.43.0. Exact Decimal for the Snapshot exemplar (rust_decimal::Decimal), Provider FilterValue, and form parsing (CAP-312). Default features serde and std. Without serde-float, Serialize for Decimal writes a string. serde-float, serde-with-float, serde-with-str, macros, and db-postgres are not enabled. Edition 2021, rust-version 1.67.1. serde ^1.0 matches workspace serde 1.0.228. gpui-component 0.5.1 optional feature decimal depends on rust_decimal ^1.37.0 with default features, which 1.43.0 satisfies; this pin does not enable that feature. Not in Cargo.lock. Certainty stays assumed until EPIC-P lands it. D-Q3's assignment of this pin to GA-E001 is superseded for rust_decimal (reports/2026-12-09-interview-realign.md, Addendum 2). EPIC-P owns the scalar baseline and is the only epic that edits a manifest or Cargo.lock. ICU4X and keyring stay *(pin at planning)*."
+      - "Guidelines name the scalar baseline and no longer list rust_decimal as pin-at-planning. The Cargo.toml layout purpose names the baseline EPIC-P adds. Compatibility policy section 1 records the same baseline. The Snapshot exemplar balance field is rust_decimal::Decimal. Provider FilterValue, the builder FieldValue mirror, and the deep-link sentence name uuid::Uuid, time::OffsetDateTime, and rust_decimal::Decimal. No new ADR. The crates were already the exemplar and the contract, and a commodity version is cheap to reverse under compatibility policy section 2, so there is no second design. No product-scope change and no boundary change. provider/mod.rs and the snapshot emitter do not exist yet, and no consumer has used the pin, so compatibility policy section 3 owes no migration note."
+    by: patch-lane
+    upstream:
+      prd: v0.2.2
+      architecture: v0.2.4
+  - version: v0.3.3
+    date: 2026-12-10
+    fixed:
+      - "Review round 1 follow-up. GA-C002's verification command is cargo test -p gpui-admin-ui list::. The guidelines row quotes that string. name is test. exists is true because cargo resolves, the same convention as the other cargo test rows. The tracer process stays the tracer-window recipe, which is exists false and owned by GA-C002. The label is GA-C002 list binding."
+    removed:
+      - "The compound command cargo run -p showcase --features tracer && cargo test -p gpui-admin-ui list::. No ticket verification command under tasks/epics quotes it. The tracer process is the tracer-window recipe, not that command."
+    by: patch-lane
+    upstream:
+      prd: v0.2.2
+      architecture: v0.2.3
+  - version: v0.3.2
+    date: 2026-12-10
+    fixed:
+      - "Review round 1. The pinned replica-entry query key is (filter, sort, search). search is the Provider Query.search field, Option<String>, distinct from filters. D-Q1 listed the key as (filter, sort). Omitting search was an oversight, not a decision. flow-windowed-browsing, chapter Typed filters, sort, and search, already puts a supported search term in the query key. crates/gpui-admin-core/src/replica/entry.rs does not exist and no consumer has used the pin, so this corrects an unused pin. Compatibility policy section 3 owes no migration note. The five entities are otherwise unchanged. When Capabilities.search is false, the labeled substring over loaded rows stays on the entry whose search is None. The v0.3.0 bullet still records the key as that pass wrote it."
+      - "object_store.md cites architecture/flows/flow-mutation-lifecycle.md, chapter Object upload ordering, failure path object upload, for the crash-between-steps guarantee. object_store.meta.yaml flows already names flow-mutation-lifecycle. No other tech-spec record names an absorbed chapter flow."
+    by: patch-lane
+    upstream:
+      prd: v0.2.2
+      architecture: v0.2.3
+  - version: v0.3.1
+    date: 2026-12-10
+    changed:
+      - "Patch over the Stage 4 id map in tasks v0.4.0 (ruling: reports/2026-12-09-interview-realign.md, plan step 4). Live tech-spec ticket ids follow that map. Historical changelog bullets keep the ids that were current when those entries were written."
+      - "Id map applied where a live record named an old id. GA-P001 was GA-B000. GA-H001 was GA-B004. GA-M001 was GA-C001. GA-M002 was GA-C003. GA-R001 was GA-F001. GA-Q001 was GA-F004. Recipe owners GA-E003 (showcase-stack) and GA-C002 (tracer-window) are not in the map and stay. No verification command has exists false, so none carries a schema owner."
+      - "replica-entry drops owner. GA-M001 scope.in names crates/gpui-admin-core/src/replica/entry.rs literally, and scope coverage is the creator claim. The owner field had been set only because the brace glob did not cover that path under the prefix check. The assumption and companion name GA-M001 as the creator. Epic D may still extend the file and may not break the pinned entities."
+      - "resource_builder assumption and companion name GA-R001 as the creator of resource/mod.rs. No owner field: GA-R001 scope.in names that path. Guidelines verification labels now name the ticket that quotes the command: GA-P001 workspace build and test (the label said GA-B001; only GA-P001 quotes it), GA-H001 HttpClient adapter tests, GA-M001 minimal replica, GA-M002 minimal mutation and form, GA-R001 builder tests and rustdoc, GA-Q001 scaffolder goldens. Command strings are unchanged."
+    by: patch-lane
+    upstream:
+      prd: v0.2.2
+      architecture: v0.2.2
+  - version: v0.3.0
+    date: 2026-12-09
+    added:
+      - "Pinned sidecar contracts/replica-entry.meta.yaml and companion replica-entry.md. Surface library. artifact_path crates/gpui-admin-core/src/replica/entry.rs. No raw file under tech-spec. Certainty assumed. Owner GA-C001, the ticket that creates the file today (GA-M001 after the Stage 4 rename). That ticket's scope is a brace glob, and the creator check is a path prefix, so the glob does not cover entry.rs and the owner field is set. Entities, under ADR-005 and D-Q1: query key (filter, sort), window demand, record install, observer notification, contained per-record drift. Epic D may extend the file and may not break those entities."
+      - "Live-verification recipes showcase-stack (owner GA-E003, surface http) and tracer-window (owner GA-C002, surface native), both exists false. Deep links have no recipe because Epic G has no ticket."
+    changed:
+      - "Evolution decisions pass (reports/2026-12-09-interview-realign.md, Theme D and plan step 3, which is also upgrade Phase 3). No new ADR. No design-it-twice. No stack pin invented. No live_probe on tickets. Development policy is unchanged."
+      - "contracts/provider.meta.yaml is pinned. The companion names the entities wave 3's tracer core and HTTP client may rely on: Resource, FieldIdent, FieldSet, UpdatePatch, Query, Window and cursor, GetListParams, GetListResult, DataError, MutationError, DataProvider including the bulk methods and singular-only conditional update, Capabilities, PaginationMode, PermissionHints, AuthProvider, and NoAuth. No new operations. The Rust block is unchanged. object_store, resource_builder, cli, schema-snapshot, workspace-layout, and deep_link stay unpinned."
+      - "Sidecar flows now cite only the five survivor slugs: flow-adopter-onboarding, flow-drift-detection-at-build, flow-windowed-browsing, flow-provider-contract-and-capabilities, and flow-mutation-lifecycle. Chapter files stay until the closing Stage 2 patch."
+      - "TS-004 warnings for the ICU4X family, keyring, and rust_decimal stay. rust_decimal is chosen inside GA-E001. ICU4X waits for deferred presentation formatting. keyring waits for the deferred session kit. No version was invented."
+    removed:
+      - "Verification commands for the pre-rename spike paths test -s .constitution/spikes/SPK-C005.md and test -s .constitution/spikes/SPK-F006.md. No ticket verification command quotes them. The SPK-GA-C005.md and SPK-GA-F006.md rows stay. No verification-command row was added: every command an active ticket quotes, and every command Stage 4 will quote, is already listed."
+    by: stage
+    upstream:
+      prd: v0.2.2
+      architecture: v0.2.2
+  - version: v0.2.2
+    date: 2026-12-09
+    changed:
+      - "Artifact move. Machine-readable files copied byte-identical into the code tree: showcase-backend.sql to backends/showcase/init/showcase-backend.sql, and workspace-layout.schema.json to crates/gpui-admin-ui/workspace-layout.schema.json. Sidecars now set artifact_path and no longer use the legacy artifact field."
+      - "Planned Rust shapes stay in companion markdown, verbatim, and are not added as product code. provider, object_store, and resource_builder companions are new. schema-snapshot.md keeps its invariants and now includes the exemplar. artifact_path values are the planned files the owning tickets create: provider/mod.rs (GA-B001), provider/object_store.rs (GA-B003), resource/mod.rs (GA-F001), snapshot/emit.rs (GA-E001)."
+      - "cli.md and deep_link.md are companions. The CLI artifact_path is crates/gpui-admin-cli/src/main.rs (GA-E002). The deep-link artifact_path is crates/gpui-admin-core/src/registry. Epic G is deferred and has no ticket, so none was added. Certainty stays assumed."
+      - "Guidelines layout marks backends, backends/showcase, and backends/showcase/init as existing, and names the layout schema. Body, ADR, and stack citations of the old tech-spec artifact paths now name the code paths or the companions. constitution.yaml surfaces add the new code paths and keep the tech-spec contract and data-model globs because the companions live there."
+    removed:
+      - "Raw copies under tech-spec/contracts and tech-spec/data-models: provider.rs, object_store.rs, resource_builder.rs, schema-snapshot.rs, showcase-backend.sql, workspace-layout.schema.json."
+    by: patch-lane
+    upstream:
+      prd: v0.2.1
+      architecture: v0.2.1
+  - version: v0.2.1
+    date: 2026-12-09
+    changed:
+      - "Conservation pass over the migrated tech-spec. Bill of materials roles and ecosystems reviewed against Cargo.toml, Cargo.lock, and rust-toolchain.toml. Crates the table parser had folded into a neighbor (serde_json, tracing-subscriber, quote, proc-macro2, gpui-component, gpui_http_client, gpui-macros) are separate entries. Infrastructure from stack.md (PostgreSQL 17, PostgREST 13, MinIO, GitHub Actions, release-plz, devenv) is in the bill of materials. Compatibility upgrade boundaries replace the migrate TODO."
+      - "guidelines.md verification commands are the CI commands plus every command an epic ticket quotes. Layout paths that are not in the tree are marked exists: false. The stack.md prose that migrate appended now lives in the guidelines body (infrastructure, license, development policy) or in stack.yaml and the changelog."
+      - "ADR front matter uses ADR-0001 through ADR-0011. ADR-0004 is superseded_by ADR-0011, and ADR-0011 supersedes ADR-0004. Decision dates are the source dates (2026-07-09, and 2026-08-21 for ADR-0011), not the migration date."
+      - "Contract and data-model sidecars name the flows they serve and a surface kind. They still use the legacy artifact field; moving the raw files into the code is a later phase."
+    fixed:
+      - "gpui's pin is 0.2.2, the version Cargo.lock locks. ADR-011's git rev is the policy and is not in the lockfile yet, so it is not the pin."
+    by: stage
+    upstream:
+      prd: v0.2.1
+      architecture: v0.2.0
+  - version: v0.2.0
+    date: 2026-08-21
+    changed:
+      - "Realign Evolution pass over prd v0.2.0 / architecture v0.2.0 (rulings: ../reports/2026-08-21-interview-realign.md)"
+      - "Compatibility Policy section 3 acknowledgments: the bulk methods are additive pre-release (no external consumers yet; loop-fallback documented in-contract); the create()/edit() builder signatures changed from bare projections to FormBuilder closures — both land before any registry publish, so no migration path is owed beyond release notes; each carries a paired conformance-suite obligation (RSK-07) to be implemented with Epic B"
+      - "ADR-003 annotated: HttpClient source verdict deferred to the substrate re-pin ticket"
+      - "Compatibility Policy section 1 rewritten around rev-freezing; dependency-direction rule updated (git-family policy; NFC-11 note); error-currency rule extended to the object-store taxonomy"
+      - "workspace-layout invariants updated: column masks, Saved Query bookmarks, Drafts are stored payload classes (operator input, not wholesale Record caches)"
+    added:
+      - "ADR-011 superseding ADR-004: substrate family tracked via git at lockfile-frozen revs, dual-location manifests, deliberate refreeze PRs, publish gate plus registry-resolution CI lane; NFC-11 hermeticity preserved via committed lockfile plus cargo vendor"
+      - "Contract object_store.rs: ObjectStore port (put/get/delete), ObjectRef/ObjectError, object-first dispatch ordering with best-effort cleanup semantics (PB-2)"
+      - "Contract deep_link.md: adopter-declared scheme grammar; readable path plus query serialization of typed Queries via snapshot-canonical field names; Decimal values serialized exactly"
+      - "Builder surface: provider() binding key, undo_window(), many_to_many(), cross-provider relation acceptance with UNVERIFIED markers, FormBuilder section/columns layout primitives, closed declarative FieldRule set alongside closures, quick_edit() for simple widgets, expanded Widget catalog (DecimalNumber, DateTime, Time, Password, Email, Url, RichText, Markdown, File/ImageUpload)"
+      - "Snapshot format 2: FieldKind scalar taxonomy (Decimal exact; TimestampNaive/TimestampAware distinction), self_ref relation flags, Junction candidates, per-binding namespace banner"
+      - "BOM: MinIO in showcase compose (ADR-008 amendment); ICU4X formatting family, keyring, and rust_decimal added as pin-at-planning entries; bulk methods plus typed PermissionHints vocabulary in provider.rs"
+    by: migrate
+    upstream:
+      prd: v0.2.0
+      architecture: v0.2.0
+  - version: v0.1.1
+    date: 2026-07-10
+    changed:
+      - Epic A execution updates (single tech-spec bump for the whole Epic A PR)
+      - "Substrate BOM correction (GA-A001): removed the non-existent gpui_platform = \"=0.2.2\" from the substrate family in stack.md, adrs/ADR-004-exact-pin-substrate.md, and the Compatibility Policy. Live crates.io verification (2026-07-10) shows the crate returns 404 under every name and version and is absent from gpui 0.2.2's dependency graph. GPUI selects its platform backend via feature flags on gpui (wayland/x11 default-on for Linux, metal for macOS), so no sibling crate and no version substitution is required. The substrate family at that date was three crates: gpui, gpui-component, gpui_http_client. All other pins were re-confirmed resolvable on 2026-07-10."
+      - "Licensing changed to MIT only (GA-A002): the License line in stack.md is MIT, and the repository-layout license file in guidelines.md is LICENSE-MIT only, replacing MIT OR Apache-2.0, tracking the operator preference in prd v0.1.1. The LICENSE-APACHE file and per-crate Apache symlinks were removed."
+      - "Developer environment and dependency-direction wording (GA-A001, refined during PR review): guidelines.md records the devenv (Nix) shell — pinned Rust 1.95.0 plus GPUI's native build dependencies. rust-toolchain.toml is the source of truth for non-Nix contributors, while CI mirrors the 1.95.0 pin explicitly (kept in lockstep, not auto-read). provider-supabase and conformance legitimately depend on gpui_http_client solely to name the injected HttpClient trait (ADR-003), which is not a boundary breach."
+  - version: v0.1.0
+    date: 2026-07-09
+    changed:
+      - "Initial implementation constitution, derived from prd v0.1.0 and architecture v0.1.0. All version pins were verified against crates.io and upstream source on this date."
+    added:
+      - "stack.md: Rust 1.95.0 (matches the substrate lineage); exact-pinned substrate family (gpui =0.2.2, gpui_platform =0.2.2, gpui-component =0.5.1, gpui_http_client =0.2.2 — the gpui_platform pin was later removed in v0.1.1); runtime, toolchain, and testing bill of materials with verified versions; GitHub Actions (Linux and macOS), compose showcase backend, release-plz, MIT OR Apache-2.0 (later MIT only); five-point Compatibility Policy."
+      - "guidelines.md: cargo workspace layout (facade plus core, macros, cli, ui, conformance, provider-supabase, showcase, and backends), enforced dependency directions, lint, format, docs, and unsafe rules, glossary naming discipline, testing expectations (deterministic state-machine suites, shared frontend fixture corpus, conformance-first, perf trend gates), tracing span contract, migration rules."
+      - "adrs/ (10): committed Snapshot module; typed builders canonical (three-persona interview decision); async-fn Provider plus injected HttpClient and an owned reqwest adapter; exact-pin substrate policy; Replica LWW, overlay, staged undo, and immutable records; pagination capability split; standalone gpui-admin binary; compose showcase backend; sparse patch plus previous-state and the ConditionalUpdate capability; versioned-JSON layout persistence."
+      - "data-models/: schema-snapshot.rs and companion (normative B2 format); workspace-layout.schema.json and companion (R9 envelope, JSON Schema 2020-12, total-restoration rules); showcase-backend.sql (PostgreSQL 17 DDL doubling as fixture, conformance target, and demo dataset)."
+      - "contracts/: provider.rs (Resource and FieldIdent traits, typed query model, Window and pagination types, DataError and MutationError taxonomy, DataProvider as async fn in trait, Capabilities, SyncProvider, AuthProvider and NoAuth); resource_builder.rs (canonical authoring surface); cli.md (command tree, exit codes, behavioral guarantees)."
+      - "Decision provenance: Stage 3 interview 2026-07-09 (typed builders canonical via three-persona analysis; other physical choices from that session's decision ledger and unobjected defaults). No interview file from that date is in reports/."
+  - version: v0.0.1
+    date: 2026-07-09
+    added:
+      - "History before the v0.1.0 implementation constitution. The migrate tool requires a directory to start at v0.0.1; the preserved markdown changelog begins at v0.1.0."
+    by: migrate

@@ -1,3 +1,10 @@
+---
+id: ADR-0001
+status: accepted
+date: 2026-07-09
+certainty: assumed
+assumption: "Accepted in the 2026-07-09 Stage 3 session (tech-spec changelog v0.1.0). The status line says Accepted and cites no interview file. reports/ has no 2026-07-09 interview record, so this stays assumed rather than settled by a ruling."
+---
 # ADR-001: Schema Snapshot as a Committed Rust Module
 
 **Status:** Accepted.
@@ -8,7 +15,7 @@ The derivation engine (B4) needs schema truth at build time. Three mechanisms ex
 
 ## Decision
 
-The CLI emits a **committed Rust module** (`schema.rs` per the format in `data-models/schema-snapshot.rs`); the derivation macros operate purely on those tokens. Proc-macro filesystem reads are rejected (untracked I/O breaks cargo's incremental model and hermeticity); `build.rs` generation is rejected (invisible, non-reviewable, runs on every consumer machine).
+The CLI emits a **committed Rust module** (`schema.rs` per the format in `tech-spec/data-models/schema-snapshot.md`, written by `crates/gpui-admin-cli/src/snapshot/emit.rs`); the derivation macros operate purely on those tokens. Proc-macro filesystem reads are rejected (untracked I/O breaks cargo's incremental model and hermeticity); `build.rs` generation is rejected (invisible, non-reviewable, runs on every consumer machine).
 
 This is the `sqlx`-offline / `prost` workflow: capture is explicit and online-once; the build is hermetic.
 
