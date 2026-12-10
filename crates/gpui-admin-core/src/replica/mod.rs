@@ -10,6 +10,9 @@ use std::sync::Arc;
 use crate::provider::{DataError, DataProvider, GetListResult, Resource, Window};
 
 pub mod entry;
+pub mod feed;
+pub mod freshness;
+pub mod invalidation;
 pub mod overlay;
 pub mod range_set;
 pub mod store;
@@ -17,6 +20,12 @@ pub mod store;
 pub use entry::{
     DriftError, EntryObserver, FetchTicket, Generation, InstallItem, InstallOutcome, MemoizedView,
     ObserverId, QueryEntry, QueryKey, RecordSlot, RecordStore,
+};
+pub use feed::{FeedReconciler, mark_stale_on_connectivity_recovery, mark_stale_on_feed_reconnect};
+pub use freshness::{DEFAULT_FRESHNESS_TTL, FreshnessTracker, ObservationGuard, ReadDecision};
+pub use invalidation::{
+    ChangeEvent, InvalidationDecision, InvalidationReport, apply_coarse_invalidation,
+    apply_invalidation, classify_entry, diff_fields,
 };
 pub use overlay::{
     OverlayEffect, OverlayStack, ProvisionalBand, ProvisionalCreate, ProvisionalId,
@@ -66,6 +75,15 @@ impl<R: Resource> Replica<R> {
         self.entries
             .get_mut(key)
             .is_some_and(|entry| entry.patch_record_in_place(id, store))
+    }
+
+    /// Returns the memoized joined view for `key`, rebuilding it only if a
+    /// relevant row changed since the last build.
+    pub fn memoized_view(&mut self, key: &QueryKey<R>) -> Option<&MemoizedView<R>> {
+        let store = &self.store;
+        self.entries
+            .get_mut(key)
+            .map(|entry| entry.memoized_view(store))
     }
 
     /// Read-only access to the normalized record store.

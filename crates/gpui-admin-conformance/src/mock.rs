@@ -428,6 +428,34 @@ impl MockProvider {
         }
     }
 
+    /// Delivers a slice of `events` to every subscriber of `R` in order
+    /// (for scripted duplicate or out-of-order feed testing).
+    pub fn emit_batch<R: Resource>(&self, events: &[FeedEvent<R>]) {
+        for event in events {
+            self.emit(event);
+        }
+    }
+
+    /// Number of active change-feed subscribers registered for `R`.
+    #[must_use]
+    pub fn subscriber_count<R: Resource>(&self) -> usize {
+        self.state
+            .lock()
+            .ok()
+            .and_then(|state| state.subscribers.get(R::KEY).map(Vec::len))
+            .unwrap_or(0)
+    }
+
+    /// Simulates a change-feed interruption by dropping all active subscriber
+    /// sinks for `R`, returning how many were disconnected.
+    pub fn disconnect_feed<R: Resource>(&self) -> usize {
+        self.state
+            .lock()
+            .ok()
+            .and_then(|mut state| state.subscribers.remove(R::KEY).map(|subs| subs.len()))
+            .unwrap_or(0)
+    }
+
     fn lock(&self) -> Result<MutexGuard<'_, State>, DataError> {
         self.state
             .lock()
