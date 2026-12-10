@@ -6,6 +6,7 @@
 mod auth;
 mod capabilities;
 mod error;
+mod http;
 mod object_store;
 mod query;
 mod traits;
@@ -17,6 +18,11 @@ pub use auth::{
 };
 pub use capabilities::{Capabilities, PaginationMode};
 pub use error::{BoxError, DataError, MutationError, OperationKind};
+pub use http::{
+    DEFAULT_CONNECT_TIMEOUT, DEFAULT_REQUEST_TIMEOUT, DEFAULT_SHUTDOWN_TIMEOUT,
+    HttpClientBuildError, REDACTED, ReqwestHttpClient, ReqwestHttpClientConfig,
+    classify_reqwest_error, into_data_error, is_secret_header, redact_header_value, redact_uri,
+};
 pub use object_store::{
     ObjectError, ObjectKeyHint, ObjectRef, ObjectStore, UploadFuture, UploadHandle, UploadProgress,
     UploadStats,
