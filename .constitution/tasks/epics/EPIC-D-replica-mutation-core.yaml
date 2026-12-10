@@ -58,7 +58,7 @@ tickets:
         Then the store holds a per-record fault and sibling records are unaffected
     flows: [flow-windowed-browsing]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-D002
     title: "Query layer: windows, generations, memoized views"
     type: Feature
@@ -89,7 +89,7 @@ tickets:
         Then the stale response is discarded by generation check
     flows: [flow-windowed-browsing]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-D003
     title: "Overlay lifecycle: staged, undo, FIFO, settlement"
     type: Feature
@@ -123,7 +123,7 @@ tickets:
         And the preserved payload is available for retry or discard
     flows: [flow-mutation-lifecycle]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-D004
     title: Field-aware invalidation
     type: Feature
@@ -153,7 +153,7 @@ tickets:
         Then the entry is marked stale and refetches
     flows: [flow-windowed-browsing]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-D005
     title: "Freshness, observation guards and eviction"
     type: Feature
@@ -183,7 +183,7 @@ tickets:
         Then the entry is removed and the record store is untouched
     flows: [flow-windowed-browsing]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-D006
     title: Change-feed reconciliation and reconnect staleness
     type: Feature
@@ -214,7 +214,7 @@ tickets:
         Then every warm replica's observed queries are marked stale and refetch
     flows: [flow-windowed-browsing]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-D007
     title: Adversarial interleaving suite
     type: Feature
@@ -242,4 +242,50 @@ tickets:
         Then the transient regression self-heals on the next event as documented
     flows: [flow-mutation-lifecycle]
     certainty: assumed
-    status: planned
+    status: done
+closeout:
+  tickets_completed: [GA-D001, GA-D002, GA-D003, GA-D004, GA-D005, GA-D006, GA-D007]
+  tickets_deferred: []
+  points_completed: 26
+  spec_patches: []
+  changelog_entries:
+    - directory: tasks
+      type: added
+      text: "EPIC-D delivered the full Replica & Mutation Core: normalized Arc RecordStore with DriftError containment, RangeSet/Generation/MemoizedView/coalescing QueryEntry, per-record OverlayStack + ProvisionalBand + PerRecordFifo + settlement routing, FieldSet invalidation with coarse fallback, 2x2 freshness with RAII ObservationGuard and eviction sweep, unordered at-least-once FeedReconciler + reconnect staleness, and the deterministic RSK-01 adversarial interleaving suite."
+  candidate_terms: []
+  routed_upstream: []
+  follow_ups: []
+  obligation_resolutions:
+    - source: "EPIC-M#follow-up:8117e103ec7a"
+      outcome: delivered
+      evidence:
+        kind: repository
+        ref: crates/gpui-admin-core/src/mutation/mod.rs
+        version: "1c65227"
+        date: 2026-12-10
+  code_decisions:
+    - summary: "RecordStore lives in replica::store (re-exported from replica::entry and replica), preserving all EPIC-M public signatures while adding RangeSet dedup, monotonic Generation counters with drop-to-cancel in-flight handles, MemoizedView in-place patching, and per-frame notification coalescing."
+      kind: contract_shape
+      paths:
+        - crates/gpui-admin-core/src/replica/store.rs
+        - crates/gpui-admin-core/src/replica/range_set.rs
+        - crates/gpui-admin-core/src/replica/entry.rs
+        - crates/gpui-admin-core/src/replica/mod.rs
+      commit: "1c65227"
+    - summary: "OverlayStack, ProvisionalBand, PerRecordFifo, and settlement routing enforce subtraction-only rollback and strict per-record FIFO dispatch while preserving EPIC-M MutationCoordinator signatures."
+      kind: pattern
+      paths:
+        - crates/gpui-admin-core/src/replica/overlay.rs
+        - crates/gpui-admin-core/src/mutation/mod.rs
+        - crates/gpui-admin-core/src/mutation/fifo.rs
+        - crates/gpui-admin-core/src/mutation/settle.rs
+      commit: "1c65227"
+    - summary: "FieldSet invalidation patches display-only changes in place and degrades to coarse invalidation without old-row data; FreshnessTracker uses RAII ObservationGuard and suspend-safe wall-clock revalidation; FeedReconciler absorbs duplicate/reordered events via bare LWW and marks warm observed queries stale on reconnect."
+      kind: pattern
+      paths:
+        - crates/gpui-admin-core/src/replica/invalidation.rs
+        - crates/gpui-admin-core/src/replica/freshness.rs
+        - crates/gpui-admin-core/src/replica/feed.rs
+        - crates/gpui-admin-conformance/src/mock.rs
+      commit: "1c65227"
+  settled: []
