@@ -28,6 +28,7 @@ mod tracer_app {
     };
     use gpui_admin_core::provider::{GetListResult, Query, Window as QueryWindow};
     use gpui_admin_core::replica::{FetchTicket, QueryKey, Replica};
+    use gpui_admin_ui::list::CellView;
     use gpui_admin_ui::shell::{ShellPanelRegistry, dock_state_to_panel_node};
     use gpui_admin_ui::state_store::{
         CURRENT_FORMAT_VERSION, LayoutStore, PanelNode, WindowGeometry, Workspace,
@@ -229,6 +230,10 @@ mod tracer_app {
                 layout_path = %store.path().display(),
                 "mounted tracer workspace dock"
             );
+            eprintln!(
+                "tracer_probe event=dock_mounted restored_from_disk={restored_from_disk} layout_path={}",
+                store.path().display()
+            );
 
             Self {
                 dock_area,
@@ -242,6 +247,86 @@ mod tracer_app {
         fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
             div().size_full().child(self.dock_area.clone())
         }
+    }
+
+    fn run_scroll_probe(
+        panel: &Entity<TracerUserListPanel>,
+        replica: &Arc<Mutex<Replica<Users>>>,
+        fetcher: &WindowFetcher,
+        target_row: usize,
+        app: &mut App,
+    ) {
+        panel.update(app, |list_panel, cx| {
+            let table = list_panel.table().clone();
+            let tickets = table.update(cx, |state, _cx| {
+                let model = state.delegate_mut().model_mut();
+                let tickets = model.on_visible_rows_changed(target_row..target_row + 40);
+                let before = model.cell_view(target_row, 0);
+                eprintln!(
+                    "tracer_probe event=scroll_unloaded row={target_row} before_settle={}",
+                    format_cell_view(&before)
+                );
+                tickets
+            });
+            {
+                let mut guard = replica.lock().unwrap_or_else(PoisonError::into_inner);
+                for ticket in &tickets {
+                    let res = fetcher(ticket);
+                    let _ = guard.complete_fetch(ticket, res);
+                }
+            }
+            list_panel.refresh(cx);
+            table.read_with(cx, |state, _cx| {
+                let after = state.delegate().model().cell_view(target_row, 0);
+                eprintln!(
+                    "tracer_probe event=scroll_settled row={target_row} after_settle={} tickets={}",
+                    format_cell_view(&after),
+                    tickets.len()
+                );
+            });
+        });
+    }
+
+    fn format_cell_view(cell: &CellView) -> String {
+        match cell {
+            CellView::Placeholder => "placeholder".to_owned(),
+            CellView::Value(v) => format!("value({v})"),
+            CellView::DriftError { message, .. } => format!("drift({message})"),
+            CellView::DriftSpan => "drift_span".to_owned(),
+        }
+    }
+
+    fn build_panel_registry(
+        replica: &Arc<Mutex<Replica<Users>>>,
+        key: &QueryKey<Users>,
+        fetcher: &WindowFetcher,
+        mounted_list: &Arc<Mutex<Option<Entity<TracerUserListPanel>>>>,
+    ) -> ShellPanelRegistry {
+        let mut registry = ShellPanelRegistry::new();
+        let list_replica = Arc::clone(replica);
+        let list_key = key.clone();
+        let list_fetcher = Arc::clone(fetcher);
+        let mounted_slot = Arc::clone(mounted_list);
+        registry.register(LIST_PANEL_KIND, move |_leaf, _area, window, cx| {
+            let panel = cx.new(|cx| {
+                TracerUserListPanel::new(
+                    Arc::clone(&list_replica),
+                    list_key.clone(),
+                    Arc::clone(&list_fetcher),
+                    window,
+                    cx,
+                )
+            });
+            if let Ok(mut slot) = mounted_slot.lock() {
+                *slot = Some(panel.clone());
+            }
+            Arc::new(PanelHandle::new(panel))
+        });
+        registry.register(EDIT_PANEL_KIND, |_leaf, _area, window, cx| {
+            let panel = cx.new(|cx| TracerEditDockPanel::new(synthetic_user(0), window, cx));
+            Arc::new(PanelHandle::new(panel))
+        });
+        registry
     }
 
     pub fn run() {
@@ -277,28 +362,9 @@ mod tracer_app {
             }
         }
 
-        let mut registry = ShellPanelRegistry::new();
-        {
-            let list_replica = Arc::clone(&replica);
-            let list_key = key.clone();
-            let list_fetcher = Arc::clone(&fetcher);
-            registry.register(LIST_PANEL_KIND, move |_leaf, _area, window, cx| {
-                let panel = cx.new(|cx| {
-                    TracerUserListPanel::new(
-                        Arc::clone(&list_replica),
-                        list_key.clone(),
-                        Arc::clone(&list_fetcher),
-                        window,
-                        cx,
-                    )
-                });
-                Arc::new(PanelHandle::new(panel))
-            });
-        }
-        registry.register(EDIT_PANEL_KIND, |_leaf, _area, window, cx| {
-            let panel = cx.new(|cx| TracerEditDockPanel::new(synthetic_user(0), window, cx));
-            Arc::new(PanelHandle::new(panel))
-        });
+        let mounted_list: Arc<Mutex<Option<Entity<TracerUserListPanel>>>> =
+            Arc::new(Mutex::new(None));
+        let registry = build_panel_registry(&replica, &key, &fetcher, &mounted_list);
 
         let app = gpui_platform::application();
         app.run(move |cx: &mut App| {
@@ -328,10 +394,33 @@ mod tracer_app {
                 });
                 cx.new(|cx| Root::new(workspace_view, window, cx))
             });
+            let probe_scroll = std::env::var("GPUI_ADMIN_PROBE_SCROLL")
+                .ok()
+                .and_then(|s| s.parse::<usize>().ok());
+            let mounted_for_probe = Arc::clone(&mounted_list);
+            let replica_for_probe = Arc::clone(&replica);
+            let fetcher_for_probe = Arc::clone(&fetcher);
+
             cx.spawn(async move |cx| {
                 if let Err(err) = open_task.await {
                     eprintln!("failed to open tracer window: {err:?}");
                     cx.update(|app| app.quit());
+                    return;
+                }
+                if let Some(target_row) = probe_scroll {
+                    let panel_opt = mounted_for_probe.lock().ok().and_then(|slot| slot.clone());
+                    cx.update(|app| {
+                        if let Some(panel) = panel_opt {
+                            run_scroll_probe(
+                                &panel,
+                                &replica_for_probe,
+                                &fetcher_for_probe,
+                                target_row,
+                                app,
+                            );
+                        }
+                        app.quit();
+                    });
                 }
             })
             .detach();
