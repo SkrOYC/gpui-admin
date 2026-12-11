@@ -229,7 +229,7 @@ A save attempted while the Backend is unreachable, before this dispatch, fails f
 
 **Absorbed from:** `flow-object-upload-lifecycle`.
 
-Ordering invariant, the PB-2 ruling (object-first inside the staged lifecycle): a committed Record never carries a dangling reference. Bytes land before the record write; every failure path either lands nothing or leaves an observable, best-effort-cleaned orphan. Upload begins at dispatch, after the Undo Window, so revocation leaves no uploaded object. Unconfigured, the field degrades to a reference-as-text input and this chapter does not run.
+Ordering invariant, the PB-2 ruling (object-first inside the staged lifecycle): a committed Record never carries a dangling reference. Bytes land before the record write; every failure path either lands nothing or leaves an object that is cleaned up best-effort or reported as a possible orphan. Upload begins at dispatch, after the Undo Window, so revocation leaves no uploaded object. Unconfigured, the field degrades to a reference-as-text input and this chapter does not run.
 
 ```mermaid
 sequenceDiagram
@@ -261,12 +261,17 @@ sequenceDiagram
             R3->>R1: dispatch record mutation carrying reference
             alt confirmed
                 R1-->>R3: settled: confirmed
-            else record rejected / transport failure
+            else record definitely rejected
                 R1-->>R3: settled: failed
                 R3->>R2: roll back overlay (subtraction — replica truth intact)
                 R3->>R10: best-effort delete of uploaded object
                 R10->>OS: cleanup delete
                 Note over R3,OS: cleanup failure is NOT silent: logged to R8<br/>diagnostics as an orphaned-object report.<br/>Scoped exception to subtraction-only rollback:<br/>compensating action on infrastructure, never on records
+            else outcome unknown (lost acknowledgement / transport failure after dispatch)
+                R1-->>R3: settled: failed, commit not ruled out
+                R3->>R2: roll back overlay (subtraction — replica truth intact)
+                R3->>R10: keep uploaded object (no delete)
+                Note over R3,OS: the Backend may have committed the reference:<br/>the object stays and R8 records a possible orphan by key<br/>until reconciliation proves the write did not commit
             end
         else upload fails
             R10-->>R3: object error (taxonomy)
@@ -280,8 +285,8 @@ sequenceDiagram
 
 ### Failure path — object upload
 
-Revoke during the Undo Window dispatches nothing and uploads nothing. Upload failure rolls the overlay back, preserves input, offers retry or discard (CAP-021), refreshes the form from the rollback, and does not dispatch the record. The Backend is untouched. Record rejection or transport failure after a successful upload rolls the overlay back by subtraction, so replica truth stays intact, and asks the object port for a best-effort delete. That delete is a compensating action on infrastructure, not on records. A cleanup failure is logged to BND-14 as an orphaned-object report. A crash between upload success and record settlement leaves an orphaned object discoverable via R8's orphan report sweep. It can never leave a committed Record pointing at nothing.
+Revoke during the Undo Window dispatches nothing and uploads nothing. Upload failure rolls the overlay back, preserves input, offers retry or discard (CAP-021), refreshes the form from the rollback, and does not dispatch the record. The Backend is untouched. A definite Record rejection after a successful upload rolls the overlay back by subtraction, so replica truth stays intact, and asks the object port for a best-effort delete. That delete is a compensating action on infrastructure, not on records. A cleanup failure is logged to BND-14 as an orphaned-object report. When the Record write was sent but its outcome is unknown, because the acknowledgement was lost or the transport failed after dispatch, the Backend may already hold the reference: the overlay still rolls back, but the object is kept and reported to BND-14 as a possible orphan until reconciliation proves the write did not commit (operator ruling T2, synthesis A3 in `reports/2026-12-10-interview-techspec.md`). A crash between upload success and record settlement leaves an orphaned object discoverable via R8's orphan report sweep. It can never leave a committed Record pointing at nothing.
 
 ## Failure paths
 
-Typing fails soft per field, and the input stays. A Draft write that fails leaves the work in the open form. A Draft for a deleted Record is dropped with a notice. A concurrent Backend change while the form is dirty shows a non-blocking warning, and a later save is last-write-wins unless conditional update is declared. After save, revoke sends nothing. Delete confirms before staging. Dispatch is per-Record FIFO. Field errors return to the exact Fields. Any other rejection preserves the input on the open form or, if the form is gone, on a shell notification. File and image bytes upload at dispatch, after the Undo Window, and before the record write. Upload failure leaves the Backend untouched. A later record failure best-effort deletes the object and reports an orphan when that delete fails. Unconfigured, the field is reference-as-text and the upload chapter does not run.
+Typing fails soft per field, and the input stays. A Draft write that fails leaves the work in the open form. A Draft for a deleted Record is dropped with a notice. A concurrent Backend change while the form is dirty shows a non-blocking warning, and a later save is last-write-wins unless conditional update is declared. After save, revoke sends nothing. Delete confirms before staging. Dispatch is per-Record FIFO. Field errors return to the exact Fields. Any other rejection preserves the input on the open form or, if the form is gone, on a shell notification. File and image bytes upload at dispatch, after the Undo Window, and before the record write. Upload failure leaves the Backend untouched. A later definite record rejection best-effort deletes the object and reports an orphan when that delete fails; an unknown record outcome keeps the object and reports it as a possible orphan. Unconfigured, the field is reference-as-text and the upload chapter does not run.

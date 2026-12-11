@@ -1,4 +1,11 @@
 entries:
+  - version: v0.3.2
+    date: 2026-12-10
+    fixed:
+      - "Object-upload chapter of flow-mutation-lifecycle, its failure paths, flow-provider-contract-and-capabilities, resilience.md, and BND-09 (boundaries.yaml and containers.md): only a definite Record rejection triggers best-effort deletion of the uploaded object. When the Record write was sent but its outcome is unknown (a lost acknowledgement or a transport failure after dispatch), the object is kept and reported as a possible orphan until reconciliation proves the write did not commit, so a committed Record never points at a deleted object (operator ruling T2, synthesis A3 in reports/2026-12-10-interview-techspec.md, already recorded in tech-spec/contracts/object_store.md invariant 4). No scope or boundary change."
+    upstream:
+      prd: v0.3.1
+    by: patch-lane
   - version: v0.3.1
     date: 2026-12-10
     changed:

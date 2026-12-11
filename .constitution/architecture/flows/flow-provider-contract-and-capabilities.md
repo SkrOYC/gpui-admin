@@ -200,7 +200,7 @@ None-mode presents no sign-in surface, and every capability stays functional (CA
 
 **Absorbed citation from:** `flow-object-upload-lifecycle`. The ordering (PB-2: dispatch-time, object-first inside the staged lifecycle, best-effort cleanup) and every failure path of that file live in `flow-mutation-lifecycle`, chapter "Object upload ordering", the companion sequence of that lifecycle.
 
-The invariant the Adopter relies on: a committed Record never carries a dangling reference. Bytes land before the record write. Upload begins at dispatch, after the Undo Window, so a revoke uploads nothing. Record rejection or transport failure triggers best-effort cleanup. A cleanup that itself fails is reported to diagnostics as an orphaned object. The sequence and the failure paths are the object-upload chapter of `flow-mutation-lifecycle`. Unconfigured, the field is a reference-as-text input and that chapter does not run.
+The invariant the Adopter relies on: a committed Record never carries a dangling reference. Bytes land before the record write. Upload begins at dispatch, after the Undo Window, so a revoke uploads nothing. A definite Record rejection triggers best-effort cleanup. A cleanup that itself fails is reported to diagnostics as an orphaned object. An unknown Record outcome, such as a lost acknowledgement, keeps the object and reports it as a possible orphan, because the Backend may have committed the reference. The sequence and the failure paths are the object-upload chapter of `flow-mutation-lifecycle`. Unconfigured, the field is a reference-as-text input and that chapter does not run.
 
 ## Failure paths
 
