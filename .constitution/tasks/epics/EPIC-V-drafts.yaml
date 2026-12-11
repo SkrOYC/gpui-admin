@@ -66,7 +66,7 @@ tickets:
       - "STOP if integrating needs edits to the form or app modules beyond the seams they publish; those modules belong to other epics in this wave, so escalate to the epic lead."
       - "STOP if a Draft could ever be dispatched to the Backend; CAP-025 forbids it."
     description: >-
-      CAP-025 with ruling T3, built on the form panels' published seams and the composition's published local state. Edits to Draft-eligible Fields (never Password or no_draft) are captured as raw input through the debounced writer. Opening an Edit panel for a key with a Draft restores the raw input on top of the fresh Record as baseline, keeping ADR-009's previous correct; any baseline digest that differs raises the non-blocking drift warning naming those Fields in the panel's notice area (CAP-023), and offline the Draft restores first and compares when the Record arrives. A changed declaration fingerprint restores compatible Fields, flags changed widgets, and keeps removed or incompatible Fields as read-only recovered entries. Clearing follows T3: discard deletes at once; save marks the Draft submitted and writes it immediately; Backend confirmation deletes it; revocation in the Undo Window returns it to active; a rejection keeps it; on relaunch a submitted Draft restores with a notice, or is deleted silently when every dirty raw value already equals Backend truth; a Draft for a deleted Record is dropped with a notice that still shows the raw values. One live Edit panel per key writes a Draft. The writer registers its own flush on application quit. Settles on acceptance: prd/capabilities.yaml#CAP-025; tech-spec/data-models/drafts.meta.yaml (integration half); architecture/flows/flow-mutation-lifecycle.md (Draft chapter as patched for T3).
+      CAP-025 with ruling T3, built on the form panels' published seams and the composition's published local state. Edits to Draft-eligible Fields (never Password or no_draft) are captured as raw input through the debounced writer. Opening an Edit panel for a key with a Draft restores the raw input on top of the fresh Record as baseline, keeping ADR-009's previous correct; any baseline digest that differs raises the non-blocking drift warning naming those Fields in the panel's notice area (CAP-023), and offline the Draft restores first and compares when the Record arrives. A changed declaration fingerprint restores compatible Fields, flags changed widgets, and keeps removed or incompatible Fields as read-only recovered entries. Clearing follows T3: discard deletes at once; save marks the Draft submitted with its submission identity and writes it immediately; Backend confirmation of that submission deletes it, while a settlement of an earlier submission never touches newer input; revocation in the Undo Window returns it to active; a rejection keeps it; on relaunch a submitted Draft restores with a notice, or is deleted silently when every dirty raw value already equals Backend truth; a Draft for a deleted Record is dropped with a notice that still shows the raw values. One live Edit panel per key writes a Draft. The writer registers its own flush on application quit. Settles on acceptance: prd/capabilities.yaml#CAP-025; tech-spec/data-models/drafts.meta.yaml (integration half); architecture/flows/flow-mutation-lifecycle.md (Draft chapter as patched for T3).
     acceptance:
       mode: gherkin
       evidence: |
@@ -81,6 +81,10 @@ tickets:
         Given a saved change inside its Undo Window
         When the Operator revokes it
         Then the Draft returns to active; when another save is confirmed by MockProvider the Draft file is gone; when MockProvider rejects it the Draft stays
+
+        Given a save A of a Record still pending at MockProvider and newer input B typed for the same Record and persisted as its Draft
+        When MockProvider confirms A
+        Then the Draft holding B stays, and a relaunch restores B verbatim (drafts.md invariant 5: settlement acts only on the submission that wrote the Draft)
     flows: [flow-mutation-lifecycle]
     certainty: assumed
     status: planned
@@ -97,12 +101,12 @@ tickets:
     stop_conditions:
       - "STOP if the example needs an environment variable for configuration beyond what the recipe passes; guidelines forbid it."
     description: >-
-      R18 feature example examples/drafts (package example-drafts, publish = false) composed through the facade over MockProvider, with an explicit local-state directory so the probe can inspect files. The new member is appended to the shared root manifest. Settles on acceptance: tech-spec/data-models/drafts.meta.yaml (kill-and-relaunch probe on the Linux lane); prd/capabilities.yaml#CAP-025 (window observation).
+      R18 feature example examples/drafts (package example-drafts, publish = false) composed through the facade over MockProvider, with an explicit local-state directory so the probe can inspect files. The new member is appended to the shared root manifest. Settles on acceptance: tech-spec/data-models/drafts.meta.yaml (kill-and-relaunch probe on the Linux lane); prd/capabilities.yaml#CAP-025 (window observation); tech-spec/adrs/ADR-015-drafts-persistence.md (consequences, which stay assumed until the probe passes on both P0 lanes, including the directory fsync on APFS).
     acceptance:
       mode: live_probe
       recipe: feature-example-window
       evidence: |
-        Recipe feature-example-window with <feature> = drafts on Linux:
+        Recipe feature-example-window with <feature> = drafts on Linux and on macOS, each run recorded in the manifest:
         - Type into an edit form, wait past the debounce, then kill the process (SIGKILL) instead of quitting.
         - Relaunch: example_probe event=draft_restored key=<digest> fields=<names> with the typed text visible (screenshot).
         - Save and let the scripted Backend confirm: example_probe event=draft_cleared and no file left for that key.

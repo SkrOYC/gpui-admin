@@ -71,7 +71,7 @@ tickets:
 
         Given the embedded List
         When the Operator applies a status filter and edits one ticket
-        Then the filter combines with the scope filter and the edited row shows as pending until confirmed
+        Then the filter combines with the scope filter, and the edit stages one Pending Change for that ticket in the same Replica overlay a top-level List reads (the provisional row marking itself is GA-U001's, which runs in parallel)
     flows: [flow-windowed-browsing]
     certainty: assumed
     status: planned

@@ -20,8 +20,9 @@ scope:
     - crates/gpui-admin-macros/src/snapshot.rs
     - crates/gpui-admin-macros/tests/ui
     - crates/gpui-admin
+    - crates/gpui-admin-ui/src/list/mod.rs
+    - examples/showcase/src/main.rs
   out_of_scope:
-    - crates/gpui-admin-ui
     - crates/gpui-admin-cli
     - crates/gpui-admin-macros/src/drift.rs
   tech_spec_patchable:
@@ -43,17 +44,20 @@ tickets:
       in:
         - crates/gpui-admin-core/src/provider
         - crates/gpui-admin-core/src/replica
+        - crates/gpui-admin-core/src/mutation
+        - crates/gpui-admin-core/tests
         - crates/gpui-admin-conformance/src
-      out: [crates/gpui-admin-ui]
+        - crates/gpui-admin-ui/src/list/mod.rs
+        - examples/showcase/src/main.rs
     verification:
-      command: cargo test -p gpui-admin-conformance
-      expected: "exit 0; mock_passes_conformance passes with the new null-ordering and drifted-row obligations in the report"
+      command: cargo test --workspace --locked
+      expected: "exit 0; mock_passes_conformance passes with the new null-ordering and drifted-row obligations in the report, and every existing GetListResult construction builds with the new field; the feature-gated tracer, which this command does not compile, is checked by building the tracer-window recipe's launch target (package showcase with feature tracer)"
     stop_conditions:
       - "STOP if any Resource in the tree cannot satisfy Serialize + DeserializeOwned for its Id; that is logical drift against the pinned Provider contract (X1), so report it to the epic lead instead of weakening the bound."
       - "STOP if the drifted-row change needs more than the additive GetListResult field that provider.md records; a wider change to a pinned contract is logical drift for the epic lead."
       - "Root Cargo.toml [workspace.dependencies] and Cargo.lock are shared under R16b: append Stage 3-pinned rows only, let cargo regenerate the lock, never hand-merge it."
     description: >-
-      Lands the additive Provider contract changes the TechSpec interview decided, each with its paired conformance change (RSK-07 atomicity). X1: Resource::Id gains Serialize + DeserializeOwned, which Draft keys, Deep Links, and the Provider codec need. X3 null ordering: nulls sort largest, last under Asc and first under Desc; a new sort obligation over a nullable Field pins it and MockProvider changes from nulls-first to pass it. X3 drifted rows: GetListResult gains a drifted list (window position, id when decodable, Field when known, message); a new obligation feeds a Provider one undecodable row and requires its siblings in items and that row in drifted, and the Replica installs each drifted row as a contained DriftError slot at its window position so one row degrades and the window does not (NFC-20). Existing Providers satisfy the obligation with an empty list. Legacy capability ids (three- and four-digit forms such as CAP-305 or CAP-1001) and stale pointers to pre-constitution epic letters (such as the "lands in Epic G" note in registry/mod.rs, which predates the current EPIC-G) in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: tech-spec/contracts/provider.meta.yaml (re-verified with the X1 and X3 additions); tech-spec/contracts/replica-entry.meta.yaml (drifted rows installed as DriftError slots).
+      Lands the additive Provider contract changes the TechSpec interview decided, each with its paired conformance change (RSK-07 atomicity). X1: Resource::Id gains Serialize + DeserializeOwned, which Draft keys, Deep Links, and the Provider codec need. X3 null ordering: nulls sort largest, last under Asc and first under Desc; a new sort obligation over a nullable Field pins it and MockProvider changes from nulls-first to pass it. X3 drifted rows: GetListResult gains a drifted list (window position, id when decodable, Field when known, message); a new obligation feeds a Provider one undecodable row and requires its siblings in items and that row in drifted, and the Replica installs each drifted row as a contained DriftError slot at its window position so one row degrades and the window does not (NFC-20). Existing Providers satisfy the obligation with an empty list. Because a new public field breaks struct literals, this ticket migrates every existing GetListResult construction in the workspace (core unit and integration tests, MockProvider, the UI list tests in crates/gpui-admin-ui/src/list/mod.rs, and the tracer example's synthetic fetcher in examples/showcase/src/main.rs, which builds only under the tracer feature) and writes the release-note migration entry Compatibility Policy section 3 requires (guidelines.md, Migration and compatibility rules). The ObjectStore trait documentation in provider/object_store.rs, which still says a transport failure triggers cleanup, is rewritten to object_store.md invariants 3 and 4. Legacy capability ids (three- and four-digit forms such as CAP-305 or CAP-1001) and stale pointers to pre-constitution epic letters (such as the "lands in Epic G" note in registry/mod.rs, which predates the current EPIC-G) in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: tech-spec/contracts/provider.meta.yaml (re-verified with the X1 and X3 additions); tech-spec/contracts/replica-entry.meta.yaml (drifted rows installed as DriftError slots).
     acceptance:
       mode: contract_test
       evidence: |

@@ -14,29 +14,28 @@ scope:
   tech_spec_patchable:
     - tech-spec/contracts/provider-postgres.meta.yaml
     - tech-spec/adrs/ADR-012-postgres-provider.md
-estimated_diff_lines: 6000
+estimated_diff_lines: 5750
 estimate_source: planned
 tickets:
   - id: GA-L001
-    title: Create, guarded delete, and bulk fail-fast
+    title: Bulk create and bulk fail-fast
     type: Feature
-    effort: 3
+    effort: 2
     depends_on: []
     scope:
       in: [crates/gpui-admin-provider-postgres]
     verification:
       command: cargo test --locked -p gpui-admin-provider-postgres
-      expected: "exit 0; create, delete, and bulk tests pass against compose PostgreSQL"
+      expected: "exit 0; create_many and bulk fail-fast tests pass against compose PostgreSQL"
     stop_conditions:
-      - "STOP if a bulk path would write without the declared conditional-update guard; bulk actions are P1 (CAP-056) and fail fast here."
+      - "STOP if update_many or delete_many would write without the declared conditional-update guard; bulk actions are P1 (CAP-056) and those two fail fast here. create_many has no previous to guard and is not affected."
     description: >-
-      Completes the baseline operations (contract invariant 6). create inserts without server-owned columns and returns the stored row; delete is one guarded statement comparing previous with IS NOT DISTINCT FROM, with Conflict and NotFound distinguished as for update; update_many and delete_many fail fast with UnsupportedQuery before any write while conditional update is declared. Legacy capability ids and stale epic pointers in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: tech-spec/contracts/provider-postgres.meta.yaml (invariant 6, create and delete half).
+      Completes the baseline operations (contract invariant 6); single-Record create and guarded delete landed in the pilot (GA-K005). create_many commits singular inserts independently and reports per-item outcomes in request order (ADR-012); update_many and delete_many fail fast with UnsupportedQuery before any write while conditional update is declared. Legacy capability ids and stale epic pointers in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: tech-spec/contracts/provider-postgres.meta.yaml (invariant 6, bulk half).
     acceptance:
       mode: contract_test
       evidence: |
         Against compose PostgreSQL in a fresh schema:
-        - create returns the row with server-owned defaults filled; a server-owned value in the payload is never sent.
-        - A guarded delete with a stale previous returns Conflict and leaves the row; with the row gone it returns NotFound.
+        - create_many with one payload that violates a CHECK between two valid ones commits the valid rows and returns per-item outcomes in request order, the middle one a Validation error on its Field.
         - update_many and delete_many return UnsupportedQuery and the table is unchanged.
     flows: [flow-mutation-lifecycle, flow-provider-contract-and-capabilities]
     certainty: assumed
@@ -122,11 +121,11 @@ tickets:
       in: [crates/gpui-admin-provider-postgres]
     verification:
       command: cargo test --locked -p gpui-admin-provider-postgres
-      expected: "exit 0; probe and stop/start recovery tests pass"
+      expected: "exit 0; probe tests pass in the package run; the ignored stop/start recovery test passes when run on its own afterwards with its ignored flag and one test thread"
     stop_conditions:
       - "STOP if classifying a failure needs transport details the connectivity machine must not read; the Provider maps to the taxonomy and the machine reads only that."
     description: >-
-      The PostgreSQL side of CAP-064. PgProvider implements core's optional ConnectivityProbe with SELECT 1, and classifies failures into retryable and non-retryable transport errors so the binding's state machine moves correctly. A live stop/start probe stops the compose database: the binding goes Degraded then Unreachable, a save fails fast without contacting the Backend, and after restart the probe returns it to Healthy and the staleness pass refetches observed queries. Settles on acceptance: tech-spec/contracts/connectivity.meta.yaml (PostgreSQL path); architecture/boundaries.yaml#BND-06 (connectivity part).
+      The PostgreSQL side of CAP-064. PgProvider implements core's optional ConnectivityProbe with SELECT 1, and classifies failures into retryable and non-retryable transport errors so the binding's state machine moves correctly. A live stop/start probe stops the compose database; because stopping it would fail every other test that shares the compose stack, the probe is an ignored test run on its own with one test thread after the package-wide drive finishes, never inside the postgres-conformance drive: the binding goes Degraded then Unreachable, a save fails fast without contacting the Backend, and after restart the probe returns it to Healthy and the staleness pass refetches observed queries. Settles on acceptance: tech-spec/contracts/connectivity.meta.yaml (PostgreSQL path); architecture/boundaries.yaml#BND-06 (connectivity part).
     acceptance:
       mode: gherkin
       evidence: |

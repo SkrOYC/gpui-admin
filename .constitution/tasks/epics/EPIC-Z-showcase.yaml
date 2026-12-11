@@ -59,7 +59,11 @@ tickets:
         When it saves
         Then the object exists in MinIO, the ticket's attachment column holds its ObjectRef, and the image previews
 
-        Live probe (showcase-stack): the recipe's drive still returns one seeded user while the showcase runs, proving the stack it composes against is the recipe's.
+        Live probe (showcase-window), one session from the showcase-stack seed state, with a showcase_probe line per observation recorded in the manifest:
+        - an exchange_rates List read through the billing binding and a tickets List read through the default binding, side by side;
+        - the invoice and attachment saves above confirmed through PostgreSQL, with the object present in MinIO;
+        - each P0 capability the feature examples settled exercised once in the composed window and listed by capability id: List controls and the Show View, the form input catalog, the write lifecycle, Drafts, Relations, Follow and edit focus, Deep Links, and the Connectivity State indicator.
+        The showcase-stack drive returning a seeded user is fixture readiness only, not evidence for this ticket.
     flows: [flow-adopter-onboarding, flow-windowed-browsing, flow-mutation-lifecycle, flow-provider-contract-and-capabilities]
     certainty: assumed
     status: planned
@@ -141,7 +145,7 @@ tickets:
         - NFC-31: the capture of a default-build session lists only localhost 5432 and 9000; threshold zero other destinations.
         - NFC-32: a sentinel password and S3 secret appear in no persisted file; threshold zero occurrences.
         - NFC-50: each P0 happy path completes keyboard-only; threshold 100 percent.
-        Command: the showcase window recipe Stage 3 declares (see stop conditions); per-run results go to the evidence manifest.
+        Command: the showcase-window recipe (guidelines.md); per-run results go to the evidence manifest.
     flows: [flow-windowed-browsing, flow-mutation-lifecycle]
     certainty: assumed
     status: planned
@@ -158,13 +162,13 @@ tickets:
     stop_conditions:
       - "STOP if the benchmark would run in CI or write outside a cache directory; it is a local benchmark (Stage 4 interview defaults) and scratch goes under the user's cache, never /tmp."
     description: >-
-      The SPK-GA-F006 follow-up as a local benchmark, not a CI gate: an ignored test generates the deterministic 200-Resource by 12-Field format-3 corpus in the split-crate layout the spike recommends, measures the cold check and the incremental check after editing one declaration, and reports derivation_incremental_check_ms_200_resources and derivation_cold_check_ms_200_resources with the composition API's per-Resource monomorphization included (ADR-016 consequence). Settles on acceptance: prd/constraints.yaml#NFC-10.
+      The SPK-GA-F006 follow-up as a local benchmark, not a CI gate: an ignored test generates the deterministic 200-Resource by 12-Field format-3 corpus in the split-crate layout the spike recommends, measures the cold check and the incremental check after editing one declaration, and reports derivation_incremental_check_ms_200_resources and derivation_cold_check_ms_200_resources with the composition API's per-Resource monomorphization included (ADR-016 consequence). Because NFC-10 is measured to a rebuilt running application, which a check neither links nor starts, the corpus also has a minimal binary that composes all 200 Resources and logs a ready line at startup, and the benchmark reports edit_to_running_ms_200_resources from the declaration edit through the incremental build to that ready line. Settles on acceptance: prd/constraints.yaml#NFC-10 (on edit_to_running_ms_200_resources only).
     acceptance:
       mode: benchmark
       constraints: [NFC-10]
       evidence: |
-        Metric: wall-clock of the incremental rebuild after editing one Resource declaration in the 200-Resource corpus, plus the cold check, on the reference laptop.
-        Threshold: below 30 s (NFC-10 goal); the cold check is tracked as a trend only.
+        Metric: wall-clock from editing one Resource declaration in the 200-Resource corpus through the incremental build to the rebuilt binary's ready line (edit_to_running_ms_200_resources), on the reference laptop; the incremental and cold checks are reported beside it.
+        Threshold: below 30 s for edit_to_running_ms_200_resources (NFC-10 goal); both check timings are tracked as a trend only.
         Command: the ignored build_trend test in gpui-admin-cli, run locally under cargo test --locked -p gpui-admin-cli with ignored tests included; numbers, hardware, and head go to the evidence manifest.
     flows: [flow-adopter-onboarding]
     certainty: assumed

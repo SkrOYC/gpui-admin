@@ -161,14 +161,13 @@ tickets:
       CAP-006 against NFC-01 and NFC-05: the SPK-GA-C005 recommendations, which the code lacks beyond overscan. Range demands are quantized to page boundaries (128-row pages, 32 rows of overscan) so small scroll deltas stop emitting one fetch per frame; superseded scrub tickets are debounced with a 50 to 80 ms settle window when velocity exceeds a page per frame and cancelled, capping in-flight ranges at a configurable 4 to 8; and an LRU eviction cap on resident rows per QueryEntry (configurable, default between 25,000 and 50,000) bounds memory over long multi-jump sessions. Settles on acceptance: prd/capabilities.yaml#CAP-006 (with GA-O006); tech-spec/contracts/replica-entry.meta.yaml (re-verified with eviction and quantized demand).
     acceptance:
       mode: invariant
-      supplementary: [benchmark]
       constraints: [NFC-01, NFC-05]
       evidence: |
         Invariants, checked by replica:: tests replaying deterministic scroll traces modeled on SPK-GA-C005 scenarios A to D over 10,000,000 rows:
         - Every emitted demand starts and ends on a 128-row page boundary.
         - In-flight ranges never exceed the configured cap; superseded scrub tickets are cancelled.
         - Resident rows per QueryEntry never exceed the configured cap after 1,000 random jumps, and no observed or overlaid row is evicted.
-        Benchmark (supplementary): frame-time and RSS example_probe lines from GA-O006's continuous scroll over 10,000,000 synthetic rows; thresholds from NFC-01 (no sustained drop below 60 fps, placeholders never block) and NFC-05 (at most 1 GB RSS, no unbounded growth). The showcase epic repeats both on PostgreSQL (GA-Z003).
+        The frame-time and RSS benchmark against NFC-01 and NFC-05 for these changes is GA-O006's, which depends on this ticket and owns the instrumented example; this ticket claims only the invariants above. The showcase epic repeats both meters on PostgreSQL (GA-Z003).
     flows: [flow-windowed-browsing]
     certainty: assumed
     status: planned
