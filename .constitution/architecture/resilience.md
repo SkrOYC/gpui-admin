@@ -18,7 +18,7 @@
 **Mutations:**
 - **Never auto-retried.** Retry is an explicit Operator act from the preserved-input state (CAP-304, NFC-21).
 - **Destructive actions are confirmation-gated before staging** (CAP-308): the "are you sure?" gate guards intent, the Undo Window guards regret — two different moments, both required for deletes.
-- **File/image mutations upload first** via R10 (object-first ordering): a committed Record never carries a dangling reference; rejection or revocation triggers best-effort object cleanup whose failures land in R8's orphan report. This is a documented, scoped exception to subtraction-only rollback — compensating action on storage infrastructure, never on replica truth.
+- **File/image mutations upload first** via R10 (object-first ordering): a committed Record never carries a dangling reference; a definite rejection triggers best-effort object cleanup whose failures land in R8's orphan report, and an unknown record outcome (a lost acknowledgement) keeps the object and reports it as a possible orphan; revocation uploads nothing. This is a documented, scoped exception to subtraction-only rollback — compensating action on storage infrastructure, never on replica truth.
 - Per-Record FIFO in R3: a Record's second mutation waits for the first to settle, keeping overlays coherent.
 - Rollback is subtraction: removing the overlay restores pure Backend truth; there are no compensating writes to records.
 - Undo Window semantics: a staged change is not yet dispatched, so revocation is non-occurrence — the strongest possible failure semantics for the most common regret path. Duration defaults framework-wide; the Adopter overrides it per Resource.
