@@ -2,7 +2,7 @@
 
 ## 0. Version
 
-**v0.3.0** — see [`changelog.yaml`](./changelog.yaml).
+**v0.3.1** — see [`changelog.yaml`](./changelog.yaml).
 
 ## Executive Summary
 
