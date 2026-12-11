@@ -33,7 +33,7 @@ tickets:
       command: cargo build --workspace --locked
       expected: "exit 0; package showcase builds with the composed application"
     stop_conditions:
-      - "STOP before claiming acceptance while guidelines declare no recipe that launches the composed showcase window; feature-example-window does not cover package showcase. Route the recipe through a spec-patch milestone of guidelines.md (patchable for this epic) or to Stage 3 through the epic lead."
+      - "STOP if the showcase-window recipe (guidelines.md, owned by this ticket) cannot be made runnable as declared; route the gap through a spec-patch milestone of guidelines.md or to Stage 3 through the epic lead."
       - "STOP if retiring the tracer slice would break the tracer-window recipe; keep it behind its feature until Stage 3 retires that recipe."
       - "STOP if the showcase needs authentication to run; CAP-052 requires full function with none configured."
     description: >-
@@ -41,7 +41,7 @@ tickets:
     acceptance:
       mode: gherkin
       supplementary: [live_probe]
-      recipe: showcase-stack
+      recipe: showcase-window
       evidence: |
         Given the compose stack from the showcase-stack recipe's seed state
         When the composed showcase launches
@@ -94,10 +94,10 @@ tickets:
     scope:
       in: [examples/showcase]
     verification:
-      command: cargo build --workspace --locked
-      expected: "exit 0 for the measured release build; meter results are recorded in the evidence manifest"
+      command: "cargo run --release --locked -p showcase --features meters -- --meter all"
+      expected: "exit 0; every meter prints its value and pass or fail against its PRD goal, and the results are recorded in the evidence manifest"
     stop_conditions:
-      - "STOP before measuring while guidelines declare no meter command or showcase window recipe; route them through a spec-patch milestone of guidelines.md or to Stage 3 through the epic lead, holding only this ticket."
+      - "STOP if the declared meter command (`cargo run --release --locked -p showcase --features meters -- --meter all`, owned by this ticket) or the showcase-window recipe cannot run as declared; route the gap through a spec-patch milestone of guidelines.md or to Stage 3 through the epic lead, holding only this ticket."
       - "STOP if a meter misses its goal; report the measurement and its fail condition to the epic lead rather than tuning thresholds."
     description: >-
       Runs the PRD performance meters on the composed showcase on reference hardware against the scaled dataset, with the showcase emitting probe lines for frame times, startup, and interaction feedback. NFC-01 continuous scroll frame rate over 10,000,000 rows; NFC-02 cold start to an interactive restored Workspace; NFC-03 frame delay of the optimistic presentation; NFC-04 feedback for click, focus, panel drag, and tab switch; NFC-05 resident memory under continuous browsing, including growth over a long session. Local benchmarks recorded as evidence, never CI gates. Settles on acceptance: prd/constraints.yaml#NFC-01; prd/constraints.yaml#NFC-02; prd/constraints.yaml#NFC-03; prd/constraints.yaml#NFC-04; prd/constraints.yaml#NFC-05.
@@ -126,7 +126,7 @@ tickets:
       command: cargo build --workspace --locked
       expected: "exit 0 for the measured build; meter results are recorded in the evidence manifest"
     stop_conditions:
-      - "STOP before measuring while guidelines declare no showcase window recipe; route it as GA-Z003 does."
+      - "STOP if the showcase-window recipe cannot run as declared; route it as GA-Z003 does."
       - "STOP if a default build contacts anything but the configured Backends and Object Store; NFC-31 has no exception."
     description: >-
       Runs the remaining PRD meters on the composed showcase. NFC-20: fault injection of one malformed row through a PostgreSQL column the Snapshot no longer matches leaves siblings browsable and editable. NFC-21: every rejection path, including after the form closed, keeps typed content recoverable. NFC-22: clean and killed exits restore the last persisted Workspace. NFC-31: a network capture of a default build shows connections only to the two PostgreSQL databases and MinIO. NFC-32: inspection of every persisted file (layout, Drafts) finds no credential. NFC-50: navigate, browse, edit, save, and undo complete with keyboard only. Settles on acceptance: prd/constraints.yaml#NFC-20; prd/constraints.yaml#NFC-21; prd/constraints.yaml#NFC-22; prd/constraints.yaml#NFC-31; prd/constraints.yaml#NFC-32; prd/constraints.yaml#NFC-50.
