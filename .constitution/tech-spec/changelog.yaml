@@ -1,4 +1,15 @@
 entries:
+  - version: v0.5.2
+    date: 2026-12-10
+    changed:
+      - "guidelines.md front matter: every planned verification command and live-verification recipe names its owning ticket from the Stage 4 graph (tasks v0.6.0): GA-K001, GA-N001, GA-G004, GA-G003, GA-X003, GA-V001, GA-J001, GA-I001; recipes GA-J006, GA-X004, GA-L004, GA-N004, GA-Y002."
+      - "guidelines.md: R16b extends to the root [workspace] members list; an epic that creates a crate appends its path, and a rebase conflict keeps both entries."
+    added:
+      - "guidelines.md: a planned showcase-window recipe (owner GA-Z001) for the composed showcase, and a planned local meter command for the NFC meters on reference hardware (owner GA-Z003)."
+    upstream:
+      prd: v0.3.0
+      architecture: v0.3.1
+    by: patch-lane
   - version: v0.5.1
     date: 2026-12-10
     changed:
