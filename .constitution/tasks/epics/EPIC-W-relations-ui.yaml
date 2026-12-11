@@ -61,7 +61,7 @@ tickets:
     stop_conditions:
       - "STOP if an embedded list needs list-module changes; it must use the List panel's public behavior, because the list module belongs to another epic in this wave."
     description: >-
-      CAP-030's has-many half and CAP-032. A Show View embeds one related List per declared has-many Relation, scoped by a filter on the referencing Field. The embedded List is the same List: windowed browsing, filters, sort, search, Pending Changes with provisional presentation, and freshness all apply, and opening a row opens its Show panel. Settles on acceptance: prd/capabilities.yaml#CAP-030 (has-many half); prd/capabilities.yaml#CAP-032.
+      CAP-030's has-many half and CAP-032. A Show View embeds one related List per declared has-many Relation, scoped by a filter on the referencing Field. The embedded List is the same List: windowed browsing, filters, sort, search, Pending Changes with provisional presentation, and freshness all apply, and opening a row opens its Show panel. Settles on acceptance: prd/capabilities.yaml#CAP-030 (has-many half); prd/capabilities.yaml#CAP-032 (windowing, filtering, search, and freshness; the pending-change observation settles with GA-Z001, after GA-U001 lands).
     acceptance:
       mode: gherkin
       evidence: |

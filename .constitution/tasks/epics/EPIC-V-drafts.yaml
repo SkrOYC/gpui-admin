@@ -85,6 +85,14 @@ tickets:
         Given a save A of a Record still pending at MockProvider and newer input B typed for the same Record and persisted as its Draft
         When MockProvider confirms A
         Then the Draft holding B stays, and a relaunch restores B verbatim (drafts.md invariant 5: settlement acts only on the submission that wrote the Draft)
+
+        Given a create panel with typed input that the Operator saves
+        When the process is killed before MockProvider confirms and the application relaunches
+        Then the create slot's Draft restores as submitted with the possible-duplicate notice (ADR-015), and a later confirmation of a new save deletes it
+
+        Given an edit form with typed input
+        When the Operator closes the panel and reopens it, and then explicitly discards
+        Then the close keeps the Draft and the reopen restores it, and the discard deletes it at once so a relaunch restores nothing
     flows: [flow-mutation-lifecycle]
     certainty: assumed
     status: planned
