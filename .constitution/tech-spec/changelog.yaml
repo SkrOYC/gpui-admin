@@ -2,7 +2,7 @@ entries:
   - version: v0.5.3
     date: 2026-12-10
     added:
-      - "contracts/form-input-catalog.md: the form panel seams that the Drafts and write-lifecycle work consume (raw input changed, submitted with a submission identity its settlement also carries, closed, apply raw input, and a notice area), pinned as observable obligations so Stage 4 does not have to define them; the sidecar's assumption and settles_when follow."
+      - "contracts/form-input-catalog.md: the form panel seams that the Drafts and write-lifecycle work consume (raw input changed; submitted, for Edit and Create alike, with the submission identity its settlement also carries; explicitly discarded, distinct from closed; closed; apply raw input; and a notice area), pinned as observable obligations so Stage 4 does not have to define them; the sidecar's assumption and settles_when follow."
     fixed:
       - "data-models/drafts.md invariant 5 and the envelope: a submitted Draft records the submission that wrote it, and confirmation, revocation, or rejection acts only on that generation, so confirming an earlier save no longer deletes newer input typed for the same Record. This refines how ruling T3 (reports/2026-12-10-interview-techspec.md) is applied without changing it; drafts.meta.yaml settles_when adds the case."
       - "contracts/form-input-catalog.meta.yaml settles_when: each Widget variant is driven through the failure states it can produce, because identity parsers and closed-choice widgets cannot fail parsing or membership through their public interface."
