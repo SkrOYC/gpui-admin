@@ -15,7 +15,9 @@ surfaces:
   - "crates/gpui-admin-conformance/src/**"
   - "crates/gpui-admin-core/src/**"
   - "crates/gpui-admin-macros/src/**"
-  - "crates/gpui-admin-provider-supabase/src/**"
+  - "crates/gpui-admin-drift/src/**"
+  - "crates/gpui-admin-object-store-s3/src/**"
+  - "crates/gpui-admin-provider-postgres/src/**"
   - "crates/gpui-admin-ui/src/**"
 diff_exclusions: ["**/Cargo.lock", "**/*.snap"]
 default_branch: master
