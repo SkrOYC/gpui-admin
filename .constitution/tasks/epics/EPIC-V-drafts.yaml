@@ -1,0 +1,112 @@
+id: V
+name: Drafts
+kind: product
+priority: 12
+capabilities: [CAP-025]
+depends_on: [S]
+scope:
+  paths:
+    - crates/gpui-admin-ui/src/drafts
+    - crates/gpui-admin-ui/drafts.schema.json
+    - crates/gpui-admin-ui/Cargo.toml
+    - examples/drafts
+  out_of_scope:
+    - crates/gpui-admin-ui/src/form
+    - crates/gpui-admin-ui/src/app
+    - crates/gpui-admin-ui/src/state_store.rs
+  tech_spec_patchable:
+    - tech-spec/data-models/drafts.meta.yaml
+    - tech-spec/data-models/drafts.md
+    - tech-spec/adrs/ADR-015-drafts-persistence.md
+estimated_diff_lines: 3000
+estimate_source: planned
+tickets:
+  - id: GA-V001
+    title: Drafts store engine and its JSON Schema
+    type: Feature
+    effort: 5
+    depends_on: []
+    scope:
+      in:
+        - crates/gpui-admin-ui/src/drafts
+        - crates/gpui-admin-ui/drafts.schema.json
+        - crates/gpui-admin-ui/Cargo.toml
+    verification:
+      command: "cargo test --locked -p gpui-admin-ui drafts::"
+      expected: "exit 0; round-trip, schema, permission, atomicity, and robustness tests pass"
+    stop_conditions:
+      - "STOP if a persisted type could hold a credential, a signed URL, or file bytes; drafts.md invariant 1 makes that impossible by construction."
+      - "STOP if sha2 at its stack.yaml pin cannot be added to the ui manifest without a version change; a new pin is a Stage 3 row."
+    description: >-
+      ADR-015 and data-models/drafts.md, format version 1, creating the drafts.schema.json artifact generated through schemars from the persisted types. Root under the local data directory (or the composition's LocalState choice), one file per Draft named by the SHA-256 of a versioned, length-prefixed key encoding (binding, Resource key, and Record id or create slot), the full key stored and compared on load. The envelope holds format version, key, timestamps, phase (active or submitted), declaration fingerprint, dirty Fields with raw input verbatim, baseline digests, and recovered entries. Writes are atomic (temporary file, fsync, rename, directory fsync); on Unix directories are 0700 and files 0600 from creation and an existing drafts directory is tightened. One process-wide writer thread keeps only the newest pending write per key, ordered per key, with a 500 ms debounce and a 2 s maximum. A newer format version is left untouched and listed, an older one migrated, an unparseable file renamed aside as corrupt and listed; a failed write logs the key only. The ui manifest adds sha2 at its stack.yaml pin. Legacy capability ids and stale epic pointers in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: tech-spec/data-models/drafts.meta.yaml (store half).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        drafts:: tests:
+        - Drafts holding raw input that fails parsing and rules, a Decimal, and a composite id round-trip verbatim.
+        - The schema generated from the persisted types equals the committed drafts.schema.json.
+        - Files are 0600 inside a 0700 directory on Unix; a pre-existing looser directory is tightened.
+        - A child writer killed mid-write leaves the previous generation complete.
+        - A Password Field and a no_draft Field never appear in the file bytes (sentinel search).
+        - A key collision (same digest, different stored key) is never applied; a corrupt file is renamed aside and listed.
+    flows: [flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned
+  - id: GA-V002
+    title: Draft capture, restore, and clearing on Backend confirmation
+    type: Feature
+    effort: 5
+    depends_on: [GA-V001]
+    scope:
+      in: [crates/gpui-admin-ui/src/drafts]
+    verification:
+      command: "cargo test --locked -p gpui-admin-ui drafts::"
+      expected: "exit 0; capture, restore, and T3 clearing tests pass headlessly"
+    stop_conditions:
+      - "STOP if integrating needs edits to the form or app modules beyond the seams they publish; those modules belong to other epics in this wave, so escalate to the epic lead."
+      - "STOP if a Draft could ever be dispatched to the Backend; CAP-025 forbids it."
+    description: >-
+      CAP-025 with ruling T3, built on the form panels' published seams and the composition's published local state. Edits to Draft-eligible Fields (never Password or no_draft) are captured as raw input through the debounced writer. Opening an Edit panel for a key with a Draft restores the raw input on top of the fresh Record as baseline, keeping ADR-009's previous correct; any baseline digest that differs raises the non-blocking drift warning naming those Fields in the panel's notice area (CAP-023), and offline the Draft restores first and compares when the Record arrives. A changed declaration fingerprint restores compatible Fields, flags changed widgets, and keeps removed or incompatible Fields as read-only recovered entries. Clearing follows T3: discard deletes at once; save marks the Draft submitted and writes it immediately; Backend confirmation deletes it; revocation in the Undo Window returns it to active; a rejection keeps it; on relaunch a submitted Draft restores with a notice, or is deleted silently when every dirty raw value already equals Backend truth; a Draft for a deleted Record is dropped with a notice that still shows the raw values. One live Edit panel per key writes a Draft. The writer registers its own flush on application quit. Settles on acceptance: prd/capabilities.yaml#CAP-025; tech-spec/data-models/drafts.meta.yaml (integration half); architecture/flows/flow-mutation-lifecycle.md (Draft chapter as patched for T3).
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given an edit form with typed but unsaved input
+        When the debounce elapses and the panel is closed and reopened
+        Then the raw input is back verbatim, including text that fails its rule
+
+        Given a Draft whose baseline digest for priority differs from the fresh Record
+        When the form restores it
+        Then the notice names priority and editing is not blocked
+
+        Given a saved change inside its Undo Window
+        When the Operator revokes it
+        Then the Draft returns to active; when another save is confirmed by MockProvider the Draft file is gone; when MockProvider rejects it the Draft stays
+    flows: [flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned
+  - id: GA-V003
+    title: Drafts feature example with kill-and-relaunch
+    type: Feature
+    effort: 2
+    depends_on: [GA-V002]
+    scope:
+      in: [examples/drafts]
+    verification:
+      command: cargo build --workspace --locked
+      expected: "exit 0; package example-drafts builds"
+    stop_conditions:
+      - "STOP if the example needs an environment variable for configuration beyond what the recipe passes; guidelines forbid it."
+    description: >-
+      R18 feature example examples/drafts (package example-drafts, publish = false) composed through the facade over MockProvider, with an explicit local-state directory so the probe can inspect files. The new member is appended to the shared root manifest. Settles on acceptance: tech-spec/data-models/drafts.meta.yaml (kill-and-relaunch probe on the Linux lane); prd/capabilities.yaml#CAP-025 (window observation).
+    acceptance:
+      mode: live_probe
+      recipe: feature-example-window
+      evidence: |
+        Recipe feature-example-window with <feature> = drafts on Linux:
+        - Type into an edit form, wait past the debounce, then kill the process (SIGKILL) instead of quitting.
+        - Relaunch: example_probe event=draft_restored key=<digest> fields=<names> with the typed text visible (screenshot).
+        - Save and let the scripted Backend confirm: example_probe event=draft_cleared and no file left for that key.
+        - The Draft file mode is 0600 in a 0700 directory, recorded in the manifest.
+    flows: [flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned

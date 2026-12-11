@@ -1,0 +1,195 @@
+id: U
+name: Write lifecycle UI and attachments
+kind: product
+priority: 9
+capabilities: [CAP-019, CAP-020, CAP-021, CAP-023, CAP-027, CAP-049]
+depends_on: [N, O, S]
+scope:
+  paths:
+    - crates/gpui-admin-ui/src/pending
+    - crates/gpui-admin-ui/src/list
+    - crates/gpui-admin-ui/src/form/upload.rs
+    - crates/gpui-admin-ui/src/app
+    - crates/gpui-admin-core/src/mutation
+    - examples/write-lifecycle
+  out_of_scope:
+    - crates/gpui-admin-ui/src/form/mod.rs
+    - crates/gpui-admin-ui/src/form/field.rs
+    - crates/gpui-admin-ui/src/drafts
+    - crates/gpui-admin-ui/src/show
+    - crates/gpui-admin-ui/src/shell
+  tech_spec_patchable:
+    - tech-spec/contracts/object_store.meta.yaml
+    - tech-spec/adrs/ADR-005-replica-lww-overlay.md
+estimated_diff_lines: 5250
+estimate_source: planned
+tickets:
+  - id: GA-U001
+    title: Provisional presentation of Pending Changes
+    type: Feature
+    effort: 3
+    depends_on: []
+    scope:
+      in: [crates/gpui-admin-ui/src/list]
+    verification:
+      command: "cargo test -p gpui-admin-ui list::"
+      expected: "exit 0; provisional and pending row tests pass"
+    stop_conditions:
+      - "STOP if showing a pending creation would place it at a final sorted position; CAP-019 requires it to stay visibly provisional."
+    description: >-
+      CAP-019. Pending Changes appear immediately in every affected open panel from the Replica's overlay: a pending edit marks its row and Fields as unconfirmed; a pending creation appears in the provisional band, visibly provisional rather than faked into a final position, and moves into place only on Backend confirmation. Presentation never waits on the Backend (NFC-03 is measured end to end in GA-Z003). Legacy capability ids and stale epic pointers in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: prd/capabilities.yaml#CAP-019.
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a list:tickets panel and an edit panel for one of its rows over MockProvider with latency
+        When the Operator saves a status change
+        Then in the same frame the list row shows the new status marked unconfirmed, and the mark clears when MockProvider confirms
+
+        Given a list sorted by title
+        When the Operator creates a ticket
+        Then the new row shows in the provisional band, not at its sorted position, until confirmation installs it
+    flows: [flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned
+  - id: GA-U002
+    title: Undo Window countdown and revoke
+    type: Feature
+    effort: 3
+    depends_on: []
+    scope:
+      in:
+        - crates/gpui-admin-ui/src/pending
+        - crates/gpui-admin-ui/src/app
+    verification:
+      command: cargo test --workspace --locked
+      expected: "exit 0; Undo Window UI tests pass headlessly"
+    stop_conditions:
+      - "STOP if revocation could race dispatch and still reach the Backend; a revoked change never dispatches (CAP-020)."
+    description: >-
+      CAP-020. Each Pending Change shows a non-modal countdown for its effective Undo Window (Resource override, else the application default, else 5 s) with a revoke action and a keyboard shortcut (NFC-50); a revoked change rolls back visibly and never reaches the Backend. The pending surface mounts in every Workspace window through the app module. Settles on acceptance: prd/capabilities.yaml#CAP-020.
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given an application default Undo Window and a Resource declared with inherit_undo_window
+        When the Operator saves an edit
+        Then a countdown for the application default appears
+
+        Given that countdown is running
+        When the Operator presses the revoke shortcut
+        Then the overlay rolls back and MockProvider records no update after the window elapses
+    flows: [flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned
+  - id: GA-U003
+    title: Visible rollback with retry and discard after the form closes
+    type: Feature
+    effort: 5
+    depends_on: [GA-U002]
+    scope:
+      in:
+        - crates/gpui-admin-ui/src/pending
+        - crates/gpui-admin-core/src/mutation
+    verification:
+      command: cargo test --workspace --locked
+      expected: "exit 0; rejection, retry, and discard tests pass"
+    stop_conditions:
+      - "STOP if any rejection path loses typed content; NFC-21's goal is 100 percent."
+    description: >-
+      CAP-021 and NFC-21. A rejected mutation rolls back visibly and its typed input is preserved; a failed-changes surface lists every rejected change with its reason, offering retry and discard even after the originating form has closed, and reopening the Record's form restores the preserved input through the form's raw-input seam. Fail-fast saves while a binding is Unreachable land in the same retry state. Settles on acceptance: prd/capabilities.yaml#CAP-021; prd/constraints.yaml#NFC-21.
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given an edit form whose save MockProvider rejects with Conflict
+        When the Operator closes the form
+        Then the failed-changes surface lists the change with its reason and the row shows its confirmed value
+
+        Given that listed change
+        When the Operator chooses retry
+        Then the same patch dispatches again with its previous baseline
+
+        Given another listed change
+        When the Operator reopens the Record's form
+        Then the typed values are back in their Fields, and discard removes the entry and its preserved input
+    flows: [flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned
+  - id: GA-U004
+    title: Mid-edit change warning
+    type: Feature
+    effort: 2
+    depends_on: []
+    scope:
+      in: [crates/gpui-admin-ui/src/pending]
+    verification:
+      command: cargo test --workspace --locked
+      expected: "exit 0; mid-edit warning tests pass"
+    stop_conditions:
+      - "STOP if the warning would block editing or saving; CAP-023 warns without blocking."
+    description: >-
+      CAP-023. When the Replica installs a Backend change to a Record whose Edit panel is open, the panel's notice area shows a non-blocking warning naming the changed Fields; editing continues and a save remains guarded by its previous baseline, so a real conflict still surfaces as Conflict. The Drafts restore uses the same notice area for its drift warning (GA-V002). Settles on acceptance: prd/capabilities.yaml#CAP-023.
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given an open edit form for a ticket
+        When MockProvider changes that ticket's priority and the Replica installs it
+        Then the form shows a warning naming priority and the Operator's typed values remain editable
+    flows: [flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned
+  - id: GA-U005
+    title: File and Image inputs with object-first ordering
+    type: Feature
+    effort: 5
+    depends_on: [GA-U003]
+    scope:
+      in:
+        - crates/gpui-admin-ui/src/form/upload.rs
+        - crates/gpui-admin-core/src/mutation
+        - crates/gpui-admin-ui/src/app
+    verification:
+      command: "cargo test -p gpui-admin-core mutation::"
+      expected: "exit 0; object-first ordering, cleanup, and possible-orphan tests pass with MemoryStore"
+    stop_conditions:
+      - "STOP if an upload would begin before dispatch; object-first ordering starts uploads only after the Undo Window (object_store.md invariant 2)."
+      - "STOP if a lost Record acknowledgement could lead to deleting the uploaded object before non-commit is proven (object_store.md invariant 4)."
+    description: >-
+      CAP-049's UI half and CAP-027's File and Image rows. FileUpload and ImageUpload offer a file chooser; the Field holds the chosen local path until dispatch. At dispatch after the Undo Window, the Mutation Coordinator uploads every attachment of the change through the composed Object Store, shows progress from UploadProgress, and sends the Record mutation only after every upload succeeded. On a definite rejection, or an upload failure before the Record is sent, it deletes the new objects best-effort and reports cleanup failures as structured orphan warnings that never replace the mutation failure; after a lost acknowledgement it keeps the objects and reports each as a possible orphan by key. Image previews fetch through get with a caller size bound. With no Object Store configured the inputs stay reference-as-text. The composed Object Store reaches the coordinators through the app module. Settles on acceptance: tech-spec/contracts/object_store.meta.yaml (lifecycle half); prd/capabilities.yaml#CAP-049 (UI half).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        mutation:: tests with MemoryStore and MockProvider:
+        - A revoked change with an attachment never calls put.
+        - A dispatched change calls put for each attachment before the Record update, and the update carries the returned ObjectRef.
+        - A Validation rejection deletes the new objects; a failing delete emits one orphan warning and the reported failure stays the Validation.
+        - A transport failure after the Record was sent keeps the objects and emits a possible-orphan warning per key.
+        - With no Object Store configured the File Field accepts a serialized ObjectRef as text.
+    flows: [flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned
+  - id: GA-U006
+    title: Write-lifecycle feature example
+    type: Feature
+    effort: 3
+    depends_on: [GA-U001, GA-U004, GA-U005]
+    scope:
+      in: [examples/write-lifecycle]
+    verification:
+      command: cargo build --workspace --locked
+      expected: "exit 0; package example-write-lifecycle builds"
+    stop_conditions:
+      - "STOP if the example needs an environment variable for configuration beyond what the recipe passes; guidelines forbid it."
+    description: >-
+      R18 feature example examples/write-lifecycle (package example-write-lifecycle, publish = false) composed through the facade over MockProvider with scripted latency, rejections, and Backend changes, and MemoryStore as the Object Store, plus a second binding without a store. The new member is appended to the shared root manifest. Settles on acceptance: prd/capabilities.yaml#CAP-019, CAP-020, CAP-021, and CAP-023 (window observations); prd/capabilities.yaml#CAP-027 (File and Image rows).
+    acceptance:
+      mode: live_probe
+      recipe: feature-example-window
+      evidence: |
+        Recipe feature-example-window with <feature> = write-lifecycle:
+        - example_probe event=provisional_create and event=confirmed for a created row (screenshot of the provisional band).
+        - example_probe event=undo_countdown then event=revoked, with no dispatch line after it.
+        - example_probe event=rejected reason=conflict, the form closed, then event=retry and event=discard from the failed-changes surface.
+        - example_probe event=mid_edit_warning fields=priority.
+        - example_probe event=upload_progress sent=<n> total=<n> reaching the total, then event=record_saved with the ObjectRef; on the binding without a store, event=reference_as_text.
+    flows: [flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned

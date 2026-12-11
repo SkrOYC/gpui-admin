@@ -1,4 +1,23 @@
 entries:
+  - version: v0.6.0
+    date: 2026-12-10
+    by: stage
+    added:
+      - "Stage 4 Evolution pass for all remaining P0 capabilities, stopping at demo-complete with release out of the horizon (R2, R5 in reports/2026-12-10-interview-tasks.md): 14 epics, 71 open tickets, 267 open points, plus one deferred ticket. Waves: G; then J, I, K; then O, S, L, N; then U, X, W, V, Y; then Z. Longest chain G, J, O, U, Z at 114 points."
+      - "EPIC-G Core contract foundation (26 points): X1 and X3 Provider contract additions with paired conformance obligations, public DedicatedRuntime and Secret, the pinned connectivity state machine, the pinned core::present module, the Snapshot namespace marker with inherit_undo_window and no_draft, and the facade re-export skeleton."
+      - "EPIC-I Toolchain (22 points): the gpui-admin-drift crate (R17) with the syn 3 and prettyplease 0.3 migration (D4), Snapshot format 3 emission and derivation, scaffold X4, and the grown showcase schema with the billing database (R9, R19)."
+      - "EPIC-J Composition and shell spine (26 points): the pinned ADR-016 composition API, run() with window identity, workspace layout format 2 with edge docks and maximize, the sidebar, the facade prelude, and the shell feature example that makes feature-example-window runnable."
+      - "EPIC-K PostgreSQL Provider pilot (16 points, R7) and EPIC-L PostgreSQL Provider complete (24 points): CAP-047 locally with skips forbidden, CAP-048 over two bindings, the 10M-row offset and count probe, and GA-L008, the hosted conformance run, recorded as deferred with release (R7b)."
+      - "EPIC-N S3-compatible Object Store (14 points): SigV4 vectors, the generic port suite with a public MemoryStore, and the MinIO port suite with GPUI_ADMIN_REQUIRE_S3."
+      - "UI breadth on MockProvider with per-feature examples (R6, R18): EPIC-O List controls, Show View, and presentation (24 points, including the SPK-GA-C005 hardening ticket against NFC-01 and NFC-05), EPIC-S Forms and input catalog (22), EPIC-U Write lifecycle UI and attachments (21), EPIC-V Drafts (12, ruling T3), EPIC-W Relations UI (16), and EPIC-X Shell behaviors (19)."
+      - "EPIC-Y Onboarding guide and agent walkthrough (8 points, R13) and EPIC-Z Showcase (17 points): the composed showcase on two PostgreSQL bindings and MinIO with the NFC meters, and the SPK-GA-F006 build trend as a local benchmark, not a CI gate."
+    changed:
+      - "Estimates use about 250 authored lines per point at the re-measured authored-diff ratio of about 1.03 (R15 and the Calibration section of reports/2026-12-10-interview-tasks.md), not the INFO-CAL figure of 3.33, which counts Cargo.lock, snapshots, and stale bases. Epic G and ticket GA-J001, the single-ticket core API surfaces like H, M, R, and Q, carry a 50 percent uplift. Each ticket's description names the upstream records its acceptance settles (R14)."
+      - "Root Cargo.toml (members and [workspace.dependencies]) and Cargo.lock are in no epic's owned paths; tickets append rows and members under R16b. Concurrency mechanics in constitution.yaml are unchanged: one worktree per epic, type/description branches, squash merge."
+    upstream:
+      prd: v0.3.0
+      architecture: v0.3.1
+      tech-spec: v0.5.1
   - version: v0.5.4
     date: 2026-12-10
     by: reconcile

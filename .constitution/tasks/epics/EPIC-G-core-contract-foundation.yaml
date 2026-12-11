@@ -1,0 +1,211 @@
+id: G
+name: Core contract foundation
+kind: foundation
+priority: 1
+capabilities: [CAP-011, CAP-046, CAP-048, CAP-064]
+depends_on: []
+scope:
+  paths:
+    - crates/gpui-admin-core/src/provider
+    - crates/gpui-admin-core/src/present
+    - crates/gpui-admin-core/src/lib.rs
+    - crates/gpui-admin-core/Cargo.toml
+    - crates/gpui-admin-core/src/derived.rs
+    - crates/gpui-admin-core/src/resource
+    - crates/gpui-admin-core/src/registry/assert.rs
+    - crates/gpui-admin-core/src/replica
+    - crates/gpui-admin-core/src/mutation
+    - crates/gpui-admin-core/tests
+    - crates/gpui-admin-conformance/src
+    - crates/gpui-admin-macros/src/snapshot.rs
+    - crates/gpui-admin-macros/tests/ui
+    - crates/gpui-admin
+  out_of_scope:
+    - crates/gpui-admin-ui
+    - crates/gpui-admin-cli
+    - crates/gpui-admin-macros/src/drift.rs
+  tech_spec_patchable:
+    - tech-spec/contracts/provider.meta.yaml
+    - tech-spec/contracts/connectivity.meta.yaml
+    - tech-spec/contracts/presentation.meta.yaml
+    - tech-spec/contracts/resource_builder.meta.yaml
+    - tech-spec/contracts/replica-entry.meta.yaml
+    - tech-spec/adrs/ADR-013-temporal-number-presentation.md
+estimated_diff_lines: 9750
+estimate_source: planned
+tickets:
+  - id: GA-G001
+    title: "Provider contract additions X1 and X3 with paired conformance obligations"
+    type: Feature
+    effort: 5
+    depends_on: []
+    scope:
+      in:
+        - crates/gpui-admin-core/src/provider
+        - crates/gpui-admin-core/src/replica
+        - crates/gpui-admin-conformance/src
+      out: [crates/gpui-admin-ui]
+    verification:
+      command: cargo test -p gpui-admin-conformance
+      expected: "exit 0; mock_passes_conformance passes with the new null-ordering and drifted-row obligations in the report"
+    stop_conditions:
+      - "STOP if any Resource in the tree cannot satisfy Serialize + DeserializeOwned for its Id; that is logical drift against the pinned Provider contract (X1), so report it to the epic lead instead of weakening the bound."
+      - "STOP if the drifted-row change needs more than the additive GetListResult field that provider.md records; a wider change to a pinned contract is logical drift for the epic lead."
+      - "Root Cargo.toml [workspace.dependencies] and Cargo.lock are shared under R16b: append Stage 3-pinned rows only, let cargo regenerate the lock, never hand-merge it."
+    description: >-
+      Lands the additive Provider contract changes the TechSpec interview decided, each with its paired conformance change (RSK-07 atomicity). X1: Resource::Id gains Serialize + DeserializeOwned, which Draft keys, Deep Links, and the Provider codec need. X3 null ordering: nulls sort largest, last under Asc and first under Desc; a new sort obligation over a nullable Field pins it and MockProvider changes from nulls-first to pass it. X3 drifted rows: GetListResult gains a drifted list (window position, id when decodable, Field when known, message); a new obligation feeds a Provider one undecodable row and requires its siblings in items and that row in drifted, and the Replica installs each drifted row as a contained DriftError slot at its window position so one row degrades and the window does not (NFC-20). Existing Providers satisfy the obligation with an empty list. Legacy capability ids (three- and four-digit forms such as CAP-305 or CAP-1001) and stale pointers to pre-constitution epic letters (such as the "lands in Epic G" note in registry/mod.rs, which predates the current EPIC-G) in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: tech-spec/contracts/provider.meta.yaml (re-verified with the X1 and X3 additions); tech-spec/contracts/replica-entry.meta.yaml (drifted rows installed as DriftError slots).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        Against the public surface of gpui-admin-core and gpui-admin-conformance:
+        - A Resource whose Id is not Serialize + DeserializeOwned no longer satisfies the Resource trait (compile-fail doctest on the trait).
+        - The new sort obligation over a nullable Field passes for MockProvider: nulls come last under Asc and first under Desc, and the report names the obligation.
+        - The new drifted-row obligation passes for MockProvider: the window returns every decodable sibling in items and the scripted undecodable row in drifted with its window position.
+        - A Replica fed that window installs the drifted row as a DriftError slot at its position while sibling rows stay readable (replica tests over MockProvider).
+    flows: [flow-provider-contract-and-capabilities, flow-windowed-browsing]
+    certainty: settled
+    status: planned
+  - id: GA-G002
+    title: Public DedicatedRuntime and redacting Secret
+    type: Feature
+    effort: 3
+    depends_on: []
+    scope:
+      in:
+        - crates/gpui-admin-core/src/provider
+        - crates/gpui-admin-core/Cargo.toml
+    verification:
+      command: "cargo test -p gpui-admin-core http::"
+      expected: "exit 0; the existing HttpClient implementation tests pass unchanged on the extracted runtime"
+    stop_conditions:
+      - "STOP if extracting the runtime changes the HttpClient implementation's shutdown or redaction behavior; EPIC-H's tests are the baseline and must pass unchanged."
+      - "STOP if zeroize at the stack.yaml pin cannot be added to the core manifest without a version change; a new pin is a Stage 3 row."
+    description: >-
+      ADR-014 and ADR-016 make two private pieces public so the first-party Provider and Object Store crates can share them. The private RuntimeThread in provider/http.rs becomes the public provider::DedicatedRuntime: a current-thread Tokio runtime on its own named OS thread, created and dropped only on that thread, with a bounded shutdown (default 2 s) and a join that is skipped only when called from that thread. The reqwest HttpClient implementation keeps using it internally with unchanged behavior. Core also gains Secret<T> on zeroize: Debug and Display print [REDACTED], the value is zeroized on drop, it is read only through an explicit accessor, and it does not implement Serialize. The core manifest adds zeroize at its stack.yaml pin. Settles on acceptance: no upstream record on its own; the PostgreSQL Provider (GA-L004) and the S3 store (GA-N004) settle the ADR-012 and ADR-014 consequences that rest on it.
+    acceptance:
+      mode: contract_test
+      evidence: |
+        - DedicatedRuntime runs a submitted future to completion and shuts down within its bound; dropping the last handle from another thread joins the runtime thread.
+        - Formatting a struct that holds a Secret<String> with Debug or Display yields [REDACTED] and never the secret bytes.
+        - Secret<T> is not Serialize (compile-fail doctest).
+        - cargo test -p gpui-admin-core http:: passes unchanged.
+    flows: [flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned
+  - id: GA-G003
+    title: Per-binding connectivity state machine
+    type: Feature
+    effort: 5
+    depends_on: []
+    scope:
+      in:
+        - crates/gpui-admin-core/src/provider/connectivity.rs
+        - crates/gpui-admin-core/src/provider
+        - crates/gpui-admin-core/src/replica
+        - crates/gpui-admin-core/src/mutation
+    verification:
+      command: "cargo test --locked -p gpui-admin-core provider::connectivity"
+      expected: "exit 0; every transition of the table in contracts/connectivity.md is driven by scripted taxonomy outcomes"
+    stop_conditions:
+      - "STOP if the optional ConnectivityProbe trait needs a change to DataProvider or to any pinned Provider entity or Conformance Obligation; the contract makes it additive."
+      - "STOP if a write would be retried by core; connectivity.md forbids core retries of writes and there is no durable offline queue."
+    description: >-
+      Creates the pinned connectivity contract at its artifact path (CAP-064 core part, BND-06). One machine per Provider Binding with states Healthy, Degraded, and Unreachable, reading only taxonomy outcomes plus optional probe results: a retryable transport failure moves Healthy to Degraded; a non-retryable one moves Healthy or Degraded to Unreachable; three consecutive transport failures or no success for 15 s move Degraded to Unreachable; a success returns Degraded to Healthy, and Unreachable to Healthy followed by the global staleness pass. Thresholds are tunable defaults. Every other outcome leaves the state alone. While not Healthy the machine probes with backoff from 1 s doubling to a 30 s cap, through the optional ConnectivityProbe trait when the Provider implements it and otherwise through the next observed refetch. The Gateway exposes the binding's state and a change subscription that completes under any executor. Warm query entries keep serving rows marked stale; while Unreachable, a write dispatch fails fast without contacting the Backend with a retryable transport error naming the state, and the Mutation Coordinator settles it into the preserved-input retry state. Leaving Unreachable marks every warm query of that binding stale so observed ones refetch. Settles on acceptance: tech-spec/contracts/connectivity.meta.yaml (state-machine half; the indicator half settles with GA-X005).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        provider::connectivity tests with a scripted binding:
+        - Each row of the transition table holds, including the three-failure and 15 s rules with an injected clock.
+        - Unauthenticated, Forbidden, NotFound, UnsupportedQuery, Provider, Validation, Conflict, and cancellation outcomes leave the state unchanged.
+        - Probe backoff schedules 1, 2, 4, and so on up to the 30 s cap; a Provider implementing ConnectivityProbe is probed directly.
+        - A save dispatched while Unreachable fails without a Provider call and settles into the retry state with input preserved.
+        - Recovery from Unreachable marks the binding's warm query entries stale and observed entries refetch.
+        - A second binding's state never changes with the first's outcomes.
+    flows: [flow-windowed-browsing, flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned
+  - id: GA-G004
+    title: Headless presentation module core::present
+    type: Feature
+    effort: 8
+    depends_on: []
+    scope:
+      in:
+        - crates/gpui-admin-core/src/present
+        - crates/gpui-admin-core/src/present/mod.rs
+        - crates/gpui-admin-core/src/lib.rs
+        - crates/gpui-admin-core/Cargo.toml
+        - crates/gpui-admin-core/src/resource
+        - crates/gpui-admin-core/src/registry/assert.rs
+    verification:
+      command: "cargo test --locked -p gpui-admin-core present::"
+      expected: "exit 0; round-trip, gap, fold, naive, and decimal cases pass in several injected zones"
+    stop_conditions:
+      - "STOP if jiff would appear in a public signature or core::present would need a gpui type; ADR-013 forbids both."
+      - "STOP if the jiff row at stack.yaml's pin with tzdb-bundle-always cannot be added without a different version; a new pin is a Stage 3 row."
+    description: >-
+      Creates the pinned presentation contract at its artifact path (ADR-013). A pure, headless module with jiff 1.1.1 (tzdb-bundle-always) as a private zone engine; time and rust_decimal stay the public scalars. DisplayZone (Machine by default, or a named IANA zone); PresentationContext resolves the machine zone and every declared zone once at boot, holds the policy and a generation counter that a machine-zone refresh bumps; PresentationPolicy::Canonical; ParseIssue for syntax, a DST gap, a DST fold carrying both offsets, an offset on a naive value, and inexact decimals. Rendering follows the companion table: aware instants always show their offset in the Projection's zone, naive timestamps, dates, and times never touch a zone, decimals keep their scale, F64 uses the shortest round-trip form. Canonical value text (RFC 9557 for aware instants, ISO 8601 otherwise, the decimal string with its scale) is the policy-independent form Drafts and Deep Links store. Decimal input follows the -?digits(.digits)? grammar through from_str_exact with no float path, and accepts optional precision and scale so Snapshot format 3 metadata plugs in (GA-I004). Projection gains in_zone and zone (default Machine) without changing field_set; an unresolvable machine zone renders UTC labelled as unavailable with one warning; an unknown declared zone becomes a BootAssertionError variant. Settles on acceptance: tech-spec/contracts/presentation.meta.yaml (module half; the zone-label window observation settles with GA-O006).
+    acceptance:
+      mode: invariant
+      supplementary: [contract_test]
+      evidence: |
+        Invariants, checked by present:: tests with zones injected (never read from the host):
+        - parse(format(v)) == v for every Field kind in UTC, Europe/Berlin, America/New_York, and Pacific/Chatham.
+        - A local input inside a DST gap is rejected; one inside a fold returns the ambiguity with both offsets and is accepted only with an explicit offset.
+        - Naive timestamps, dates, and times format identically under every machine zone.
+        - A 28-digit decimal round-trips exactly; exponent, grouped, and excess-scale inputs are rejected.
+        - An unknown declared zone yields the new BootAssertionError variant; an unresolvable machine zone formats as UTC with the unavailable label.
+        Corpus: a fixed table of values per kind plus the DST transitions of the named zones in the pinned tzdb bundle.
+    flows: [flow-mutation-lifecycle, flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-G005
+    title: Snapshot namespace marker and declaration additions
+    type: Feature
+    effort: 3
+    depends_on: []
+    scope:
+      in:
+        - crates/gpui-admin-core/src/derived.rs
+        - crates/gpui-admin-core/src/resource
+        - crates/gpui-admin-macros/src/snapshot.rs
+        - crates/gpui-admin-macros/tests/ui
+    verification:
+      command: "cargo test -p gpui-admin-macros && cargo test -p gpui-admin-core derived::"
+      expected: "exit 0; the tracer and every macro UI fixture compile with the emitted namespace marker"
+    stop_conditions:
+      - "STOP if emitting the marker needs a Snapshot text change; schema-snapshot.md says the Snapshot text does not change for it, and format 3 belongs to GA-I003."
+    description: >-
+      The core half of ADR-016's typed bindings and the additive declaration methods resource_builder.md records. Core gains a SnapshotNamespace trait and a DefaultNamespace marker; DerivedResource gains the namespace as an associated type. The derivation macros emit one marker type per Snapshot from their existing binding argument (absent means the default binding) carrying the binding key, so the composition work can bind a Resource only inside its own namespace. ResourceBuilder gains inherit_undo_window (the Resource explicitly takes the application default) and FieldBuilder gains no_draft (the Field never reaches a Draft). Planned here rather than with Snapshot format 3 so the composition epic depends on this foundation alone. Settles on acceptance: tech-spec/contracts/resource_builder.meta.yaml (re-verified with the namespace, inherit_undo_window, and no_draft additions).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        - Two Snapshot modules declared with different binding arguments derive Resources whose associated namespace types differ; a module without one derives DefaultNamespace.
+        - Each marker reports its binding key.
+        - A declaration using inherit_undo_window reports that it inherits the application default; one using undo_window keeps its explicit duration.
+        - A Field declared no_draft reports itself excluded from Drafts.
+        - Every existing macro UI fixture keeps its expected outcome.
+    flows: [flow-adopter-onboarding, flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned
+  - id: GA-G006
+    title: Facade re-export skeleton
+    type: Chore
+    effort: 2
+    depends_on: [GA-G002, GA-G005]
+    scope:
+      in: [crates/gpui-admin]
+    verification:
+      command: cargo build --workspace --locked
+      expected: exit 0
+    stop_conditions:
+      - "STOP if the facade would need code beyond re-exports; guidelines define it as re-exports only."
+    description: >-
+      Gives the facade the modules later work names before the composition prelude exists: re-exports of core's Provider and Object Store ports, the typed builder vocabulary (core's resource module), Secret, the scalar and serde crates that emitted Snapshots will name (gpui_admin::uuid, gpui_admin::time, gpui_admin::rust_decimal, gpui_admin::serde, X4), and a hidden macro-glue module that the derivation macros' default core path moves to in GA-I004. The composition prelude is GA-J005. Settles on acceptance: no upstream record on its own; the facade-only starter in GA-Y002 settles the composition sidecar's starter half.
+    acceptance:
+      mode: contract_test
+      evidence: |
+        A facade doctest names gpui_admin::uuid::Uuid, gpui_admin::time::OffsetDateTime, gpui_admin::rust_decimal::Decimal, gpui_admin::serde::Serialize, and Secret through the facade alone, and the hidden glue module resolves the paths the derivation macros emit.
+    flows: [flow-adopter-onboarding]
+    certainty: assumed
+    status: planned

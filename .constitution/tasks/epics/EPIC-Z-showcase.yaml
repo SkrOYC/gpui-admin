@@ -1,0 +1,171 @@
+id: Z
+name: Showcase
+kind: product
+priority: 14
+capabilities: [CAP-048, CAP-049, CAP-052, CAP-059]
+depends_on: [I, J, L, N, O, S, U, V, W, X, Y]
+scope:
+  paths:
+    - examples/showcase
+    - backends/showcase/scale
+    - crates/gpui-admin-cli/tests/build_trend.rs
+  out_of_scope:
+    - crates/gpui-admin-core
+    - crates/gpui-admin-ui
+    - crates/gpui-admin-provider-postgres
+    - crates/gpui-admin-object-store-s3
+  tech_spec_patchable:
+    - tech-spec/guidelines.md
+    - tech-spec/data-models/showcase-backend.meta.yaml
+    - tech-spec/data-models/billing-backend.meta.yaml
+    - tech-spec/adrs/ADR-008-compose-showcase-backend.md
+estimated_diff_lines: 4250
+estimate_source: planned
+tickets:
+  - id: GA-Z001
+    title: Compose the showcase on two PostgreSQL bindings and S3
+    type: Feature
+    effort: 5
+    depends_on: []
+    scope:
+      in: [examples/showcase]
+    verification:
+      command: cargo build --workspace --locked
+      expected: "exit 0; package showcase builds with the composed application"
+    stop_conditions:
+      - "STOP before claiming acceptance while guidelines declare no recipe that launches the composed showcase window; feature-example-window does not cover package showcase. Route the recipe through a spec-patch milestone of guidelines.md (patchable for this epic) or to Stage 3 through the epic lead."
+      - "STOP if retiring the tracer slice would break the tracer-window recipe; keep it behind its feature until Stage 3 retires that recipe."
+      - "STOP if the showcase needs authentication to run; CAP-052 requires full function with none configured."
+    description: >-
+      CAP-059 (R18, R19). examples/showcase composes every P0 capability through the composition API: the default PostgreSQL binding over database showcase (organizations, users, tickets with File and Image attachments, tags through ticket_tags, invoices), the billing binding over database billing (exchange_rates) with its own Snapshot namespace, the S3 Object Store over compose MinIO, a declared deep-link scheme, a sectioned sidebar, and an application Undo Window default, with no authentication configured (CAP-052). Credentials are the compose stack's fixed local values passed from the example's code as Secret values. The tracer slice stays behind its feature. Legacy capability ids and stale epic pointers in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: prd/capabilities.yaml#CAP-059; prd/capabilities.yaml#CAP-048 (composed half); prd/capabilities.yaml#CAP-052; tech-spec/data-models/showcase-backend.meta.yaml; tech-spec/data-models/billing-backend.meta.yaml; architecture/flows/flow-adopter-onboarding.md (showcase leg).
+    acceptance:
+      mode: gherkin
+      supplementary: [live_probe]
+      recipe: showcase-stack
+      evidence: |
+        Given the compose stack from the showcase-stack recipe's seed state
+        When the composed showcase launches
+        Then the sidebar lists the showcase and billing Resources and both bindings report Healthy
+
+        Given the showcase
+        When the Operator edits an invoice amount to 10.505
+        Then the Field rejects the excess scale; with 10.50 the save confirms through PostgreSQL
+
+        Given an invoice with a negative amount submitted
+        When PostgreSQL rejects it
+        Then the CHECK error lands on the amount Field
+
+        Given a ticket edit with an attached image
+        When it saves
+        Then the object exists in MinIO, the ticket's attachment column holds its ObjectRef, and the image previews
+
+        Live probe (showcase-stack): the recipe's drive still returns one seeded user while the showcase runs, proving the stack it composes against is the recipe's.
+    flows: [flow-adopter-onboarding, flow-windowed-browsing, flow-mutation-lifecycle, flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned
+  - id: GA-Z002
+    title: 10M-row seeding script for the showcase
+    type: Chore
+    effort: 2
+    depends_on: []
+    scope:
+      in: [backends/showcase/scale]
+    verification:
+      command: "cargo run -p gpui-admin-cli -- showcase up && curl -sf localhost:3000/users?limit=1"
+      expected: "exit 0; the stack is up before the scale script runs"
+    stop_conditions:
+      - "STOP if the script would run inside showcase seed; the 10M-row volume stays a separate script (showcase-backend.md)."
+    description: >-
+      The separate seeding script showcase-backend.md assigns to the showcase work: it fills the showcase tickets table to at least 10,000,000 rows server-side on a running stack, repeatably, without touching showcase seed or the billing database, so NFC-01 and NFC-05 can be measured on PostgreSQL. Settles on acceptance: no upstream record on its own; it is the dataset GA-Z003 measures.
+    acceptance:
+      mode: runbook_probe
+      evidence: |
+        Apply: start the stack with the verification command, then run the scale script.
+        Probe: a count over showcase tickets reports at least 10,000,000 rows; running the script again leaves the count unchanged; showcase seed afterwards restores the seeded state.
+        End state: a running stack with the scaled tickets table and an untouched billing database.
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-Z003
+    title: Performance meters on the composed showcase
+    type: Feature
+    effort: 5
+    depends_on: [GA-Z001, GA-Z002]
+    scope:
+      in: [examples/showcase]
+    verification:
+      command: cargo build --workspace --locked
+      expected: "exit 0 for the measured release build; meter results are recorded in the evidence manifest"
+    stop_conditions:
+      - "STOP before measuring while guidelines declare no meter command or showcase window recipe; route them through a spec-patch milestone of guidelines.md or to Stage 3 through the epic lead, holding only this ticket."
+      - "STOP if a meter misses its goal; report the measurement and its fail condition to the epic lead rather than tuning thresholds."
+    description: >-
+      Runs the PRD performance meters on the composed showcase on reference hardware against the scaled dataset, with the showcase emitting probe lines for frame times, startup, and interaction feedback. NFC-01 continuous scroll frame rate over 10,000,000 rows; NFC-02 cold start to an interactive restored Workspace; NFC-03 frame delay of the optimistic presentation; NFC-04 feedback for click, focus, panel drag, and tab switch; NFC-05 resident memory under continuous browsing, including growth over a long session. Local benchmarks recorded as evidence, never CI gates. Settles on acceptance: prd/constraints.yaml#NFC-01; prd/constraints.yaml#NFC-02; prd/constraints.yaml#NFC-03; prd/constraints.yaml#NFC-04; prd/constraints.yaml#NFC-05.
+    acceptance:
+      mode: benchmark
+      constraints: [NFC-01, NFC-02, NFC-03, NFC-04, NFC-05]
+      evidence: |
+        Metrics and thresholds, from the PRD meters, on the reference laptop with the scaled showcase:
+        - NFC-01: frame-time capture during continuous scroll over 10,000,000 tickets; no sustained drop below 60 fps, and unloaded rows show placeholders.
+        - NFC-02: process start to an interactive restored Workspace, excluding the first Backend response; below 500 ms.
+        - NFC-03: frames between a save and its Pending Change showing in every affected open Panel; within one frame.
+        - NFC-04: click, focus, panel drag, and tab switch feedback; below 100 ms, none blocking on the network.
+        - NFC-05: RSS under continuous browsing of the 10,000,000-row Resource; at most 1 GB, never above 2 GB sustained, no unbounded growth over a long session.
+        Command: the meter run Stage 3 declares for the showcase (see stop conditions); results, hardware, and head go to the evidence manifest.
+    flows: [flow-windowed-browsing, flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned
+  - id: GA-Z004
+    title: Reliability, privacy, and keyboard meters on the showcase
+    type: Feature
+    effort: 3
+    depends_on: [GA-Z001]
+    scope:
+      in: [examples/showcase]
+    verification:
+      command: cargo build --workspace --locked
+      expected: "exit 0 for the measured build; meter results are recorded in the evidence manifest"
+    stop_conditions:
+      - "STOP before measuring while guidelines declare no showcase window recipe; route it as GA-Z003 does."
+      - "STOP if a default build contacts anything but the configured Backends and Object Store; NFC-31 has no exception."
+    description: >-
+      Runs the remaining PRD meters on the composed showcase. NFC-20: fault injection of one malformed row through a PostgreSQL column the Snapshot no longer matches leaves siblings browsable and editable. NFC-21: every rejection path, including after the form closed, keeps typed content recoverable. NFC-22: clean and killed exits restore the last persisted Workspace. NFC-31: a network capture of a default build shows connections only to the two PostgreSQL databases and MinIO. NFC-32: inspection of every persisted file (layout, Drafts) finds no credential. NFC-50: navigate, browse, edit, save, and undo complete with keyboard only. Settles on acceptance: prd/constraints.yaml#NFC-20; prd/constraints.yaml#NFC-21; prd/constraints.yaml#NFC-22; prd/constraints.yaml#NFC-31; prd/constraints.yaml#NFC-32; prd/constraints.yaml#NFC-50.
+    acceptance:
+      mode: stat_threshold
+      constraints: [NFC-20, NFC-21, NFC-22, NFC-31, NFC-32, NFC-50]
+      evidence: |
+        Dataset: the composed showcase on the grown compose stack, with a scripted list of runs per meter.
+        - NFC-20: every injected single malformed row (one per Field kind) leaves all siblings usable; threshold 100 percent.
+        - NFC-21: every rejection path (Validation, Conflict, NotFound, transport failure, fail-fast while Unreachable, each with the form open and closed) keeps input recoverable; threshold 100 percent.
+        - NFC-22: 10 clean exits and 10 killed exits each restore layout, arrangement, and open Views; threshold 100 percent.
+        - NFC-31: the capture of a default-build session lists only localhost 5432 and 9000; threshold zero other destinations.
+        - NFC-32: a sentinel password and S3 secret appear in no persisted file; threshold zero occurrences.
+        - NFC-50: each P0 happy path completes keyboard-only; threshold 100 percent.
+        Command: the showcase window recipe Stage 3 declares (see stop conditions); per-run results go to the evidence manifest.
+    flows: [flow-windowed-browsing, flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned
+  - id: GA-Z005
+    title: Local incremental-build trend benchmark
+    type: Chore
+    effort: 2
+    depends_on: []
+    scope:
+      in: [crates/gpui-admin-cli/tests/build_trend.rs]
+    verification:
+      command: cargo test --locked -p gpui-admin-cli
+      expected: "exit 0; the trend benchmark compiles and stays ignored by default"
+    stop_conditions:
+      - "STOP if the benchmark would run in CI or write outside a cache directory; it is a local benchmark (Stage 4 interview defaults) and scratch goes under the user's cache, never /tmp."
+    description: >-
+      The SPK-GA-F006 follow-up as a local benchmark, not a CI gate: an ignored test generates the deterministic 200-Resource by 12-Field format-3 corpus in the split-crate layout the spike recommends, measures the cold check and the incremental check after editing one declaration, and reports derivation_incremental_check_ms_200_resources and derivation_cold_check_ms_200_resources with the composition API's per-Resource monomorphization included (ADR-016 consequence). Settles on acceptance: prd/constraints.yaml#NFC-10.
+    acceptance:
+      mode: benchmark
+      constraints: [NFC-10]
+      evidence: |
+        Metric: wall-clock of the incremental rebuild after editing one Resource declaration in the 200-Resource corpus, plus the cold check, on the reference laptop.
+        Threshold: below 30 s (NFC-10 goal); the cold check is tracked as a trend only.
+        Command: the ignored build_trend test in gpui-admin-cli, run locally under cargo test --locked -p gpui-admin-cli with ignored tests included; numbers, hardware, and head go to the evidence manifest.
+    flows: [flow-adopter-onboarding]
+    certainty: assumed
+    status: planned
