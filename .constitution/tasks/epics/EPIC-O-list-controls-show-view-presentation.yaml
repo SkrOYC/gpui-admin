@@ -1,0 +1,203 @@
+id: O
+name: List controls, Show View, and presentation
+kind: product
+priority: 5
+capabilities: [CAP-006, CAP-007, CAP-008, CAP-009, CAP-010, CAP-011]
+depends_on: [G, J]
+scope:
+  paths:
+    - crates/gpui-admin-ui/src/list
+    - crates/gpui-admin-ui/src/show
+    - crates/gpui-admin-core/src/replica
+    - examples/list
+  out_of_scope:
+    - crates/gpui-admin-ui/src/form
+    - crates/gpui-admin-ui/src/shell
+    - crates/gpui-admin-ui/src/app
+  tech_spec_patchable:
+    - tech-spec/contracts/replica-entry.meta.yaml
+    - tech-spec/contracts/presentation.meta.yaml
+estimated_diff_lines: 6000
+estimate_source: planned
+tickets:
+  - id: GA-O001
+    title: Typed filter and sort controls
+    type: Feature
+    effort: 5
+    depends_on: []
+    scope:
+      in: [crates/gpui-admin-ui/src/list]
+    verification:
+      command: "cargo test -p gpui-admin-ui list::"
+      expected: "exit 0; filter and sort control tests pass headlessly over MockProvider"
+    stop_conditions:
+      - "STOP if a filter value would be parsed outside core::present; forms, Drafts, and Deep Links must share one canonical text."
+    description: >-
+      CAP-007 in the List panel. A filter editor per Field offers only the FilterOps that fit the Field's kind, parses values through core::present (exact decimals, aware instants in the Projection's zone, naive values verbatim), and shows the ParseIssue inline without changing the query; multi-column sort is ordered and reversible. Applying controls changes the panel's typed Query, which opens a new query entry, and the query persists in the list leaf state so a relaunch restores it. Controls are keyboard-operable (NFC-50). Referencing a nonexistent Field stays impossible because the controls are built from FieldIdent. Legacy capability ids and stale epic pointers in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: prd/capabilities.yaml#CAP-007.
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a list:invoices panel over MockProvider
+        When the Operator adds a filter amount gte 100.50 and a sort due_on desc then number asc
+        Then MockProvider receives one get_list whose Query carries a Decimal 100.50 Gte filter and both sort keys in order
+
+        Given the filter editor for a timestamptz Field
+        When the Operator types a local time inside a DST gap
+        Then the editor shows the nonexistent-local-time issue and the panel's Query is unchanged
+
+        Given a filtered and sorted list panel
+        When the application quits and relaunches
+        Then the panel restores with the same Query
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-O002
+    title: Search with a labeled loaded-rows fallback
+    type: Feature
+    effort: 3
+    depends_on: [GA-O001]
+    scope:
+      in: [crates/gpui-admin-ui/src/list]
+    verification:
+      command: "cargo test -p gpui-admin-ui list::"
+      expected: "exit 0; Backend and fallback search tests pass"
+    stop_conditions:
+      - "STOP if the fallback would hide the affordance or imply completeness; CAP-008 requires the visible label."
+    description: >-
+      CAP-008. Where the binding's Provider declares search, the search box sets Query.search, which opens its own query entry (search is part of query identity). Where it does not, the box stays and searches loaded rows client-side, visibly labeled searching loaded rows, never pretending completeness. Settles on acceptance: prd/capabilities.yaml#CAP-008.
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a MockProvider binding that declares search
+        When the Operator searches for acme
+        Then MockProvider receives a get_list with search acme and no client-side filtering happens
+
+        Given a binding without search and 300 loaded rows of 10,000
+        When the Operator searches for acme
+        Then only loaded rows containing acme show and the label searching loaded rows is visible
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-O003
+    title: Show View through its Projection with contained errors
+    type: Feature
+    effort: 5
+    depends_on: []
+    scope:
+      in: [crates/gpui-admin-ui/src/show]
+    verification:
+      command: cargo test --workspace --locked
+      expected: "exit 0; Show panel tests pass headlessly"
+    stop_conditions:
+      - "STOP if containing a malformed Record would need the Replica to drop or rewrite it; DriftError slots are the contract (replica-entry.md)."
+    description: >-
+      CAP-009 and CAP-010. The show:<key> panel presents one Record through its declared Projection (fields, order, sections) from the Replica, refreshing as the Record changes. The panel exposes the operation of showing a given Record key, which the Follow work drives from a List selection, and an action to open the Record's Edit panel. A malformed Record renders as one contained error boundary naming the drifted Field, and every other panel and row stays usable (NFC-20). Settles on acceptance: prd/capabilities.yaml#CAP-009; prd/capabilities.yaml#CAP-010.
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a show:tickets panel for a Record whose Projection lists title, status, and assignee in a section
+        When the Record renders
+        Then exactly those Fields show in declared order under the section heading
+
+        Given the Record changes in MockProvider and the Replica installs the change
+        When the panel re-renders
+        Then the new value shows without reopening the panel
+
+        Given a Record installed as a DriftError slot
+        When its Show panel opens
+        Then the panel shows one contained error naming the drifted Field and sibling panels keep working
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-O004
+    title: Type-faithful values and stale marking in List and Show
+    type: Feature
+    effort: 3
+    depends_on: [GA-O003]
+    scope:
+      in:
+        - crates/gpui-admin-ui/src/list
+        - crates/gpui-admin-ui/src/show
+    verification:
+      command: "cargo test -p gpui-admin-ui list::"
+      expected: "exit 0; presentation and stale-marking tests pass"
+    stop_conditions:
+      - "STOP if formatting would run outside the list's memoized visible window; presentation invariant 6."
+    description: >-
+      CAP-011 in the views. Cells and Show fields format through the boot PresentationContext: aware instants in the Projection's zone with the zone label in the column header or field label and the RFC 9557 form in a tooltip; naive timestamps, dates, and times verbatim with no zone; decimals with their scale. Formatting runs only over visible cells inside the memoized window, and a machine-zone refresh on window activation rebuilds it through the generation counter. Rows of a query entry marked stale render visibly stale and a failed window region shows a placeholder with retry, which the connectivity indicator relies on (CAP-064). Settles on acceptance: prd/capabilities.yaml#CAP-011; tech-spec/contracts/presentation.meta.yaml (view half).
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a list with an aware created_at column under a Projection declared in_zone Europe/Berlin
+        When rows render
+        Then cells show the Berlin offset, the header carries the Europe/Berlin label, and a naive issued_at column shows its stored text unchanged
+
+        Given a numeric(12,2) amount of 10.50
+        When the row renders
+        Then the cell shows 10.50
+
+        Given a warm query entry marked stale
+        When the list renders
+        Then its rows carry the stale marking and a failed region shows a placeholder with a retry action
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-O005
+    title: Windowing hardening from SPK-GA-C005
+    type: Feature
+    effort: 5
+    depends_on: []
+    scope:
+      in:
+        - crates/gpui-admin-core/src/replica
+        - crates/gpui-admin-ui/src/list
+    verification:
+      command: "cargo test --locked -p gpui-admin-core replica::"
+      expected: "exit 0; demand alignment, eviction, debounce, and in-flight cap invariants hold over the replayed scroll traces"
+    stop_conditions:
+      - "STOP if eviction could drop a row an open panel observes or that a Pending Change overlays; observed and overlaid rows stay resident."
+      - "STOP if a change alters the pinned replica query-entry contract beyond its recorded entities; that is drift for the epic lead."
+    description: >-
+      CAP-006 against NFC-01 and NFC-05: the SPK-GA-C005 recommendations, which the code lacks beyond overscan. Range demands are quantized to page boundaries (128-row pages, 32 rows of overscan) so small scroll deltas stop emitting one fetch per frame; superseded scrub tickets are debounced with a 50 to 80 ms settle window when velocity exceeds a page per frame and cancelled, capping in-flight ranges at a configurable 4 to 8; and an LRU eviction cap on resident rows per QueryEntry (configurable, default between 25,000 and 50,000) bounds memory over long multi-jump sessions. Settles on acceptance: prd/capabilities.yaml#CAP-006 (with GA-O006); tech-spec/contracts/replica-entry.meta.yaml (re-verified with eviction and quantized demand).
+    acceptance:
+      mode: invariant
+      supplementary: [benchmark]
+      constraints: [NFC-01, NFC-05]
+      evidence: |
+        Invariants, checked by replica:: tests replaying deterministic scroll traces modeled on SPK-GA-C005 scenarios A to D over 10,000,000 rows:
+        - Every emitted demand starts and ends on a 128-row page boundary.
+        - In-flight ranges never exceed the configured cap; superseded scrub tickets are cancelled.
+        - Resident rows per QueryEntry never exceed the configured cap after 1,000 random jumps, and no observed or overlaid row is evicted.
+        Benchmark (supplementary): frame-time and RSS example_probe lines from GA-O006's continuous scroll over 10,000,000 synthetic rows; thresholds from NFC-01 (no sustained drop below 60 fps, placeholders never block) and NFC-05 (at most 1 GB RSS, no unbounded growth). The showcase epic repeats both on PostgreSQL (GA-Z003).
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-O006
+    title: List and Show feature example
+    type: Feature
+    effort: 3
+    depends_on: [GA-O002, GA-O004, GA-O005]
+    scope:
+      in: [examples/list]
+    verification:
+      command: cargo build --workspace --locked
+      expected: "exit 0; package example-list builds"
+    stop_conditions:
+      - "STOP if 10,000,000 synthetic rows need MockProvider changes; the example generates rows lazily in its own Provider and gpui-admin-conformance is not owned by this epic."
+    description: >-
+      R18 feature example examples/list (package example-list, publish = false) composed through the facade: one Resource of 10,000,000 lazily generated synthetic rows behind an example-local Provider that declares search, one MockProvider Resource without search, one Resource with a scripted malformed Record, and aware, naive, date, and decimal Fields. The new member is appended to the shared root manifest. Settles on acceptance: prd/capabilities.yaml#CAP-006; tech-spec/contracts/presentation.meta.yaml (zone-label observation); prd/constraints.yaml#NFC-20 (fault injection of a single malformed Record in a View).
+    acceptance:
+      mode: live_probe
+      supplementary: [benchmark]
+      constraints: [NFC-01, NFC-05]
+      recipe: feature-example-window
+      evidence: |
+        Recipe feature-example-window with <feature> = list, launched with TZ=Pacific/Chatham on Linux and macOS:
+        - example_probe event=placeholders then event=rows_installed after a scrollbar jump to row 9,000,000.
+        - example_probe event=query filters=<n> sorts=<n> search=<term> after applying controls; event=fallback_search label=searching_loaded_rows on the Resource without search.
+        - example_probe event=show_opened key=<id> and event=drift_contained field=<name> with sibling rows still selectable.
+        - The aware column header shows the Pacific/Chatham label (screenshot); a naive column shows stored text.
+        - Benchmark lines: event=frame_stats over a continuous scroll and event=rss after 1,000 jumps, recorded in the manifest against NFC-01 and NFC-05.
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned

@@ -1,0 +1,181 @@
+id: S
+name: Forms and input catalog
+kind: product
+priority: 6
+capabilities: [CAP-018, CAP-022, CAP-024, CAP-027]
+depends_on: [G, I, J]
+scope:
+  paths:
+    - crates/gpui-admin-ui/src/form
+    - examples/forms
+  out_of_scope:
+    - crates/gpui-admin-ui/src/list
+    - crates/gpui-admin-ui/src/show
+    - crates/gpui-admin-ui/src/shell
+    - crates/gpui-admin-ui/src/app
+    - crates/gpui-admin-core
+  tech_spec_patchable:
+    - tech-spec/contracts/form-input-catalog.meta.yaml
+estimated_diff_lines: 5500
+estimate_source: planned
+tickets:
+  - id: GA-S001
+    title: Declaration-derived Edit and Create panels
+    type: Feature
+    effort: 5
+    depends_on: []
+    scope:
+      in: [crates/gpui-admin-ui/src/form]
+    verification:
+      command: "cargo test --locked -p gpui-admin-ui form::"
+      expected: "exit 0; edit and create panel tests pass headlessly over MockProvider"
+    stop_conditions:
+      - "STOP if requiredness or enum membership would need a FieldRule; form-input-catalog invariant 3 keeps FieldRule to Min, Max, MaxLength, and Pattern."
+    description: >-
+      CAP-018 on the built FieldMachine pattern (contracts/form-input-catalog.md). The edit:<key> and create:<key> panels derive their forms from the Resource declaration: the form Projection's Fields and sections, requiredness from required(), the declarative rules, and Adopter closures. Create excludes server-owned Fields; Edit submits SaveSubmission with the sparse patch and its previous baseline (ADR-009) through the binding's Mutation Coordinator; an untouched Field contributes nothing and raw input is never discarded by validation. The panels publish the seams the Drafts and write-lifecycle work build on without editing this module: observable events for raw input changes, submit, and close; an operation to apply raw input to a Field; and a non-blocking notice area. The create panel's persisted state carries its create slot. Legacy capability ids and stale epic pointers in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: prd/capabilities.yaml#CAP-018.
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given an edit:tickets panel for a Record and a declaration with title required and a MaxLength rule
+        When the Operator clears title and types 300 characters into description
+        Then title shows the required error, description keeps its raw text with the rule error, and submit reports InvalidFields without dispatching
+
+        Given the Operator changes only status
+        When the form submits
+        Then the dispatched patch holds status alone with its previous value
+
+        Given a create:tickets panel
+        When it renders
+        Then server-owned Fields are absent and a successful create dispatches a payload without them
+    flows: [flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned
+  - id: GA-S002
+    title: Input catalog for text, number, switch, enum, and rich text
+    type: Feature
+    effort: 5
+    depends_on: [GA-S001]
+    scope:
+      in:
+        - crates/gpui-admin-ui/src/form
+        - crates/gpui-admin-ui/src/form/field.rs
+        - crates/gpui-admin-ui/src/form/upload.rs
+        - crates/gpui-admin-ui/src/form/relation_select.rs
+    verification:
+      command: "cargo test --locked -p gpui-admin-ui form::"
+      expected: "exit 0; every listed widget passes its parse, rule, and untouched-form cases"
+    stop_conditions:
+      - "STOP if a widget needs a substrate input gpui-component 0.13.0 does not provide; the substrate family is frozen (ADR-011)."
+    description: >-
+      CAP-027's catalog rows for Text, TextArea, Email, Url, Password (masked), Number (I32, I64, F64 in shortest round-trip form), Switch, EnumSelect (membership by construction), and RichText and Markdown (multi-line), each mapped from its builder Widget to one FieldMachine parser and one substrate input, with Email and Url adding their format rule. The catalog dispatch also covers every remaining Widget so later work fills disjoint files without touching the dispatch: FileUpload and ImageUpload render the reference-as-text input in form/upload.rs, which is the honest behavior when no Object Store is configured (CAP-049) and which GA-U005 extends with the file chooser; RelationSelect renders a typed id input in form/relation_select.rs, which GA-W001 replaces with the picker. Settles on acceptance: tech-spec/contracts/form-input-catalog.meta.yaml (text, number, switch, enum, and rich-text rows).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        form:: tests drive each listed Widget through: a parse failure keeping raw; a rule failure keeping raw and parsed; a Backend error overriding the client verdict; and an untouched form of that kind producing no patch. FileUpload and ImageUpload with no Object Store accept and show a serialized ObjectRef as text; RelationSelect accepts a typed id.
+    flows: [flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned
+  - id: GA-S003
+    title: Exact decimal and temporal inputs
+    type: Feature
+    effort: 5
+    depends_on: [GA-S002]
+    scope:
+      in: [crates/gpui-admin-ui/src/form]
+    verification:
+      command: "cargo test --locked -p gpui-admin-ui form::"
+      expected: "exit 0; decimal and temporal input cases pass in injected zones"
+    stop_conditions:
+      - "STOP if any decimal path would pass through a binary float; CAP-027 forbids it."
+    description: >-
+      CAP-027's DecimalNumber, Date, Time, and DateTime rows through core::present. DecimalNumber parses with from_str_exact and rejects input beyond the Field's precision or scale from Snapshot format 3 metadata. Date and Time use canonical ISO text. DateTime keeps naive values verbatim with a zone-not-recorded hint at entry (CAP-011), and parses aware values in the Projection's zone, rejecting a DST gap and requiring the Operator's explicit offset choice in a fold. Settles on acceptance: tech-spec/contracts/form-input-catalog.meta.yaml (decimal and temporal rows); tech-spec/contracts/presentation.meta.yaml (entry half).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        form:: tests with zones injected:
+        - amount (numeric(12,2)) accepts 10.50 and rejects 10.505, 1e3, and 1,000.00; an untouched 10.50 baseline produces no patch.
+        - An aware DateTime in America/New_York rejects a time inside the spring gap and, in the autumn fold, requires choosing one of the two offsets.
+        - A naive DateTime keeps the typed text and shows the zone-not-recorded hint; Date and Time round-trip their ISO text.
+    flows: [flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned
+  - id: GA-S004
+    title: Backend validation lands on the exact Field
+    type: Feature
+    effort: 2
+    depends_on: [GA-S001]
+    scope:
+      in: [crates/gpui-admin-ui/src/form]
+    verification:
+      command: "cargo test --locked -p gpui-admin-ui form::"
+      expected: "exit 0; Backend error routing tests pass"
+    stop_conditions:
+      - "STOP if a Backend error cannot be matched to a Field the form shows; it must surface as a form-level error, never be dropped."
+    description: >-
+      CAP-022. A MutationError::Validation from the Backend lands on the exact Field it names through apply_backend_error, overriding any client verdict while keeping raw and parsed; editing that Field clears the Backend verdict and re-runs the rules; an error naming a Field the form does not show surfaces as a form-level error. Settles on acceptance: prd/capabilities.yaml#CAP-022; tech-spec/contracts/form-input-catalog.meta.yaml (Backend precedence, invariant 4).
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given an edit form whose client rules pass for title
+        When MockProvider rejects the save with Validation on title
+        Then the title Field shows the Backend message, keeps the typed text, and other Fields show no error
+
+        Given that Backend error on title
+        When the Operator edits title
+        Then the Backend verdict clears and the client rules run again
+    flows: [flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned
+  - id: GA-S005
+    title: Confirmation before destructive actions
+    type: Feature
+    effort: 2
+    depends_on: [GA-S001]
+    scope:
+      in: [crates/gpui-admin-ui/src/form]
+    verification:
+      command: "cargo test --locked -p gpui-admin-ui form::"
+      expected: "exit 0; confirmation tests pass"
+    stop_conditions:
+      - "STOP if a delete could dispatch without the confirmation; CAP-024 has no bypass."
+    description: >-
+      CAP-024. Deleting a Record from its Edit panel opens an explicit confirmation naming the Record; nothing reaches the Mutation Coordinator until the Operator confirms, and cancel is the keyboard default (NFC-50). The confirmation is a reusable component other panels can call. Settles on acceptance: prd/capabilities.yaml#CAP-024.
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given an edit:tickets panel
+        When the Operator chooses delete and then cancels with Escape
+        Then MockProvider records no delete and the panel stays open
+
+        Given the confirmation is open
+        When the Operator confirms
+        Then exactly one delete is staged in the Mutation Coordinator for that Record
+    flows: [flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned
+  - id: GA-S006
+    title: Forms feature example
+    type: Feature
+    effort: 3
+    depends_on: [GA-S003, GA-S004, GA-S005]
+    scope:
+      in: [examples/forms]
+    verification:
+      command: cargo build --workspace --locked
+      expected: "exit 0; package example-forms builds"
+    stop_conditions:
+      - "STOP if the example needs an environment variable for configuration beyond what the recipe passes; guidelines forbid it."
+    description: >-
+      R18 feature example examples/forms (package example-forms, publish = false) composed through the facade over MockProvider with a Resource exercising every Widget this epic built, a scripted Backend validation error, and a delete. The new member is appended to the shared root manifest. Settles on acceptance: tech-spec/contracts/form-input-catalog.meta.yaml (feature-example half); prd/capabilities.yaml#CAP-027 (every kind except File and Image, which settle with GA-U006).
+    acceptance:
+      mode: live_probe
+      recipe: feature-example-window
+      evidence: |
+        Recipe feature-example-window with <feature> = forms, launched with TZ=Pacific/Chatham:
+        - example_probe event=widget kind=<widget> parsed=<ok|issue> for every Widget, including a rejected excess-scale decimal and a gap time.
+        - example_probe event=backend_error field=title after the scripted rejection, with the typed text still in the input (screenshot).
+        - example_probe event=delete_confirm outcome=cancelled then outcome=confirmed.
+        - The aware DateTime input shows the Pacific/Chatham label (screenshot).
+    flows: [flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned

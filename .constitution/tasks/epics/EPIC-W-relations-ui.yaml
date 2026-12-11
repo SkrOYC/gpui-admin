@@ -1,0 +1,138 @@
+id: W
+name: Relations UI
+kind: product
+priority: 11
+capabilities: [CAP-030, CAP-032, CAP-033]
+depends_on: [O, S]
+scope:
+  paths:
+    - crates/gpui-admin-ui/src/relation
+    - crates/gpui-admin-ui/src/form/relation_select.rs
+    - crates/gpui-admin-ui/src/show
+    - crates/gpui-admin-core/src/resource/relation.rs
+    - examples/relations
+  out_of_scope:
+    - crates/gpui-admin-ui/src/list
+    - crates/gpui-admin-ui/src/form/mod.rs
+    - crates/gpui-admin-ui/src/form/field.rs
+    - crates/gpui-admin-ui/src/shell
+  tech_spec_patchable:
+    - tech-spec/contracts/resource_builder.meta.yaml
+estimated_diff_lines: 4000
+estimate_source: planned
+tickets:
+  - id: GA-W001
+    title: Belongs-to pick-one input
+    type: Feature
+    effort: 3
+    depends_on: []
+    scope:
+      in:
+        - crates/gpui-admin-ui/src/form/relation_select.rs
+        - crates/gpui-admin-ui/src/relation
+    verification:
+      command: "cargo test --locked -p gpui-admin-ui form::"
+      expected: "exit 0; relation select tests pass headlessly over MockProvider"
+    stop_conditions:
+      - "STOP if the picker needs edits to the form dispatch; GA-S002 routes RelationSelect to this file, and the form module belongs to another epic."
+    description: >-
+      CAP-030's pick-one half. The RelationSelect input for a belongs-to Relation becomes a picker over the target Resource's Replica: windowed options labeled by the target's display Projection, Backend search when the target's Provider declares it and the labeled loaded-rows fallback otherwise, keyboard selection (NFC-50), and the target id as the parsed value. A Field whose target Resource is unknown never reaches here (CAP-031 boot check). Legacy capability ids and stale epic pointers in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: prd/capabilities.yaml#CAP-030 (pick-one half).
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given an edit:tickets form with a belongs-to organization Relation
+        When the Operator types acme into the picker and chooses the second match with the keyboard
+        Then the Field's parsed value is that organization's id and the patch carries org_id alone
+    flows: [flow-mutation-lifecycle, flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-W002
+    title: Has-many related Lists in the Show View
+    type: Feature
+    effort: 5
+    depends_on: []
+    scope:
+      in:
+        - crates/gpui-admin-ui/src/show
+        - crates/gpui-admin-ui/src/relation
+    verification:
+      command: cargo test --workspace --locked
+      expected: "exit 0; embedded related list tests pass headlessly"
+    stop_conditions:
+      - "STOP if an embedded list needs list-module changes; it must use the List panel's public behavior, because the list module belongs to another epic in this wave."
+    description: >-
+      CAP-030's has-many half and CAP-032. A Show View embeds one related List per declared has-many Relation, scoped by a filter on the referencing Field. The embedded List is the same List: windowed browsing, filters, sort, search, Pending Changes with provisional presentation, and freshness all apply, and opening a row opens its Show panel. Settles on acceptance: prd/capabilities.yaml#CAP-030 (has-many half); prd/capabilities.yaml#CAP-032.
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a show:organizations panel whose declaration has_many tickets via org_id
+        When it renders for an organization with 5,000 tickets
+        Then an embedded tickets List requests windows filtered by org_id equal to that organization and scrolls with placeholders like a top-level List
+
+        Given the embedded List
+        When the Operator applies a status filter and edits one ticket
+        Then the filter combines with the scope filter and the edited row shows as pending until confirmed
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-W003
+    title: Many-to-many through Junctions
+    type: Feature
+    effort: 5
+    depends_on: [GA-W001, GA-W002]
+    scope:
+      in:
+        - crates/gpui-admin-core/src/resource/relation.rs
+        - crates/gpui-admin-ui/src/form/relation_select.rs
+        - crates/gpui-admin-ui/src/relation
+        - crates/gpui-admin-ui/src/show
+    verification:
+      command: "cargo test -p gpui-admin-core resource:: && cargo doc -p gpui-admin-core --no-deps"
+      expected: "exit 0; junction query compilation tests and rustdoc pass"
+    stop_conditions:
+      - "STOP if junction editing needs a cross-binding Relation; CAP-034 is P1."
+      - "STOP if a change to many_to_many's declared signature is needed; resource_builder.md records it and a change is drift for the epic lead."
+    description: >-
+      CAP-033. A many_to_many declaration over a detected Junction compiles to filtered queries through the Junction (composite keys from Snapshot format 3): the Show View lists the targets related through the Junction, and where the declaration asks for it the picker becomes a multi-select whose changes stage Junction creates and deletes through the Mutation Coordinator, each with its own Pending Change. A non-pure Junction (extra columns) falls back to ordinary has-many editing of the Junction Resource. Settles on acceptance: prd/capabilities.yaml#CAP-033; tech-spec/contracts/resource_builder.meta.yaml (many_to_many re-verified).
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given tickets many_to_many tags via ticket_tags with a composite key
+        When a ticket's Show View renders
+        Then its tags come from a Junction-filtered query and the multi-select shows them selected
+
+        Given the multi-select
+        When the Operator adds tag urgent and removes tag billing
+        Then one Junction create and one Junction delete are staged, each revocable in its Undo Window
+
+        Given a Junction with an extra note column
+        When it is declared
+        Then the Show View offers has-many editing of the Junction rows instead of a multi-select
+    flows: [flow-windowed-browsing, flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned
+  - id: GA-W004
+    title: Relations feature example
+    type: Feature
+    effort: 3
+    depends_on: [GA-W003]
+    scope:
+      in: [examples/relations]
+    verification:
+      command: cargo build --workspace --locked
+      expected: "exit 0; package example-relations builds"
+    stop_conditions:
+      - "STOP if the example needs an environment variable for configuration beyond what the recipe passes; guidelines forbid it."
+    description: >-
+      R18 feature example examples/relations (package example-relations, publish = false) composed through the facade over MockProvider with organizations, users, tickets, tags, and a ticket_tags Junction mirroring the grown showcase schema. The new member is appended to the shared root manifest. Settles on acceptance: prd/capabilities.yaml#CAP-030, CAP-032, and CAP-033 (window observations).
+    acceptance:
+      mode: live_probe
+      recipe: feature-example-window
+      evidence: |
+        Recipe feature-example-window with <feature> = relations:
+        - example_probe event=pick_one field=org_id selected=<id> after a keyboard selection.
+        - example_probe event=related_list relation=tickets rows_installed=<n> after scrolling the embedded List.
+        - example_probe event=junction_staged creates=1 deletes=1 then event=confirmed (screenshot of the multi-select).
+    flows: [flow-windowed-browsing, flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned

@@ -1,0 +1,193 @@
+id: X
+name: "Shell behaviors: Follow, edit focus, Deep Links, and connectivity"
+kind: product
+priority: 10
+capabilities: [CAP-037, CAP-038, CAP-039, CAP-064]
+depends_on: [J, O]
+scope:
+  paths:
+    - crates/gpui-admin-ui/src/shell
+    - crates/gpui-admin-core/src/registry/deep_link.rs
+    - crates/gpui-admin-core/src/registry/mod.rs
+    - examples/deep-link
+    - examples/shell-behaviors
+  out_of_scope:
+    - crates/gpui-admin-ui/src/show
+    - crates/gpui-admin-ui/src/list
+    - crates/gpui-admin-ui/src/app
+    - crates/gpui-admin-core/src/registry/assert.rs
+  tech_spec_patchable:
+    - tech-spec/contracts/shell.meta.yaml
+    - tech-spec/contracts/deep_link.meta.yaml
+    - tech-spec/contracts/connectivity.meta.yaml
+estimated_diff_lines: 4750
+estimate_source: planned
+tickets:
+  - id: GA-X001
+    title: Show panels Follow their List's selection
+    type: Feature
+    effort: 3
+    depends_on: []
+    scope:
+      in: [crates/gpui-admin-ui/src/shell]
+    verification:
+      command: "cargo test --locked -p gpui-admin-ui shell::"
+      expected: "exit 0; Follow and freeze tests pass headlessly"
+    stop_conditions:
+      - "STOP if Follow needs a dock event bus; the substrate has none and shell.md decides ordinary entity observation."
+    description: >-
+      CAP-037 (contracts/shell.md, Follow). A Show panel opened from a List subscribes to that List panel's selection through ordinary GPUI entity observation and shows each newly selected Record through the Show panel's show-this-Record operation. Closing the source List drops the subscription; the follower freezes on its last Record and becomes an ordinary panel. Edit and Create panels never subscribe. Legacy capability ids and stale epic pointers in comments of files this epic touches (for example the pre-constitution "lands in Epic G" note in registry/mod.rs, unrelated to the current EPIC-G) are rewritten to current ids in passing. Settles on acceptance: prd/capabilities.yaml#CAP-037.
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a list:tickets panel and a show:tickets panel opened from it
+        When the Operator moves the selection down three rows with the keyboard
+        Then the Show panel shows each selected ticket in turn
+
+        Given the follower
+        When the source List panel closes
+        Then the Show panel keeps the last ticket and no longer changes
+
+        Given an edit:tickets panel opened from the same List
+        When the selection changes
+        Then the Edit panel's Record stays the same
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-X002
+    title: Reopening an edited Record focuses its Edit panel
+    type: Feature
+    effort: 2
+    depends_on: []
+    scope:
+      in: [crates/gpui-admin-ui/src/shell]
+    verification:
+      command: "cargo test --locked -p gpui-admin-ui shell::"
+      expected: "exit 0; edit focus tests pass headlessly"
+    stop_conditions:
+      - "STOP if keyboard focus can only follow select_panel implicitly; shell.md requires moving focus explicitly."
+    description: >-
+      CAP-038 (contracts/shell.md, Edit focus). The Shell keeps a map from RecordKey (binding, Resource key, canonical id through serde) to the PanelId of the open Edit panel. Opening Edit for a key in the map selects that panel and explicitly moves keyboard focus to it instead of mounting a duplicate; otherwise it mounts a new Edit panel and inserts the key; closing removes it. The same key is the Draft lease key, so one live Edit panel writes a Draft. Settles on acceptance: prd/capabilities.yaml#CAP-038.
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given an open edit:tickets panel for ticket 42 in a background tab
+        When the Operator opens Edit for ticket 42 again from the List
+        Then no second panel mounts, the existing panel's tab is active, and keyboard focus is inside it
+
+        Given that panel is closed
+        When Edit for ticket 42 opens again
+        Then a new Edit panel mounts
+    flows: [flow-windowed-browsing, flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned
+  - id: GA-X003
+    title: Deep Link grammar, parser, and emitter
+    type: Feature
+    effort: 5
+    depends_on: []
+    scope:
+      in:
+        - crates/gpui-admin-core/src/registry/deep_link.rs
+        - crates/gpui-admin-core/src/registry/mod.rs
+    verification:
+      command: "cargo test --locked -p gpui-admin-core registry::deep_link"
+      expected: "exit 0; grammar, round-trip, and delimiter tests pass"
+    stop_conditions:
+      - "STOP if a link would need to carry layout or session state; CAP-039 forbids it."
+      - "STOP if values need a text form other than core::present's canonical value text; contracts/deep_link.md binds them."
+    description: >-
+      CAP-039's grammar as contracts/deep_link.md records it, in a pure module with no gpui dependency. Record form scheme://resource-key/record/record-id, where the id is serialized through serde (scalar canonical text, composite ids as a compact JSON array) and percent-encoded; List form scheme://resource-key?query with repeatable filter as field:op:value (lowercase FilterOp names, comma-separated multi-values, empty value for isnull and isnotnull), repeatable order-significant sort as field:asc or field:desc, and percent-encoded search. Values use core::present's canonical value text. The delimiters :, comma, &, and = inside values or id segments are always percent-encoded, so decoding is unambiguous. Parsing reports each unparseable part without altering the rest of the query. Saved Query bookmarks are P1 and not built here. Settles on acceptance: tech-spec/contracts/deep_link.meta.yaml (grammar half).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        registry::deep_link tests:
+        - Record and List links parse and emit; emit(parse(link)) == link for canonical links.
+        - An exact Decimal 0.10 and an aware timestamp round-trip through RFC 9557 text without loss.
+        - A filter value containing a colon and a comma round-trips through percent-encoding.
+        - A composite id round-trips as a JSON array segment.
+        - An unknown op in one filter part is reported by name while the other parts apply unchanged.
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-X004
+    title: In-app Deep Link entry opening a fresh Workspace
+    type: Feature
+    effort: 3
+    depends_on: [GA-X003]
+    scope:
+      in:
+        - crates/gpui-admin-ui/src/shell
+        - examples/deep-link
+    verification:
+      command: "cargo test --locked -p gpui-admin-ui shell::"
+      expected: "exit 0; link entry tests pass headlessly"
+    stop_conditions:
+      - "STOP if OS-level scheme registration becomes necessary; it is P1 (CAP-040)."
+    description: >-
+      CAP-039's Shell half and the deep-link-entry recipe. With a deep-link scheme composed, the Operator can paste or type a link into in-app entry: a valid link opens a fresh Workspace window holding one primary Panel (Show for a Record link, List with the typed Query for a List link); an unknown Resource key opens the honest not-found panel; unparseable query parts are dropped with a visible notice naming them. A copy-link action emits the link of the focused Record or List. Builds examples/deep-link (package example-deep-link, publish = false) composed through the facade over MockProvider, appended to the shared root manifest, and makes the deep-link-entry recipe runnable. Settles on acceptance: prd/capabilities.yaml#CAP-039; tech-spec/contracts/deep_link.meta.yaml (entry half).
+    acceptance:
+      mode: live_probe
+      supplementary: [gherkin]
+      recipe: deep-link-entry
+      evidence: |
+        Recipe deep-link-entry from a fresh local state:
+        - Pasting a Record link logs example_probe event=deep_link_opened kind=record workspace=<new id>, and a new window shows that Record's Show panel only.
+        - Pasting a List link with a typed filter, two sorts, and a search logs kind=list, and the List shows that Query applied.
+        - A link with an unknown Resource key shows the not-found panel; a link with one bad filter part shows the dropped-part notice naming it.
+        Gherkin (headless): Given a focused show:invoices panel When the Operator copies its link Then parsing the copied link yields the same Resource key and id.
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-X005
+    title: Connectivity indicator per Backend
+    type: Feature
+    effort: 3
+    depends_on: []
+    scope:
+      in: [crates/gpui-admin-ui/src/shell]
+    verification:
+      command: "cargo test --locked -p gpui-admin-ui shell::"
+      expected: "exit 0; indicator and panel-marking tests pass headlessly"
+    stop_conditions:
+      - "STOP if the indicator would need to block interaction or be modal; CAP-064 requires a persistent, non-modal indicator."
+    description: >-
+      CAP-064's Shell half (contracts/shell.md and connectivity.md). The Shell observes each binding's Connectivity State and shows a persistent, non-modal indicator per Backend while it is not Healthy, marking only the Panels bound to that binding; their Lists keep showing loaded rows marked stale through the List's stale marking, and Pending Changes stay honestly pending or failed. The indicator clears when the binding returns to Healthy. Settles on acceptance: prd/capabilities.yaml#CAP-064 (repository evidence beside the ruling); tech-spec/contracts/connectivity.meta.yaml (indicator half).
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given two bindings and panels of each, with one binding's MockProvider scripted to fail with retryable transport errors
+        When the failures move that binding to Unreachable
+        Then one indicator names that Backend, only its panels are marked, and the other binding's panels are unmarked
+
+        Given the failing binding recovers
+        When its probe succeeds
+        Then the indicator clears and the marked Lists refetch
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-X006
+    title: Shell-behaviors feature example
+    type: Feature
+    effort: 3
+    depends_on: [GA-X001, GA-X002, GA-X005]
+    scope:
+      in: [examples/shell-behaviors]
+    verification:
+      command: cargo build --workspace --locked
+      expected: "exit 0; package example-shell-behaviors builds"
+    stop_conditions:
+      - "STOP if the example needs an environment variable for configuration beyond what the recipe passes; guidelines forbid it."
+    description: >-
+      R18 feature example examples/shell-behaviors (package example-shell-behaviors, publish = false) composed through the facade over two MockProvider bindings, one of which a keyboard toggle scripts into transport failures. The new member is appended to the shared root manifest. Settles on acceptance: tech-spec/contracts/shell.meta.yaml (Follow, edit focus, and indicator half); tech-spec/contracts/connectivity.meta.yaml (feature example over MockProvider showing the indicator, stale rows, and a fail-fast save).
+    acceptance:
+      mode: live_probe
+      recipe: feature-example-window
+      evidence: |
+        Recipe feature-example-window with <feature> = shell-behaviors:
+        - example_probe event=follow key=<id> for each selection change, then event=frozen after closing the List.
+        - example_probe event=edit_focused key=<id> reused=true on reopening an edited Record.
+        - After toggling failures: event=connectivity binding=<key> state=unreachable, a screenshot of the indicator with stale-marked rows, and event=save_failed_fast; after recovery event=connectivity state=healthy.
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned

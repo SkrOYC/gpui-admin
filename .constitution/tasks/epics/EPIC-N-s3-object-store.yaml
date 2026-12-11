@@ -1,0 +1,137 @@
+id: N
+name: S3-compatible Object Store
+kind: product
+priority: 8
+capabilities: [CAP-049]
+depends_on: [G, I, K]
+scope:
+  paths:
+    - crates/gpui-admin-object-store-s3
+    - crates/gpui-admin-conformance/src/object_store.rs
+    - crates/gpui-admin-conformance/src/lib.rs
+    - crates/gpui-admin-conformance/Cargo.toml
+    - backends/showcase/compose.yaml
+    - crates/gpui-admin-cli/src/cmd/showcase.rs
+    - .github/workflows/ci.yml
+  out_of_scope:
+    - crates/gpui-admin-core
+    - crates/gpui-admin-ui
+    - backends/showcase/init
+    - backends/showcase/init-billing
+  tech_spec_patchable:
+    - tech-spec/contracts/object-store-s3.meta.yaml
+    - tech-spec/contracts/object_store.meta.yaml
+    - tech-spec/adrs/ADR-014-s3-object-store.md
+    - tech-spec/adrs/ADR-008-compose-showcase-backend.md
+    - tech-spec/guidelines.md
+estimated_diff_lines: 3500
+estimate_source: planned
+tickets:
+  - id: GA-N001
+    title: SigV4 signing, configuration, and credentials
+    type: Security
+    effort: 3
+    depends_on: []
+    scope:
+      in:
+        - crates/gpui-admin-object-store-s3
+        - crates/gpui-admin-object-store-s3/src/lib.rs
+    verification:
+      command: cargo test --locked -p gpui-admin-object-store-s3
+      expected: "exit 0; AWS's published SigV4 header examples reproduce byte for byte"
+    stop_conditions:
+      - "STOP if a vector cannot be reproduced after two related repairs; state and test the canonicalization premise, and treat rusty-s3 as the fallback ADR-014 names only through the epic lead."
+      - "STOP if the crate would depend on anything beyond core's public contracts and the stack-pinned reqwest, ring, rustls, quick-xml, and bytes rows."
+      - "Root Cargo.toml (members and [workspace.dependencies]) and Cargo.lock are shared under R16b: append the member and pinned rows only, let cargo regenerate the lock, never hand-merge it."
+    description: >-
+      ADR-014, contracts/object-store-s3.md. Creates the opt-in crate crates/gpui-admin-object-store-s3, depending on core only. Own AWS Signature Version 4 header signing (AWS4-HMAC-SHA256) on ring. S3Config validates the endpoint (HTTPS required except an explicitly configured loopback HTTP endpoint; userinfo, query, and fragment rejected), region, bucket, key prefix, addressing style (Path for compose MinIO, VirtualHosted for hosted services), optional public base URL, extra roots, thresholds, and retry settings. S3Credentials holds the access key id, secret, and optional session token as core Secret values, supplied as values only with a value-only set_credentials for rotation (S1). No environment, profile, or instance-metadata discovery exists. Legacy capability ids and stale epic pointers in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: tech-spec/contracts/object-store-s3.meta.yaml (signing-vector half).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        - Known-answer tests reproduce AWS's published header-based SigV4 examples (canonical request, string to sign, signature) byte for byte.
+        - Configuration rejects a non-loopback http endpoint and endpoints with userinfo, query, or fragment.
+        - Debug of S3Config, S3Credentials, and the signer contains no secret, signature, string to sign, or canonical request.
+    flows: [flow-mutation-lifecycle, flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned
+  - id: GA-N002
+    title: Generic Object Store port suite and public MemoryStore
+    type: Feature
+    effort: 3
+    depends_on: []
+    scope:
+      in:
+        - crates/gpui-admin-conformance/src/object_store.rs
+        - crates/gpui-admin-conformance/src/lib.rs
+        - crates/gpui-admin-conformance/Cargo.toml
+    verification:
+      command: cargo test -p gpui-admin-conformance
+      expected: "exit 0; the port suite passes against MemoryStore beside the unchanged Provider suite"
+    stop_conditions:
+      - "STOP if the suite needs a change to the ObjectStore port in core; ADR-014 implements the port without changing it."
+    description: >-
+      The generic Object Store port suite in gpui-admin-conformance that ADR-014 decides, runnable over any ObjectStore: put then get round trip, progress observed through UploadHandle::observe reaching the total and never decreasing, dropping a handle mid-transfer leaving no object, delete refusing a key the store did not upload, delete of an absent object returning Ok, and Forbidden for rejected credentials where the store has credentials. A public MemoryStore beside MockProvider passes it; the feature examples and the write-lifecycle work use it. Settles on acceptance: tech-spec/contracts/object_store.meta.yaml (port half; the lifecycle half settles with GA-U005).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        - The port suite reports each check by name and passes for MemoryStore.
+        - The existing Provider suite and mock_passes_conformance are unchanged.
+    flows: [flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned
+  - id: GA-N003
+    title: S3 transfers, retries, and failure mapping
+    type: Feature
+    effort: 5
+    depends_on: [GA-N001, GA-N002]
+    scope:
+      in: [crates/gpui-admin-object-store-s3]
+    verification:
+      command: cargo test --locked -p gpui-admin-object-store-s3
+      expected: "exit 0; transfer, XML fixture, retry, guard, and mapping tests pass"
+    stop_conditions:
+      - "STOP if quick-xml at the locked 0.41 line cannot parse the responses; ADR-014 says the owning work records the version it needs, which is a stack.yaml change routed through the epic lead."
+      - "STOP if initiation, completion, or any Record mutation would be replayed automatically; contract invariant 7."
+    description: >-
+      S3ObjectStore implements ObjectStore on its own DedicatedRuntime with a pooled reqwest client, redirects and implicit retries disabled. Every upload targets a fresh key, the prefix plus addressing segments plus a 128-bit random suffix from ring's SystemRandom; ObjectRef.url comes only from the public base URL and a pre-signed URL is never stored. A single PUT up to 16 MiB, multipart above it with 8 MiB parts grown to fit 10,000 parts, aborted on failure or cancellation; the CompleteMultipartUpload body is parsed even on HTTP 200. Progress is acknowledged payload bytes, monotonic. Bounded backed-off retries cover transient GET and identical numbered-part requests only. delete refuses without a network call a key this process did not upload; a missing object is Ok. 401 and 403 map to Forbidden, exhausted transient failures to retryable transport, TLS and endpoint faults to non-retryable transport, other service failures to Storage with sanitized causes. Credentials travel only in the Authorization and x-amz-security-token headers. Settles on acceptance: tech-spec/contracts/object-store-s3.meta.yaml (transfer invariants 1 to 7, offline half).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        Offline, against a scripted local HTTP endpoint and XML fixtures:
+        - Two uploads of the same bytes produce different keys; ObjectRef.url is set only with a public base URL.
+        - A 40 MiB payload goes multipart in 8 MiB parts; a failure on part 3 sends AbortMultipartUpload; dropping the handle mid-upload aborts as well.
+        - A CompleteMultipartUpload 200 response carrying an embedded error is reported as a failure.
+        - Progress values observed during an upload never decrease and end at the payload size.
+        - delete of a key the store did not upload returns an error with no request sent; delete of a missing object returns Ok.
+        - Status 403 maps to Forbidden; captured traces contain no credential or signature.
+    flows: [flow-mutation-lifecycle]
+    certainty: assumed
+    status: planned
+  - id: GA-N004
+    title: MinIO bucket step and the port suite with skips forbidden
+    type: Feature
+    effort: 3
+    depends_on: [GA-N003]
+    scope:
+      in:
+        - crates/gpui-admin-object-store-s3
+        - backends/showcase/compose.yaml
+        - crates/gpui-admin-cli/src/cmd/showcase.rs
+        - .github/workflows/ci.yml
+    verification:
+      command: cargo test --locked -p gpui-admin-object-store-s3
+      expected: "exit 0 with the compose stack up and GPUI_ADMIN_REQUIRE_S3=1; no SKIPPED marker"
+    stop_conditions:
+      - "STOP if the one-shot bucket step needs an image or tool that stack.yaml does not pin; a new pin is a Stage 3 row routed through the epic lead."
+      - "The guidelines prose that calls GPUI_ADMIN_REQUIRE_S3 decided but not built changes through a spec-patch milestone (guidelines.md is patchable for this epic), never inside the code commit."
+    description: >-
+      Runs the generic port suite against compose MinIO on the Linux lane. The compose stack gains the one-shot bucket creation step and the readiness poll that ADR-014 records as an ADR-008 amendment (MinIO has no compose healthcheck), and showcase up waits for MinIO's readiness. The S3 test reads GPUI_ADMIN_TEST_S3_ENDPOINT and its companions from the test runner; an unreachable store prints SKIPPED, and GPUI_ADMIN_REQUIRE_S3=1, defined here, makes it fail instead; the Linux job in ci.yml sets it. Makes the s3-port-suite recipe runnable. Settles on acceptance: tech-spec/contracts/object-store-s3.meta.yaml; prd/capabilities.yaml#CAP-049 (S3 store half; the UI half settles with GA-U005); architecture/boundaries.yaml#BND-07.
+    acceptance:
+      mode: live_probe
+      supplementary: [contract_test]
+      recipe: s3-port-suite
+      evidence: |
+        Recipe s3-port-suite from a fresh compose stack: the drive prints test result: ok for the port suite against MinIO, covering single-part and multipart round trips, progress reaching the total, a dropped multipart leaving no object and no incomplete upload, delete refusing a key the store did not upload, and wrong credentials giving Forbidden; the output contains no SKIPPED marker and the bucket lists no incomplete multipart upload afterwards. The Linux job in ci.yml sets GPUI_ADMIN_REQUIRE_S3=1.
+    flows: [flow-mutation-lifecycle, flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned

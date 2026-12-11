@@ -1,0 +1,71 @@
+id: Y
+name: Onboarding guide and agent walkthrough
+kind: product
+priority: 13
+capabilities: [CAP-060]
+depends_on: [I, J, L, O, S]
+scope:
+  paths:
+    - docs
+    - README.md
+  out_of_scope:
+    - crates
+    - examples
+  tech_spec_patchable:
+    - tech-spec/contracts/composition.meta.yaml
+estimated_diff_lines: 2000
+estimate_source: planned
+tickets:
+  - id: GA-Y001
+    title: Getting-started guide for PostgreSQL schemas
+    type: Feature
+    effort: 5
+    depends_on: []
+    scope:
+      in:
+        - docs
+        - README.md
+    verification:
+      command: cargo test --locked -p gpui-admin-cli
+      expected: "exit 0; the CLI verbs the guide quotes (introspect, scaffold, check) behave as written"
+    stop_conditions:
+      - "STOP if a step needs a command, flag, or API the code does not provide; the guide documents what exists, and a missing surface goes to the epic lead as drift."
+      - "STOP if the guide would tell Adopters to persist a credential; credentials are values from Adopter code (S1, NFC-32)."
+    description: >-
+      CAP-060's getting-started path under docs/, linked from the README quickstart. An Adopter whose data lives in PostgreSQL on any host follows it verbatim: install the CLI, introspect postgres into a format-3 Snapshot, scaffold owned declarations, compose an AdminApp through the facade with a PgProvider binding whose password is a Secret the Adopter's code supplies, build, launch, browse a List, and save one edit. It also covers the drift check, the split schema crate advice for schemas above about 50 Resources (SPK-GA-F006), the documented scale envelope and behavior beyond it (NFC-42), credential handling (S1), and a provider-authoring page on implementing DataProvider and running the public Conformance Suite. Legacy capability ids and stale epic pointers in the README are rewritten to current ids in passing. Settles on acceptance: prd/constraints.yaml#NFC-42 (public documentation of the envelope); architecture/flows/flow-adopter-onboarding.md (documented path; the timed proof is GA-Y002).
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the docs/ guide at the reviewed revision
+        When a reviewer runs every command block against the compose stack in order
+        Then each block runs as written and the final block launches an admin over the showcase schema
+
+        Given the provider-authoring page
+        When its conformance snippet is followed with MockProvider
+        Then the suite runs and reports its obligations
+    flows: [flow-adopter-onboarding]
+    certainty: assumed
+    status: planned
+  - id: GA-Y002
+    title: Agent walkthrough proves the 30-minute path
+    type: Feature
+    effort: 3
+    depends_on: [GA-Y001]
+    scope:
+      in: [docs]
+    verification:
+      command: cargo build --workspace --locked
+      expected: "exit 0 at the revision the walkthrough follows"
+    stop_conditions:
+      - "STOP if the clean container's cold build alone approaches the 30-minute budget; report the measured split to the epic lead before changing the guide's prerequisites, since CAP-060 wording is a Stage 1 record."
+      - "Every deviation the agent records becomes a guide fix in this ticket and a fresh agent reruns from the start; a rerun reuses nothing from the previous container."
+    description: >-
+      R13: CAP-060 is proved by an agent walkthrough only. A fresh agent with no repository context starts a clean container holding only the Rust toolchain, a display or virtual framebuffer, and network reach to a sample PostgreSQL, and follows docs/ verbatim: install, introspect, scaffold, compose, build, launch, browse, and save one edit. The starter it produces depends only on the facade, the PostgreSQL Provider, and the scaffold output, built offline from vendored or prefetched crates where the guide says so. Makes the onboarding-walkthrough recipe runnable. Settles on acceptance: prd/capabilities.yaml#CAP-060 (repository evidence beside the ruling); tech-spec/contracts/composition.meta.yaml (facade-only starter half); architecture/flows/flow-adopter-onboarding.md.
+    acceptance:
+      mode: live_probe
+      recipe: onboarding-walkthrough
+      evidence: |
+        Recipe onboarding-walkthrough: the evidence manifest lists each step the agent ran, every deviation from the text (none in the accepted run), and the wall-clock from the first command to the first edited Record, under 30 minutes; a screenshot shows the working admin with the edited Record confirmed.
+    flows: [flow-adopter-onboarding]
+    certainty: assumed
+    status: planned

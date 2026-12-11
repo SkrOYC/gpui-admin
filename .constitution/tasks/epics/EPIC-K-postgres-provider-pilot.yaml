@@ -1,0 +1,126 @@
+id: K
+name: PostgreSQL Provider pilot
+kind: product
+priority: 4
+capabilities: [CAP-047]
+depends_on: [G]
+scope:
+  paths:
+    - crates/gpui-admin-provider-postgres
+    - crates/gpui-admin-provider-supabase
+    - .github/workflows/ci.yml
+  out_of_scope:
+    - crates/gpui-admin-conformance
+    - backends/showcase
+  tech_spec_patchable:
+    - tech-spec/contracts/provider-postgres.meta.yaml
+    - tech-spec/adrs/ADR-012-postgres-provider.md
+    - tech-spec/guidelines.md
+estimated_diff_lines: 4000
+estimate_source: planned
+tickets:
+  - id: GA-K001
+    title: Provider crate, configuration, and runtime
+    type: Feature
+    effort: 3
+    depends_on: []
+    scope:
+      in:
+        - crates/gpui-admin-provider-postgres
+        - crates/gpui-admin-provider-postgres/src/lib.rs
+        - crates/gpui-admin-provider-supabase
+    verification:
+      command: cargo test --locked -p gpui-admin-provider-postgres
+      expected: "exit 0; configuration and construction tests pass without a reachable database"
+    stop_conditions:
+      - "STOP if deadpool-postgres at its stack.yaml row cannot lock beside tokio-postgres 0.7.19; the pin is a Stage 3 row and stack.yaml is not patchable for this epic, so route the version through the epic lead."
+      - "STOP if the crate would depend on gpui, gpui-component, or gpui_http_client; first-party Provider and Object Store crates consume core's public contracts only."
+      - "Root Cargo.toml (members and [workspace.dependencies]) and Cargo.lock are shared under R16b: append the member and pinned rows, remove the supabase member, let cargo regenerate the lock, never hand-merge it."
+    description: >-
+      R7 pilot, first slice (ADR-012, contracts/provider-postgres.md). Creates crates/gpui-admin-provider-postgres and removes the 4-line gpui-admin-provider-supabase stub from the workspace. PgConfig is built in Adopter code with the password as a core Secret; from_url parses a connection URL and its error never echoes the input; the crate never reads environment variables or .pgpass. TlsMode is Require by default or Disable, which is accepted only for a loopback host (Require's verification path is completed in GA-L003). PgProvider::new performs no blocking I/O: it starts the binding's DedicatedRuntime and a deadpool-postgres pool (pool 4 and the recorded timeouts as tunable defaults) and prewarms one connection in the background. Resources register through the manual PgTable form the conformance fixture uses; the derived form waits for Snapshot format 3 (GA-L002). Declared Capabilities are RandomAccess, counting, search, and conditional update, with no change feed; a call for an unregistered Resource returns DataError::Provider. Legacy capability ids and stale epic pointers in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: tech-spec/stack.yaml#deadpool-postgres (locked by this crate); tech-spec/stack.yaml#tokio-postgres.
+    acceptance:
+      mode: contract_test
+      evidence: |
+        - Debug and Display of PgConfig never contain the password; a malformed URL's error does not contain the input.
+        - TlsMode::Disable with a non-loopback host is rejected when the configuration is built.
+        - PgProvider::new returns promptly with no database listening; the first operation then reports a retryable transport failure.
+        - Capabilities report RandomAccess, counting, search, and conditional update, and no change feed.
+        - An operation on an unregistered Resource returns DataError::Provider.
+    flows: [flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned
+  - id: GA-K002
+    title: SQL translation for reads, windows, and filters
+    type: Feature
+    effort: 5
+    depends_on: [GA-K001]
+    scope:
+      in: [crates/gpui-admin-provider-postgres]
+    verification:
+      command: cargo test --locked -p gpui-admin-provider-postgres
+      expected: "exit 0; translator goldens prove values never reach SQL text"
+    stop_conditions:
+      - "STOP if a Query construct cannot be expressed with positional parameters and quoted identifiers only; contract invariant 1 has no exception."
+    description: >-
+      Reads, windows, and filters over manual registrations (contract invariants 1, 3, 4, and 7). Every value is a positional parameter and SQL text holds only quoted identifiers and placeholders, including identifiers that contain a double quote or a semicolon. Filters follow OD-03 SQL null semantics; Contains is a literal, case-sensitive substring with wildcards escaped in the parameter; a filter value whose kind does not fit its Field, a filter on a Json Field, or a non-null extension is rejected with UnsupportedQuery before dispatch. Sort keys are followed by the primary key unless the last key is unique and not null, so windows are deterministic; nulls sort largest (X3). RandomAccess windows use offset and limit. A row that fails to decode goes to GetListResult::drifted and its siblings still return. Settles on acceptance: tech-spec/contracts/provider-postgres.meta.yaml (translator invariants 1, 3, 4, and 7).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        - insta goldens of generated SQL for every FilterOp, multi-key sorts, and windows contain no literal value, and hostile identifiers appear correctly quoted.
+        - A filter value of the wrong kind, a Json filter, and a non-null extension each return UnsupportedQuery with no statement sent.
+        - Against compose PostgreSQL (fresh schema): a sort over a nullable column returns nulls last ascending and first descending, ties break on the primary key, and one undecodable row lands in drifted while its siblings return in items.
+    flows: [flow-provider-contract-and-capabilities, flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-K003
+    title: Guarded update and SQLSTATE attribution
+    type: Feature
+    effort: 5
+    depends_on: [GA-K002]
+    scope:
+      in: [crates/gpui-admin-provider-postgres]
+    verification:
+      command: cargo test --locked -p gpui-admin-provider-postgres
+      expected: "exit 0; guarded update and attribution tests pass against compose PostgreSQL"
+    stop_conditions:
+      - "STOP if a constraint cannot be attributed through catalog metadata and the fallback would guess a Field; unattributable errors are Provider errors carrying the SQLSTATE (invariant 8)."
+    description: >-
+      The pilot's one write path and its error mapping (contract invariants 6, 8, and 9). update is one guarded statement comparing previous with IS NOT DISTINCT FROM; zero rows with the row present is Conflict and with the row absent is NotFound. SQLSTATE maps into the layered taxonomy per ADR-012; a constraint error lands on every Field the catalog attributes to the constraint, with the server message, as MutationError::Validation; an unattributable one is a Provider error carrying the SQLSTATE. Credentials never appear in Debug, Display, error chains, or spans, and parameter values are never logged. Settles on acceptance: tech-spec/contracts/provider-postgres.meta.yaml (invariants 6 for update, 8, and 9).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        Against compose PostgreSQL, each case in a fresh schema:
+        - An update whose previous matches applies; one whose previous is stale returns Conflict; one for a deleted row returns NotFound; NULL previous values compare as equal.
+        - A single-column CHECK violation returns MutationError::Validation on exactly that Field with the server message.
+        - A violation of a multi-column constraint the catalog cannot attribute returns a Provider error carrying its SQLSTATE.
+        - Captured tracing output of these runs contains no parameter value and no password.
+    flows: [flow-mutation-lifecycle, flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned
+  - id: GA-K004
+    title: Pilot conformance subset against compose PostgreSQL
+    type: Feature
+    effort: 3
+    depends_on: [GA-K003]
+    scope:
+      in:
+        - crates/gpui-admin-provider-postgres
+        - .github/workflows/ci.yml
+    verification:
+      command: cargo test --locked -p gpui-admin-provider-postgres
+      expected: "exit 0 with the compose stack up and GPUI_ADMIN_REQUIRE_PG=1; no SKIPPED marker"
+    stop_conditions:
+      - "STOP if the subset cannot be read from the conformance Report without changing gpui-admin-conformance; this epic does not own that crate, so escalate to the epic lead."
+      - "The guidelines prose that calls GPUI_ADMIN_REQUIRE_PG decided but not built changes through a spec-patch milestone (guidelines.md is patchable for this epic), never inside the code commit."
+    description: >-
+      The pilot's proof against a real Backend, early and blocking nothing (R7). The conformance test reads its database from GPUI_ADMIN_TEST_PG_URL and creates and drops a fresh schema per factory call; an unreachable database prints SKIPPED, and GPUI_ADMIN_REQUIRE_PG=1, defined here, makes the test fail instead. The Linux job in ci.yml sets the variable beside its existing compose step and SKIPPED gate. The pilot asserts from the suite's Report that the read, window, filter, sort (including null ordering), drifted-row, and guarded-update obligations pass; create, delete, bulk, search, and count obligations are reported as not yet implemented and are finished by EPIC-L, which owns the full run and the postgres-conformance recipe. Settles on acceptance: tech-spec/contracts/provider-postgres.meta.yaml (live CHECK attribution through the suite's fixtures); architecture/boundaries.yaml#BND-06 (PostgreSQL gateway path, read and update half).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        With the compose stack up and GPUI_ADMIN_REQUIRE_PG=1:
+        - The pilot's conformance test asserts Passed for every read, window, filter, sort, drifted-row, and guarded-update obligation in the Report and lists the remaining obligations as pending EPIC-L.
+        - With the database stopped and GPUI_ADMIN_REQUIRE_PG=1 the test fails; without the variable it prints SKIPPED and passes, which the Linux lane's gate rejects.
+        - The Linux job in ci.yml sets GPUI_ADMIN_REQUIRE_PG=1 for its test step.
+    flows: [flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned

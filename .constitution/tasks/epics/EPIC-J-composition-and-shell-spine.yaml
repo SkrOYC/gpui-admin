@@ -1,0 +1,203 @@
+id: J
+name: Composition and shell spine
+kind: product
+priority: 2
+capabilities: [CAP-035, CAP-036, CAP-041, CAP-048]
+depends_on: [G]
+scope:
+  paths:
+    - crates/gpui-admin-ui
+    - crates/gpui-admin
+    - examples/shell
+    - examples/showcase/src/main.rs
+  out_of_scope:
+    - crates/gpui-admin-core
+    - crates/gpui-admin-macros
+    - examples/showcase/src/tracer
+  tech_spec_patchable:
+    - tech-spec/contracts/composition.meta.yaml
+    - tech-spec/contracts/shell.meta.yaml
+    - tech-spec/data-models/workspace-layout.schema.meta.yaml
+    - tech-spec/data-models/workspace-layout.md
+    - tech-spec/adrs/ADR-016-adopter-composition-api.md
+    - tech-spec/adrs/ADR-010-layout-persistence-format.md
+estimated_diff_lines: 7500
+estimate_source: planned
+tickets:
+  - id: GA-J001
+    title: "Composition API: AdminApp builder and BootError"
+    type: Feature
+    effort: 8
+    depends_on: []
+    scope:
+      in:
+        - crates/gpui-admin-ui/src/app
+        - crates/gpui-admin-ui/src/app/mod.rs
+        - crates/gpui-admin-ui/src/lib.rs
+        - crates/gpui-admin-ui/src/show
+        - crates/gpui-admin-ui/src/pending
+        - crates/gpui-admin-ui/src/relation
+        - crates/gpui-admin-ui/src/drafts
+        - crates/gpui-admin-ui/Cargo.toml
+    verification:
+      command: "cargo test --locked -p gpui-admin-ui app::"
+      expected: "exit 0; headless app:: tests over MockProvider and the wrong-namespace compile-fail check pass"
+    stop_conditions:
+      - "STOP if build() needs I/O or a panic path to perform a check; composition invariant 1."
+      - "STOP if typed bindings need a DerivedResource change beyond the namespace associated type GA-G005 added; that is drift against the pinned composition contract for the epic lead."
+      - "Root Cargo.toml and Cargo.lock are shared under R16b: append pinned rows only, let cargo regenerate the lock, never hand-merge it."
+    description: >-
+      Creates the pinned composition contract at its artifact path (ADR-016, contracts/composition.md). AdminApp::builder(AppIdentity) returns an owned, non-generic, chained AppBuilder: bind(Binding) once per Provider Binding, where Binding::new(namespace, provider).resource(decl) accepts only Resources whose derived namespace matches, so a Resource from another namespace fails to compile; object_store (absent means reference-as-text); deep_link_scheme (absent disables links); sidebar sections of typed entries; undo_window as the application default with the effective-window rule of invariant 2; local_state (platform directories, an explicit directory, or memory). build() performs no I/O, never panics, and returns every issue together in deterministic order: the existing declaration and registration validation and boot registration checks plus a namespace bound twice, a provider string disagreeing with its namespace, an invalid application id, a deep-link scheme that violates RFC 3986 or is reserved, a sidebar entry unregistered or listed twice, an unknown declared display zone, zero Resources, and an unresolvable platform state directory. BootError Display prints a numbered list (the boot report). Derived panel kinds list, show, edit, and create join the boot uniqueness check. Configuration types are non-exhaustive. The built application publishes its configuration (identity, bindings, local state, Undo Window default, Object Store, scheme) for later features to read without editing the app module, and the ui crate declares empty module roots show, pending, relation, and drafts so the List, write-lifecycle, Relations, and Drafts work fill disjoint modules concurrently. Legacy capability ids and stale epic pointers in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: tech-spec/contracts/composition.meta.yaml (headless half; the facade-only starter half settles with GA-Y002).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        app:: tests over MockProvider:
+        - Two bindings with two Snapshot namespaces build; binding the same namespace twice is one reported issue.
+        - One failing fixture per composition issue; a builder with several faults reports all of them in the same deterministic order on every run, and Display numbers them.
+        - build() touches no file or socket (memory LocalState, no Provider call recorded by MockProvider).
+        - The effective Undo Window is the Resource override, else the application default, else 5 s; inherit_undo_window takes the application default.
+        - A Secret in a binding's configuration never appears in Debug output of the builder or the BootError.
+        - A compile-fail doctest shows Binding::new(ns_a, p).resource(decl_from_ns_b) rejected at compile time (the ui crate's equivalent of the macros' UI harness named in the sidecar).
+    flows: [flow-adopter-onboarding, flow-provider-contract-and-capabilities, flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-J002
+    title: "run(): event loop, window identity, and restore before data"
+    type: Feature
+    effort: 5
+    depends_on: [GA-J001]
+    scope:
+      in:
+        - crates/gpui-admin-ui/src/app
+        - crates/gpui-admin-ui/src/shell
+        - crates/gpui-admin-ui/src/list
+        - crates/gpui-admin-ui/src/show
+        - crates/gpui-admin-ui/src/form
+        - examples/showcase/src/main.rs
+    verification:
+      command: "cargo test --locked -p gpui-admin-ui app::"
+      expected: "exit 0; headless run tests observe restore before the first Provider call"
+    stop_conditions:
+      - "STOP if run() would read an environment variable of its own or start a runtime for a binding's Provider; composition invariant 5."
+    description: >-
+      Composition invariant 3. run() takes the main thread and blocks until quit: it sets the application id and window title from AppIdentity, initializes the substrate, registers panel factories for the list, show, edit, and create kinds (list mounts the existing windowed table; show, edit, and create mount minimal panels in the module seams the List-and-Show and Forms work later fill), restores the Workspace from local state, and only then lets visible Panels demand data. Replicas and Mutation Coordinators are created lazily per binding on first mount; each binding's Provider keeps its own runtime. On quit it saves the layout; the Drafts flush registers its own quit callback later (GA-V002). Opening a Workspace window is a Shell operation that the Deep Link work reuses for a fresh Workspace. The tracer's main sets its window title and class through the same identity path, fixing the empty title and class recorded in the Stage 4 interview addendum. Settles on acceptance: tech-spec/contracts/composition.meta.yaml (run invariant 3); architecture/flows/flow-windowed-browsing.md (restore before demand).
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a built AdminApp over MockProvider with a persisted layout holding a list panel
+        When run starts under the headless test context
+        Then the restored list panel is mounted before MockProvider records its first call
+        And the window options carry the identity's app_id and title
+
+        Given a restored layout with a panel of an unknown kind
+        When run restores the Workspace
+        Then that panel restores as an inert placeholder naming its kind and every other panel mounts
+
+        Given a running application
+        When quit is requested
+        Then the layout is saved to the configured local state before exit
+    flows: [flow-windowed-browsing, flow-adopter-onboarding]
+    certainty: assumed
+    status: planned
+  - id: GA-J003
+    title: Workspace layout format 2 and panel arrangement
+    type: Feature
+    effort: 5
+    depends_on: [GA-J002]
+    scope:
+      in:
+        - crates/gpui-admin-ui/src/shell
+        - crates/gpui-admin-ui/src/state_store.rs
+        - crates/gpui-admin-ui/workspace-layout.schema.json
+    verification:
+      command: "cargo test --locked -p gpui-admin-ui shell::"
+      expected: "exit 0; format-2 round trips, the format-1 migration, and placeholder restoration pass"
+    stop_conditions:
+      - "STOP if persisting edge docks needs substrate state beyond DockArea dump and load; free floating stays P2 (CAP-062) and is not built."
+    description: >-
+      CAP-035 and data-models/workspace-layout.md, format 2. Operators split Panels, group them into tabs, dock them to the left, right, and bottom edges, and maximize one Panel temporarily through the substrate's zoom; zoom is never persisted. The persisted envelope gains per-Workspace edge docks (open flag, size, panel tree) and drops the lossy Tiles variant; format-1 files are backed up as .bak-v1 and migrated in the loader (no docks, every tiles node to a tabs node with the same leaves in order). Leaf state carries the canonical Record id for show and edit, the query for list, and the create slot for create. The committed schema is regenerated from the persisted types. Unknown kinds keep restoring as placeholders. Settles on acceptance: tech-spec/data-models/workspace-layout.schema.meta.yaml (format 2); prd/capabilities.yaml#CAP-036 (re-verified); tech-spec/contracts/shell.meta.yaml (edge docks round trip).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        shell:: tests:
+        - A Workspace with a split, a tab group, and left, right, and bottom docks saves and restores identically, and the saved file validates against the regenerated workspace-layout.schema.json.
+        - A zoomed panel restores unzoomed.
+        - A committed format-1 fixture containing a tiles node migrates to format 2 with a tabs node holding the same leaves in order, and a .bak-v1 copy exists beside it.
+        - A leaf of an unknown kind restores as a placeholder naming it.
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-J004
+    title: Declaration-driven navigation sidebar
+    type: Feature
+    effort: 3
+    depends_on: [GA-J002]
+    scope:
+      in: [crates/gpui-admin-ui/src/shell]
+    verification:
+      command: "cargo test --locked -p gpui-admin-ui shell::"
+      expected: "exit 0; sidebar section and activation tests pass"
+    stop_conditions:
+      - "STOP if breadcrumbs become necessary to complete the sidebar; they are P1 (R10)."
+    description: >-
+      CAP-041 (P0 by R10). The sidebar lists the application's Resources in the sections the composition builder declares; registered Resources not placed in a section appear in a default section (lenient sidebar). Activating an entry with pointer or keyboard opens that Resource's List panel. Settles on acceptance: prd/capabilities.yaml#CAP-041 (repository evidence beside the ruling).
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given an application with sections Support (tickets, users) and Billing (invoices) and a registered Resource tags placed in no section
+        When the Workspace renders
+        Then the sidebar shows Support and Billing with their entries in declared order and a default section holding tags
+
+        Given the sidebar has keyboard focus
+        When the Operator moves to the invoices entry and presses Enter
+        Then a list:invoices panel opens in the Workspace
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-J005
+    title: Facade prelude for the composition API
+    type: Chore
+    effort: 2
+    depends_on: [GA-J001]
+    scope:
+      in: [crates/gpui-admin]
+    verification:
+      command: cargo build --workspace --locked
+      expected: exit 0
+    stop_conditions:
+      - "STOP if the prelude would need code beyond re-exports; the facade stays re-exports only (ADR-016)."
+    description: >-
+      The facade prelude names the composition API (AdminApp, AppIdentity, AppBuilder, Binding, LocalState, BootError), the builder vocabulary, Secret, and the derivation macros, so Adopter code needs one import. The facade depends on core, ui, and macros; nothing in the workspace depends on it except examples. Settles on acceptance: no upstream record on its own; the starter in GA-Y002 settles the facade-only half of tech-spec/contracts/composition.meta.yaml.
+    acceptance:
+      mode: contract_test
+      evidence: |
+        A facade doctest composes an AdminApp over MockProvider using only gpui_admin::prelude::* and the conformance fixture, and builds.
+    flows: [flow-adopter-onboarding]
+    certainty: assumed
+    status: planned
+  - id: GA-J006
+    title: Shell feature example and window probe
+    type: Feature
+    effort: 3
+    depends_on: [GA-J003, GA-J004, GA-J005]
+    scope:
+      in: [examples/shell]
+    verification:
+      command: cargo build --workspace --locked
+      expected: "exit 0; package example-shell builds"
+    stop_conditions:
+      - "STOP if the example needs an environment variable for configuration beyond what the recipe passes; guidelines forbid it."
+    description: >-
+      R18 feature example examples/shell (package example-shell, publish = false) composed through the facade over two MockProvider bindings with synthetic data and two Snapshot namespaces, emitting one example_probe line per observation. This ticket makes the feature-example-window recipe runnable for every later feature example. Observations: window app_id and title set; sidebar sections with a default section; a split, a tab group, an edge dock opened, one panel maximized and restored; quit and relaunch restore splits, tabs, and docks (zoom not restored). The new member is appended to the shared root manifest. Settles on acceptance: tech-spec/contracts/shell.meta.yaml (arrangement and window half; Follow and edit focus settle with GA-X006); prd/capabilities.yaml#CAP-035 (repository evidence beside the ruling); prd/capabilities.yaml#CAP-048 (two typed bindings composed, Provider half with GA-L006).
+    acceptance:
+      mode: live_probe
+      recipe: feature-example-window
+      evidence: |
+        Recipe feature-example-window with <feature> = shell, from a fresh local state directory, on Linux (Wayland or X11) and macOS:
+        - example_probe event=window_identity app_id=<id> title=<title>, and the compositor's window class shows the same id.
+        - example_probe event=sidebar sections=Support,Billing,default.
+        - example_probe event=arrangement split=1 tabs=1 dock=left|right|bottom, and event=zoom on then off.
+        - Quit, relaunch: example_probe event=restored splits=1 tabs=1 docks=<n> zoomed=false, plus a screenshot of the restored window.
+    flows: [flow-windowed-browsing, flow-adopter-onboarding]
+    certainty: assumed
+    status: planned

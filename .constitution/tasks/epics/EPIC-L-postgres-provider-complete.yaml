@@ -1,0 +1,219 @@
+id: L
+name: PostgreSQL Provider complete
+kind: product
+priority: 7
+capabilities: [CAP-046, CAP-047, CAP-048]
+depends_on: [K, I]
+scope:
+  paths:
+    - crates/gpui-admin-provider-postgres
+  out_of_scope:
+    - crates/gpui-admin-conformance
+    - backends/showcase
+    - .github/workflows/ci.yml
+  tech_spec_patchable:
+    - tech-spec/contracts/provider-postgres.meta.yaml
+    - tech-spec/adrs/ADR-012-postgres-provider.md
+estimated_diff_lines: 6000
+estimate_source: planned
+tickets:
+  - id: GA-L001
+    title: Create, guarded delete, and bulk fail-fast
+    type: Feature
+    effort: 3
+    depends_on: []
+    scope:
+      in: [crates/gpui-admin-provider-postgres]
+    verification:
+      command: cargo test --locked -p gpui-admin-provider-postgres
+      expected: "exit 0; create, delete, and bulk tests pass against compose PostgreSQL"
+    stop_conditions:
+      - "STOP if a bulk path would write without the declared conditional-update guard; bulk actions are P1 (CAP-056) and fail fast here."
+    description: >-
+      Completes the baseline operations (contract invariant 6). create inserts without server-owned columns and returns the stored row; delete is one guarded statement comparing previous with IS NOT DISTINCT FROM, with Conflict and NotFound distinguished as for update; update_many and delete_many fail fast with UnsupportedQuery before any write while conditional update is declared. Legacy capability ids and stale epic pointers in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: tech-spec/contracts/provider-postgres.meta.yaml (invariant 6, create and delete half).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        Against compose PostgreSQL in a fresh schema:
+        - create returns the row with server-owned defaults filled; a server-owned value in the payload is never sent.
+        - A guarded delete with a stale previous returns Conflict and leaves the row; with the row gone it returns NotFound.
+        - update_many and delete_many return UnsupportedQuery and the table is unchanged.
+    flows: [flow-mutation-lifecycle, flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned
+  - id: GA-L002
+    title: Search, exact counts, and derived registration
+    type: Feature
+    effort: 5
+    depends_on: [GA-L001]
+    scope:
+      in: [crates/gpui-admin-provider-postgres]
+    verification:
+      command: cargo test --locked -p gpui-admin-provider-postgres
+      expected: "exit 0; search, count, and derived-registration tests pass"
+    stop_conditions:
+      - "STOP if PgTable::derived needs Snapshot metadata that format 3 does not capture; that is drift against data-models/schema-snapshot.md for the epic lead."
+    description: >-
+      Search, counts, and registration from Snapshots (contract invariants 3 and 5). Search is an escaped, case-insensitive substring OR-ed across the registered text Fields and AND-ed with the filters; the exact count is taken in the same snapshot as the window. PgTable::derived builds a registration from a derived Resource: the table from the binding's schema and the Resource key, columns from the Snapshot metadata, and the primary key from format 3's PRIMARY_KEY table, including composite keys; registration rejects a Resource whose derived binding differs from the Provider's. Settles on acceptance: tech-spec/contracts/provider-postgres.meta.yaml (invariants 3 for search and 5); tech-spec/data-models/schema-snapshot.meta.yaml (PRIMARY_KEY consumed by a Provider).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        - Search for a term containing % and _ matches those characters literally across every registered text Field, combined with an active filter.
+        - A window and its total come from one snapshot: a concurrent insert between the two reads is never counted without appearing, checked with an interleaving test against compose PostgreSQL.
+        - PgTable::derived over the format-3 tracer and a composite-key junction fixture reads and updates rows; registering a billing-namespace Resource on the default binding is rejected.
+    flows: [flow-provider-contract-and-capabilities, flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-L003
+    title: TLS, timeouts, cancellation, and credential redaction
+    type: Security
+    effort: 5
+    depends_on: [GA-L001]
+    scope:
+      in: [crates/gpui-admin-provider-postgres]
+    verification:
+      command: cargo test --locked -p gpui-admin-provider-postgres
+      expected: "exit 0; TLS refusal, timeout, cancellation, and redaction tests pass"
+    stop_conditions:
+      - "STOP if any path would fall back to plaintext when TLS is required; there is no prefer or allow mode."
+      - "STOP if a cancel could reach a session that serves a later query; invariant 10 requires discarding that session."
+    description: >-
+      Transport safety (ADR-012, contract invariants 9 and 10, S1). TlsMode::Require verifies chain and hostname with rustls over platform roots plus Adopter-supplied extra roots; Disable is accepted only for loopback hosts; no downgrade-prone mode exists. Connect 10 s, statement 30 s, and lock 5 s timeouts and a client deadline of statement timeout plus 5 s are tunable defaults. Dropping a superseded read cancels its query and discards that session, so no later query can receive the cancel. Credentials and parameter values never appear in Debug, Display, error chains, or spans; a wrong password maps to Unauthenticated without echoing anything. Compose PostgreSQL serves no TLS, so hostname verification against a TLS-serving host is completed by the deferred hosted run (GA-L008); here Require against compose must refuse to connect. Settles on acceptance: tech-spec/contracts/provider-postgres.meta.yaml (invariants 9 and 10); prd/constraints.yaml#NFC-32 (the Provider persists no credential).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        - TlsMode::Require against compose PostgreSQL (no TLS) fails with a non-retryable transport error and never sends the password.
+        - A statement exceeding a test-lowered statement timeout returns a transport timeout without blocking the caller beyond the client deadline.
+        - Dropping a long read's future cancels it server-side; the next query on the pool succeeds and is never cancelled (repeated in a loop).
+        - A wrong password yields Unauthenticated; captured traces and error chains contain neither the password nor any parameter value.
+        - A role without privileges on the table yields Forbidden.
+    flows: [flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned
+  - id: GA-L004
+    title: Full conformance on compose with skips forbidden
+    type: Feature
+    effort: 3
+    depends_on: [GA-L002, GA-L003]
+    scope:
+      in: [crates/gpui-admin-provider-postgres]
+    verification:
+      command: cargo test --locked -p gpui-admin-provider-postgres
+      expected: "exit 0 with the compose stack up and GPUI_ADMIN_REQUIRE_PG=1; every applicable obligation Passed"
+    stop_conditions:
+      - "STOP if an obligation fails because the suite assumes behavior the pinned Provider contract does not state; that is drift for the epic lead, never a Provider workaround."
+    description: >-
+      CAP-047's local half and CAP-046's real-Provider proof. gpui_admin_conformance::run passes every applicable obligation against compose PostgreSQL, driven under futures::executor::block_on, with the cursor and change-feed obligations accounted for as undeclared, and no SKIPPED marker. This ticket makes the postgres-conformance recipe runnable and records its evidence. Settles on acceptance: tech-spec/contracts/provider-postgres.meta.yaml; prd/capabilities.yaml#CAP-046; prd/capabilities.yaml#CAP-047 (locally started Backend half; the hosted half is GA-L008); architecture/boundaries.yaml#BND-06; architecture/flows/flow-provider-contract-and-capabilities.md.
+    acceptance:
+      mode: live_probe
+      supplementary: [contract_test]
+      recipe: postgres-conformance
+      evidence: |
+        Recipe postgres-conformance from its seed state (fresh compose stack): the drive prints test result: ok for the conformance test, the Report lists every obligation Passed except the undeclared cursor and feed obligations, and the output contains no SKIPPED marker. The manifest records the head, the compose image digests, and the obligation list.
+    flows: [flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned
+  - id: GA-L005
+    title: Connectivity probe and recovery on PostgreSQL
+    type: Feature
+    effort: 3
+    depends_on: [GA-L001]
+    scope:
+      in: [crates/gpui-admin-provider-postgres]
+    verification:
+      command: cargo test --locked -p gpui-admin-provider-postgres
+      expected: "exit 0; probe and stop/start recovery tests pass"
+    stop_conditions:
+      - "STOP if classifying a failure needs transport details the connectivity machine must not read; the Provider maps to the taxonomy and the machine reads only that."
+    description: >-
+      The PostgreSQL side of CAP-064. PgProvider implements core's optional ConnectivityProbe with SELECT 1, and classifies failures into retryable and non-retryable transport errors so the binding's state machine moves correctly. A live stop/start probe stops the compose database: the binding goes Degraded then Unreachable, a save fails fast without contacting the Backend, and after restart the probe returns it to Healthy and the staleness pass refetches observed queries. Settles on acceptance: tech-spec/contracts/connectivity.meta.yaml (PostgreSQL path); architecture/boundaries.yaml#BND-06 (connectivity part).
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given a PgProvider binding observed by its connectivity machine and a warm query
+        When the compose database container stops
+        Then the binding reaches Unreachable within the machine's thresholds and a save fails fast with a retryable transport error
+
+        Given the binding is Unreachable
+        When the container starts again
+        Then the SELECT 1 probe succeeds, the state returns to Healthy, and the warm query refetches once
+    flows: [flow-windowed-browsing, flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned
+  - id: GA-L006
+    title: Two bindings over the showcase and billing databases
+    type: Feature
+    effort: 3
+    depends_on: [GA-L002]
+    scope:
+      in: [crates/gpui-admin-provider-postgres]
+    verification:
+      command: cargo test --locked -p gpui-admin-provider-postgres
+      expected: "exit 0; two-binding tests pass against both compose databases"
+    stop_conditions:
+      - "STOP if a cross-binding Relation becomes necessary; CAP-034 is P1."
+    description: >-
+      The Provider half of CAP-048 and R19. Two PgProvider instances, the default binding over database showcase and binding billing over database billing, each with its own runtime, pool, Connectivity State, and Snapshot namespace. exchange_rates registers only on the billing binding; a CHECK violation on rate lands on its Field; stopping access to one database leaves the other binding Healthy and serving. Settles on acceptance: prd/capabilities.yaml#CAP-048 (Provider half; the composed showcase half is GA-Z001); tech-spec/data-models/billing-backend.meta.yaml (second binding serving).
+    acceptance:
+      mode: gherkin
+      evidence: |
+        Given the grown compose stack and two PgProvider instances bound to showcase and billing
+        When both read their Resources
+        Then the default binding returns invoices and the billing binding returns exchange_rates, each through its own pool
+
+        Given both bindings are warm
+        When the billing binding's connection is refused by revoking its role's login
+        Then only the billing binding leaves Healthy and the default binding keeps serving
+
+        Given an exchange_rates update with rate 0
+        When it is dispatched
+        Then MutationError::Validation names the rate Field
+    flows: [flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned
+  - id: GA-L007
+    title: 10M-row offset and count probe
+    type: Chore
+    effort: 2
+    depends_on: [GA-L002]
+    scope:
+      in: [crates/gpui-admin-provider-postgres]
+    verification:
+      command: cargo test --locked -p gpui-admin-provider-postgres
+      expected: "exit 0; the probe is ignored by default and runs locally on request"
+    stop_conditions:
+      - "STOP if the probe would run in CI; timing measurements are local benchmarks recorded as evidence (guidelines)."
+    description: >-
+      The 10M-row probe ADR-012 records, as a local benchmark with evidence and not a CI gate. In a fresh schema on compose PostgreSQL the probe generates 10,000,000 rows server-side and measures window reads at shallow, middle, and deep offsets and the exact count in the window's snapshot; the numbers decide whether count memoization is needed (invariant 5 leaves it to this probe) and feed the NFC-01 envelope the showcase measures end to end. Settles on acceptance: no upstream record on its own; it informs prd/constraints.yaml#NFC-01, which settles with GA-Z003.
+    acceptance:
+      mode: benchmark
+      constraints: [NFC-01]
+      evidence: |
+        Metric: latency of a 128-row window at offsets 0, 5,000,000, and 9,999,872, and of the exact count, over 10,000,000 rows on compose PostgreSQL 17.7 on the reference laptop.
+        Threshold: every window completes within the client deadline (statement timeout plus 5 s) so placeholders, not a blocked scroll, cover the wait (NFC-01 fail condition); the measured numbers and the memoization verdict go to the evidence manifest.
+        Command: the probe test in the provider crate, run locally on request under cargo test --locked -p gpui-admin-provider-postgres with ignored tests included.
+    flows: [flow-windowed-browsing]
+    certainty: assumed
+    status: planned
+  - id: GA-L008
+    title: Hosted PostgreSQL conformance run before release
+    type: Chore
+    effort: 2
+    depends_on: [GA-L004]
+    scope:
+      in: [crates/gpui-admin-provider-postgres]
+    verification:
+      command: cargo test --locked -p gpui-admin-provider-postgres
+      expected: "exit 0 with GPUI_ADMIN_TEST_PG_URL pointing at a hosted PostgreSQL instance over TLS Require and GPUI_ADMIN_REQUIRE_PG=1"
+    stop_conditions:
+      - "STOP if the hosted instance needs credentials persisted anywhere; credentials are values supplied at run time only (S1, NFC-32)."
+    description: >-
+      R3 and R7b: before release, the same conformance suite runs against a publicly reachable hosted PostgreSQL instance of the same class, over TLS Require with hostname verification, which also completes GA-L003's verification against a TLS-serving host. Deferred with release: the demo-complete horizon stops before release (R5), and guidelines declare no recipe for the hosted run. Settles on acceptance: prd/capabilities.yaml#CAP-047 (hosted half).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        The conformance test passes every applicable obligation against the hosted instance with TlsMode::Require, a hostname-verified certificate chain, and no SKIPPED marker; a deliberately wrong hostname in the URL fails TLS verification.
+    flows: [flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: deferred
+    deferred_to: "The later release pass (R5); recorded as deferred under R7b in reports/2026-12-10-interview-tasks.md, with the hosted recipe left to Stage 3 then."

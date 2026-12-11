@@ -1,0 +1,207 @@
+id: I
+name: "Toolchain: drift crate, syn 3, and Snapshot format 3"
+kind: product
+priority: 3
+capabilities: [CAP-001, CAP-002, CAP-003, CAP-004, CAP-048]
+depends_on: [G]
+scope:
+  paths:
+    - crates/gpui-admin-drift
+    - crates/gpui-admin-macros
+    - crates/gpui-admin-cli
+    - crates/gpui-admin-core/src/derived.rs
+    - backends/showcase
+    - examples/showcase/src/tracer/schema.rs
+    - examples/showcase/src/tracer/resource.rs
+  out_of_scope:
+    - crates/gpui-admin-ui
+    - crates/gpui-admin
+    - examples/showcase/src/main.rs
+  tech_spec_patchable:
+    - tech-spec/stack.yaml
+    - tech-spec/data-models/schema-snapshot.meta.yaml
+    - tech-spec/data-models/schema-snapshot.md
+    - tech-spec/data-models/showcase-backend.meta.yaml
+    - tech-spec/data-models/billing-backend.meta.yaml
+    - tech-spec/contracts/cli.meta.yaml
+    - tech-spec/adrs/ADR-001-committed-snapshot-module.md
+estimated_diff_lines: 5500
+estimate_source: planned
+tickets:
+  - id: GA-I001
+    title: Extract the drift engine into gpui-admin-drift
+    type: Chore
+    effort: 2
+    depends_on: []
+    scope:
+      in:
+        - crates/gpui-admin-drift
+        - crates/gpui-admin-macros/src
+        - crates/gpui-admin-macros/Cargo.toml
+        - crates/gpui-admin-cli/src/cmd/check.rs
+        - crates/gpui-admin-cli/Cargo.toml
+    verification:
+      command: cargo test --locked -p gpui-admin-drift
+      expected: "exit 0; the drift engine's own tests pass in the new crate"
+    stop_conditions:
+      - "STOP if the extracted engine's verdicts differ from the macros' in any fixture: one logic, two reporters."
+      - "Root Cargo.toml (members and [workspace.dependencies]) and Cargo.lock are shared under R16b: append the new member and pinned rows only, let cargo regenerate the lock, never hand-merge it."
+    description: >-
+      R17. Moves the AST drift engine from crates/gpui-admin-macros/src/drift.rs into a small internal library crate, gpui-admin-drift, that gpui-admin-macros and gpui-admin-cli both depend on, and removes the #[path] include from cmd/check.rs, which cargo package cannot follow (a latent publish blocker). Behavior does not change: the compile-fail fixtures of GA-F003 and the check command tests of GA-F005 pass untouched. The new member is appended to the shared root manifest. Legacy capability ids and stale epic pointers in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: architecture/boundaries.yaml#BND-04 (re-verified with one engine behind two reporters); tech-spec/contracts/cli.meta.yaml (check verb unchanged).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        - cargo test --locked -p gpui-admin-drift passes.
+        - cargo test -p gpui-admin-macros --test ui and cargo test -p gpui-admin-cli cmd::check pass with unchanged fixtures and expectations.
+        - No source file under crates/gpui-admin-cli carries a #[path] attribute that leaves the crate.
+    flows: [flow-drift-detection-at-build]
+    certainty: settled
+    status: planned
+  - id: GA-I002
+    title: Migrate derivation, drift, and scaffold to syn 3 and prettyplease 0.3
+    type: Chore
+    effort: 3
+    depends_on: [GA-I001]
+    scope:
+      in:
+        - crates/gpui-admin-drift
+        - crates/gpui-admin-macros
+        - crates/gpui-admin-cli/src/scaffold
+        - crates/gpui-admin-cli/Cargo.toml
+    verification:
+      command: "cargo insta test -p gpui-admin-cli scaffold && cargo test -p gpui-admin-cli --test scaffold_compiles"
+      expected: "exit 0; scaffold goldens unchanged, or re-baselined for formatter whitespace only and reviewed in the same commit"
+    stop_conditions:
+      - "STOP if prettyplease 0.3 changes emitted Scaffold text beyond whitespace; semantic output changes are drift against contracts/cli.md for the epic lead."
+      - "The stack.yaml syn and prettyplease rows move through a spec-patch milestone (stack.yaml is patchable for this epic); never edit them inside the code commit."
+    description: >-
+      D4 in the TechSpec addendum: the direct syn requirement moves from the 2.x line to syn 3 and prettyplease from 0.2 to 0.3 across the derivation macros, the drift crate, and the scaffold emitter, planned together with the extraction because both touch the same files. Checked before planning: Cargo.lock already locks syn 3.0.10 transitively; prettyplease 0.3.0 requires syn 3 and declares rust-version 1.71, below the workspace MSRV 1.100.0, so Adopters need nothing newer. quote and proc-macro2 stay on their pinned lines. No behavior changes. Settles on acceptance: tech-spec/stack.yaml#syn; tech-spec/stack.yaml#prettyplease.
+    acceptance:
+      mode: contract_test
+      evidence: |
+        - Every macro UI fixture, drift test, scaffold golden, and scaffold_compiles passes.
+        - No workspace crate keeps a direct syn 2 or prettyplease 0.2 requirement.
+    flows: [flow-drift-detection-at-build, flow-adopter-onboarding]
+    certainty: settled
+    status: planned
+  - id: GA-I003
+    title: Emit Snapshot format 3 from both frontends
+    type: Feature
+    effort: 5
+    depends_on: [GA-I002]
+    scope:
+      in:
+        - crates/gpui-admin-cli/src/snapshot
+        - crates/gpui-admin-cli/src/introspect
+        - crates/gpui-admin-cli/tests
+    verification:
+      command: cargo insta test -p gpui-admin-cli snapshot
+      expected: "exit 0; format-3 goldens show PRIMARY_KEY tables, Decimal precision and scale, and facade paths"
+    stop_conditions:
+      - "STOP if a frontend cannot state a key or a scale and the equivalence convention (Weak-Truth Marker) does not cover it; that is drift against data-models/schema-snapshot.md."
+    description: >-
+      X2 and X4 as decided in data-models/schema-snapshot.md, section Format 3. The marker becomes 3. Each Resource module gains a PRIMARY_KEY table listing its key Fields in key order; FieldMeta gains the declared precision and scale for Decimal kinds, absent when the column is unconstrained; emitted Snapshots name scalar and serde types through the facade re-exports (gpui_admin::uuid, ::time, ::rust_decimal, ::serde). The catalog frontend reads keys and scales from pg_constraint and information_schema.columns; where an OpenAPI description cannot state them it records a Weak-Truth Marker and the equivalence convention applies unchanged. Settles on acceptance: tech-spec/data-models/schema-snapshot.meta.yaml (emission half, with GA-I004 and GA-I006).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        - Snapshot goldens for the full and weak-truth fixtures are format 3 and contain ordered PRIMARY_KEY tables, Decimal precision and scale where declared, and facade type paths.
+        - A composite-key fixture lists both key Fields in key order.
+        - The OpenAPI fixture without key or scale information carries Weak-Truth Markers for those aspects.
+    flows: [flow-adopter-onboarding, flow-drift-detection-at-build]
+    certainty: assumed
+    status: planned
+  - id: GA-I004
+    title: Derive from format 3 and reject format 2
+    type: Feature
+    effort: 5
+    depends_on: [GA-I003]
+    scope:
+      in:
+        - crates/gpui-admin-macros
+        - crates/gpui-admin-core/src/derived.rs
+        - examples/showcase/src/tracer/schema.rs
+        - examples/showcase/src/tracer/resource.rs
+    verification:
+      command: "cargo test -p gpui-admin-macros && cargo test -p gpui-admin-core derived::"
+      expected: "exit 0; the format-2 fixture fails with the re-run capture diagnostic and the regenerated tracer passes its suites"
+    stop_conditions:
+      - "STOP if a composite-key Id cannot satisfy the X1 bound (Serialize + DeserializeOwned) as a tuple; that is drift against the pinned Provider contract for the epic lead."
+      - "STOP if any Epic M, C, or D suite over the regenerated tracer changes behavior; the derived tracer must behave as before."
+    description: >-
+      The derivation half of format 3. Resource::Id comes from the PRIMARY_KEY table (a scalar for one Field, a tuple in key order for several) instead of the id-or-first-unique heuristic, which is wrong for the composite Junction keys CAP-033 needs; a Resource with no captured key fails derivation with a diagnostic naming it. Derived Field metadata carries Decimal precision and scale for the presentation and form work. A format-2 Snapshot fails derivation with the re-run capture diagnostic (Compatibility Policy section 4), and the incompatible-format UI fixture is updated to show it. The macros' default core path moves to the facade's hidden glue module (GA-G006); the workspace's own users override it. The tracer Snapshot is regenerated at format 3. Settles on acceptance: tech-spec/data-models/schema-snapshot.meta.yaml (derivation half); architecture/boundaries.yaml#BND-04.
+    acceptance:
+      mode: contract_test
+      evidence: |
+        - A single-key Resource derives a scalar Id; a composite-key fixture derives a tuple Id in key order that round-trips through serde.
+        - A Resource without PRIMARY_KEY fails with a diagnostic naming it (UI fixture).
+        - A format-2 Snapshot fails with the re-run capture diagnostic naming both versions (UI fixture).
+        - Derived metadata reports precision 12 and scale 2 for a numeric(12,2) fixture Field and none for an unconstrained one.
+        - replica::minimal, mutation::minimal, and the Epic C and D suites pass over the regenerated tracer.
+    flows: [flow-adopter-onboarding, flow-drift-detection-at-build]
+    certainty: assumed
+    status: planned
+  - id: GA-I005
+    title: "Scaffold Undo Window inheritance and facade paths (X4)"
+    type: Feature
+    effort: 2
+    depends_on: [GA-I004]
+    scope:
+      in:
+        - crates/gpui-admin-cli/src/scaffold
+        - crates/gpui-admin-cli/tests/scaffold_compiles.rs
+    verification:
+      command: "cargo insta test -p gpui-admin-cli scaffold && cargo test -p gpui-admin-cli --test scaffold_compiles"
+      expected: "exit 0; goldens show inherit_undo_window and facade paths, and the scaffold compiles against the facade alone"
+    stop_conditions:
+      - "STOP if the scaffold would need a dependency beyond the gpui-admin facade to compile; X4 requires the facade alone."
+    description: >-
+      X4. The Scaffolder emits inherit_undo_window() instead of an explicit five-second undo_window override on every Resource, so an application-wide default applies, and emitted declarations name every type through the facade. scaffold_compiles builds the emitted Scaffold in a crate whose only framework dependency is the gpui-admin facade. Settles on acceptance: tech-spec/contracts/cli.meta.yaml (scaffold verb, re-verified); prd/capabilities.yaml#CAP-003 (re-verified with X4 output).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        - Scaffold goldens contain inherit_undo_window() and no undo_window(Duration) call for any Resource.
+        - The compile test crate depends on gpui-admin only and builds the emitted Scaffold over a format-3 Snapshot.
+    flows: [flow-adopter-onboarding]
+    certainty: settled
+    status: planned
+  - id: GA-I006
+    title: Grow the showcase schema and add the billing database
+    type: Feature
+    effort: 5
+    depends_on: [GA-I003]
+    scope:
+      in:
+        - backends/showcase
+        - backends/showcase/init-billing/billing-backend.sql
+        - crates/gpui-admin-cli/src/cmd/showcase.rs
+        - crates/gpui-admin-cli/tests
+    verification:
+      command: cargo test --locked -p gpui-admin-cli
+      expected: "exit 0 with the showcase stack started on a fresh volume; the equivalence tests pass over the grown schema with no SKIPPED marker"
+    stop_conditions:
+      - "STOP if any billing SQL would run inside the showcase transaction; the application path in data-models/billing-backend.md forbids it."
+      - "STOP if a grown constraint meant to land on a Field constrains more than one column; showcase-backend.md invariant 3."
+    description: >-
+      R9 and R19, as recorded in data-models/showcase-backend.md and billing-backend.md. Database showcase grows the helpdesk domain: tags (identity key, non-blank unique name of at most 40 characters, #rrggbb color CHECK), the pure ticket_tags junction with a composite primary key, two nullable jsonb attachment columns on tickets holding a serialized ObjectRef (one File, one Image), and organization invoices (uuid key, org_id belongs-to, unique number, numeric(12,2) amount with a non-negative CHECK, date due_on, time send_at as a local clock time, naive timestamp issued_at, an invoice_status enum, server-owned created_at), plus single-column CHECKs on tickets.title, organizations.name, users.email, and invoices.amount; the seed covers browsing, junction multi-select, and a few invoices per organization. Database billing holds exchange_rates (numeric(18,8) rate above zero, three-letter currency CHECK, unique currency and effective_on) and a small seed in backends/showcase/init-billing/, mounted read-only outside the entrypoint directory; a first-start .sh in init/ creates billing in its own session and applies init-billing; showcase seed resets billing in its own sessions after the showcase transaction and stays repeatable. The CLI equivalence fixtures re-baseline in the same change. The 10M-row volume stays with the showcase epic. Settles on acceptance: tech-spec/data-models/showcase-backend.meta.yaml (DDL and seed half); tech-spec/data-models/billing-backend.meta.yaml (application-path half); tech-spec/data-models/schema-snapshot.meta.yaml (equivalence over the composite-key junction).
+    acceptance:
+      mode: gherkin
+      supplementary: [live_probe]
+      recipe: showcase-stack
+      evidence: |
+        Given a fresh compose volume
+        When showcase up completes
+        Then database billing exists with exchange_rates seeded and database showcase has tags, ticket_tags, invoices, and the attachment columns
+
+        Given the seeded stack
+        When showcase seed runs twice in a row
+        Then both runs succeed and both databases are back in their seeded state
+
+        Given the grown showcase schema
+        When introspect postgres runs against showcase and against billing
+        Then the showcase Snapshot lists ticket_tags with a two-Field PRIMARY_KEY and the billing Snapshot's banner names binding billing with rate at precision 18 and scale 8 and effective_on as a Date kind
+        And the equivalence test passes without SKIPPED
+
+        Live probe (showcase-stack): from the recipe's seed state, the drive request still returns one seeded user after the growth.
+    flows: [flow-adopter-onboarding, flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned
