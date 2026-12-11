@@ -124,6 +124,7 @@ tickets:
       expected: "exit 0; probe tests pass in the package run; the ignored stop/start recovery test passes when run on its own afterwards with its ignored flag and one test thread"
     stop_conditions:
       - "STOP if classifying a failure needs transport details the connectivity machine must not read; the Provider maps to the taxonomy and the machine reads only that."
+      - "STOP before the stop/start probe unless the wave lead has reserved the compose stack for its whole start, stop, restart, observation, and cleanup interval; another epic's recipe in the same wave (such as s3-port-suite, whose cleanup brings the stack down) must not run against it meanwhile."
     description: >-
       The PostgreSQL side of CAP-064. PgProvider implements core's optional ConnectivityProbe with SELECT 1, and classifies failures into retryable and non-retryable transport errors so the binding's state machine moves correctly. A live stop/start probe stops the compose database; because stopping it would fail every other test that shares the compose stack, the probe is an ignored test run on its own with one test thread after the package-wide drive finishes, never inside the postgres-conformance drive: the binding goes Degraded then Unreachable, a save fails fast without contacting the Backend, and after restart the probe returns it to Healthy and the staleness pass refetches observed queries. Settles on acceptance: tech-spec/contracts/connectivity.meta.yaml (PostgreSQL path); architecture/boundaries.yaml#BND-06 (connectivity part).
     acceptance:
@@ -190,7 +191,7 @@ tickets:
       evidence: |
         Metric: latency of a 128-row window at offsets 0, 5,000,000, and 9,999,872, and of the exact count, over 10,000,000 rows on compose PostgreSQL 17.7 on the reference laptop.
         Threshold: every window completes within the client deadline (statement timeout plus 5 s) so placeholders, not a blocked scroll, cover the wait (NFC-01 fail condition); the measured numbers and the memoization verdict go to the evidence manifest.
-        Command: the probe test in the provider crate, run locally on request under cargo test --locked -p gpui-admin-provider-postgres with ignored tests included.
+        Command: the probe test in the provider crate, run locally on request under cargo test --locked -p gpui-admin-provider-postgres with the ignored flag and an exact filter naming only this test, so the stop/start recovery test of GA-L005 is never selected with it.
     flows: [flow-windowed-browsing]
     certainty: assumed
     status: planned

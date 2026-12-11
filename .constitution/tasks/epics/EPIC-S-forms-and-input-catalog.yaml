@@ -32,7 +32,7 @@ tickets:
     stop_conditions:
       - "STOP if requiredness or enum membership would need a FieldRule; form-input-catalog invariant 3 keeps FieldRule to Min, Max, MaxLength, and Pattern."
     description: >-
-      CAP-018 on the built FieldMachine pattern (contracts/form-input-catalog.md). The edit:<key> and create:<key> panels derive their forms from the Resource declaration: the form Projection's Fields and sections, requiredness from required(), the declarative rules, and Adopter closures. Create excludes server-owned Fields; Edit submits SaveSubmission with the sparse patch and its previous baseline (ADR-009) through the binding's Mutation Coordinator; an untouched Field contributes nothing and raw input is never discarded by validation. The panels publish the form panel seams pinned in contracts/form-input-catalog.md (raw input changed, submitted with a submission identity its settlement also carries, closed, apply raw input, and a notice area), which the Drafts and write-lifecycle work build on without editing this module. The create panel's persisted state carries its create slot. Legacy capability ids and stale epic pointers in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: prd/capabilities.yaml#CAP-018; tech-spec/contracts/form-input-catalog.meta.yaml (form panel seams).
+      CAP-018 on the built FieldMachine pattern (contracts/form-input-catalog.md). The edit:<key> and create:<key> panels derive their forms from the Resource declaration: the form Projection's Fields and sections, requiredness from required(), the declarative rules, and Adopter closures. Create excludes server-owned Fields; Edit submits SaveSubmission with the sparse patch and its previous baseline (ADR-009) through the binding's Mutation Coordinator; an untouched Field contributes nothing and raw input is never discarded by validation. The panels publish the form panel seams pinned in contracts/form-input-catalog.md (raw input changed; submitted, for Edit and Create alike, with the mutation id its settlement also carries; explicitly discarded; closed; apply raw input; and a notice area), which the Drafts and write-lifecycle work build on without editing this module. The create panel's persisted state carries its create slot. Legacy capability ids and stale epic pointers in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: prd/capabilities.yaml#CAP-018; tech-spec/contracts/form-input-catalog.meta.yaml (form panel seams).
     acceptance:
       mode: gherkin
       evidence: |
@@ -51,6 +51,10 @@ tickets:
         Given an edit:tickets panel observed through its published seams
         When the Operator types into title, saves, and MockProvider confirms
         Then a raw-input-changed event carries the target, the Field, and the raw text verbatim, the submitted event carries a submission identity, and the confirmation settlement carries the same identity
+
+        Given a create:tickets panel observed through its published seams
+        When the Operator types, saves, and in a second create panel types and then discards
+        Then the first panel's submitted event carries its create slot and the mutation id the coordinator returned, and the second emits discarded with its create slot and no submitted or closed event in its place
     flows: [flow-mutation-lifecycle]
     certainty: assumed
     status: planned
@@ -67,7 +71,7 @@ tickets:
         - crates/gpui-admin-ui/src/form/relation_select.rs
     verification:
       command: "cargo test --locked -p gpui-admin-ui form::"
-      expected: "exit 0; every listed widget passes its parse, rule, and untouched-form cases"
+      expected: "exit 0; every listed widget passes the failure cases it can produce, its Backend-error case, and its untouched-form case"
     stop_conditions:
       - "STOP if a widget needs a substrate input gpui-component 0.13.0 does not provide; the substrate family is frozen (ADR-011)."
     description: >-
@@ -75,7 +79,7 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: |
-        form:: tests drive each listed Widget through: a parse failure keeping raw; a rule failure keeping raw and parsed; a Backend error overriding the client verdict; and an untouched form of that kind producing no patch. FileUpload and ImageUpload with no Object Store accept and show a serialized ObjectRef as text; RelationSelect accepts a typed id.
+        form:: tests drive each listed Widget through the failure states it can produce (contracts/form-input-catalog.meta.yaml): a parse failure keeping raw where its parser can fail, and a rule failure keeping raw and parsed where it carries a rule; identity-parsed text widgets and EnumSelect, whose membership holds by construction, show their reachable behavior instead. Every listed Widget also shows a Backend error overriding the client verdict and an untouched form of that kind producing no patch. FileUpload and ImageUpload with no Object Store accept and show a serialized ObjectRef as text; RelationSelect accepts a typed id.
     flows: [flow-mutation-lifecycle]
     certainty: assumed
     status: planned

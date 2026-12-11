@@ -62,7 +62,9 @@ tickets:
         Live probe (showcase-window), one session from the showcase-stack seed state, with a showcase_probe line per observation recorded in the manifest:
         - an exchange_rates List read through the billing binding and a tickets List read through the default binding, side by side;
         - the invoice and attachment saves above confirmed through PostgreSQL, with the object present in MinIO;
-        - each P0 capability the feature examples settled exercised once in the composed window and listed by capability id: List controls and the Show View, the form input catalog, the write lifecycle, Drafts, Relations, Follow and edit focus, Deep Links, and the Connectivity State indicator.
+        - each P0 capability the feature examples settled exercised once in the composed window and listed by capability id: List controls and the Show View, the form input catalog, the write lifecycle, Drafts, Relations, Follow and edit focus, Deep Links, and the Connectivity State indicator;
+        - one ticket edit visible in both a top-level tickets List and an organization's related tickets List shows the pending mark in both and clears in both on confirmation (CAP-032 pending-change half, after GA-U001 and GA-W002).
+        Companion evidence for the P0 capabilities a running window cannot show, each named in the manifest against the showcase databases: CAP-001 and CAP-002 the introspection of both bindings (GA-I006, GA-L006); CAP-003 the scaffold the showcase owns; CAP-004 a deliberately stale showcase declaration whose build fails with the span on it, then reverted; CAP-044, CAP-045, CAP-046, and CAP-047 the postgres-conformance report (GA-L004); CAP-060 the onboarding walkthrough (GA-Y002).
         The showcase-stack drive returning a seeded user is fixture readiness only, not evidence for this ticket.
     flows: [flow-adopter-onboarding, flow-windowed-browsing, flow-mutation-lifecycle, flow-provider-contract-and-capabilities]
     certainty: assumed
