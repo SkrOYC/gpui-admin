@@ -28,6 +28,16 @@ Every builder `Widget` maps to one `FieldMachine` parser over the Field's Snapsh
 | RichText, Markdown | Text | multi-line input | identity |
 | FileUpload, ImageUpload | Json (serialized `ObjectRef`) | file chooser with progress | an `ObjectRef` after upload at dispatch; reference-as-text when no Object Store is configured (CAP-049) |
 
+## Form panel seams (decided 2026-12-10, not built)
+
+The Edit and Create panels publish these seams so that Drafts (ADR-015) and the write-lifecycle work integrate without editing the form module. The code is the authority for exact signatures; these are the observable obligations consumers may rely on.
+
+- **Raw input changed.** An event per Field edit carrying the panel's Draft key target (Record id, or the create slot), the snapshot-canonical Field name, and the raw text verbatim.
+- **Submitted.** An event when assembly produces a `SaveSubmission`, carrying the same target and a submission identity that the Mutation Coordinator's settlement of that change also carries, so confirmation, revocation, and rejection can be matched to the submission that caused them.
+- **Closed.** An event when the panel closes, with its target and whether unsaved input remained.
+- **Apply raw input.** An operation that sets a Field's raw text through `set_raw` exactly as typing would, used to restore a Draft or recovered input after the originating form closed.
+- **Notice area.** A non-blocking area on the panel where consumers post notices (a restored Draft, a mid-edit drift warning naming Fields) without blocking editing.
+
 ## Invariants
 
 1. Raw input is never discarded by validation; a Draft stores `raw` verbatim (ADR-015).
