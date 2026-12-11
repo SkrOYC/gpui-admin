@@ -184,34 +184,47 @@ verification_commands:
     label: "PostgreSQL Provider tests including conformance against compose (ADR-012)"
     command: cargo test --locked -p gpui-admin-provider-postgres
     exists: false
+    owner: GA-K001
   - name: test
     label: "S3 Object Store tests including the port suite against compose MinIO (ADR-014)"
     command: cargo test --locked -p gpui-admin-object-store-s3
     exists: false
+    owner: GA-N001
   - name: test
     label: "Presentation module (ADR-013, contracts/presentation.md)"
     command: "cargo test --locked -p gpui-admin-core present::"
     exists: false
+    owner: GA-G004
   - name: test
     label: "Connectivity state machine (contracts/connectivity.md)"
     command: "cargo test --locked -p gpui-admin-core provider::connectivity"
     exists: false
+    owner: GA-G003
   - name: test
     label: "Deep-link parser and emitter (contracts/deep_link.md)"
     command: "cargo test --locked -p gpui-admin-core registry::deep_link"
     exists: false
+    owner: GA-X003
   - name: test
     label: "Drafts store (ADR-015, data-models/drafts.md)"
     command: "cargo test --locked -p gpui-admin-ui drafts::"
     exists: false
+    owner: GA-V001
   - name: test
     label: "Composition API (ADR-016, contracts/composition.md)"
     command: "cargo test --locked -p gpui-admin-ui app::"
     exists: false
+    owner: GA-J001
   - name: test
     label: "Drift engine crate (R17)"
     command: cargo test --locked -p gpui-admin-drift
     exists: false
+    owner: GA-I001
+  - name: other
+    label: "Composed-showcase meter run on reference hardware, local only (NFC-01, NFC-02, NFC-05, NFC-03/04 sampling); writes results under ~/.cache, recorded in an evidence manifest"
+    command: "cargo run --release --locked -p showcase --features meters -- --meter all"
+    exists: false
+    owner: GA-Z003
 layout:
   - path: Cargo.toml
     purpose: "Workspace root: members, [workspace.dependencies] (shared and merge-resolved under R16b), [workspace.lints], shared metadata."
@@ -347,6 +360,7 @@ live_verification:
       ref: "example_probe event=<observation> lines for each listed observation, plus a screenshot when the observation is visual only"
     cleanup: "pkill -f 'example-<feature>'"
     exists: false
+    owner: GA-J006
   - name: deep-link-entry
     surface: native
     launch: "cargo run --locked -p example-deep-link"
@@ -358,6 +372,7 @@ live_verification:
       ref: "example_probe event=deep_link_opened kind=<record|list> workspace=<new id> lines, and the not-found and dropped-part notices"
     cleanup: "pkill -f 'example-deep-link'"
     exists: false
+    owner: GA-X004
   - name: postgres-conformance
     surface: library
     launch: "docker compose -f backends/showcase/compose.yaml up --detach --wait"
@@ -369,6 +384,7 @@ live_verification:
       ref: "test result: ok for the conformance test, every obligation Passed except undeclared cursor and feed obligations, and no SKIPPED marker"
     cleanup: "docker compose -f backends/showcase/compose.yaml down"
     exists: false
+    owner: GA-L004
   - name: s3-port-suite
     surface: library
     launch: "docker compose -f backends/showcase/compose.yaml up --detach --wait"
@@ -380,6 +396,7 @@ live_verification:
       ref: "test result: ok for the port suite against MinIO, with no SKIPPED marker and no incomplete multipart upload left in the test bucket"
     cleanup: "docker compose -f backends/showcase/compose.yaml down"
     exists: false
+    owner: GA-N004
   - name: onboarding-walkthrough
     surface: other
     launch: "docker compose -f backends/showcase/compose.yaml up --detach --wait"
@@ -391,6 +408,19 @@ live_verification:
       ref: ".constitution/evidence/<ticket>/manifest.yaml with the steps, deviations, and wall-clock (under 30 minutes), plus a screenshot of the working admin"
     cleanup: "docker compose -f backends/showcase/compose.yaml down"
     exists: false
+    owner: GA-Y002
+  - name: showcase-window
+    surface: native
+    launch: "cargo run --locked -p showcase"
+    doctor: "pgrep -f 'target/.*/showcase'"
+    drive: "With the showcase stack seeded (showcase-stack recipe), walk every P0 capability the composed showcase demonstrates against the default and billing PostgreSQL bindings and the compose MinIO, as GA-Z001 lists them, in the mapped window (Linux on Wayland or X11, or macOS), including quit and relaunch for restoration."
+    drive_kind: manual
+    evidence:
+      kind: log_line
+      ref: "showcase_probe event=<observation> lines for each listed observation, plus screenshots for visual-only observations"
+    cleanup: "pkill -f 'target/.*/showcase'"
+    exists: false
+    owner: GA-Z001
 commit_convention: "Conventional Commits, `type: subject` with an optional scope, matching the repository history (for example `docs(tech-spec): ...`). Epic branches use type/description names. An epic merges as one squash pull request (Epic A)."
 ---
 # Guidelines — Structure & Standards
@@ -456,7 +486,7 @@ gpui-admin/
 
 **Dependency direction (enforced by crate graph):** `cli` and `conformance` never depend on `ui`; `core` depends on the gpui substrate but never on `gpui-component`; `core::present` is headless and uses no `gpui` type; the PostgreSQL Provider and the S3 Object Store depend only on `core`'s public contracts (never on `gpui`, `gpui-component`, or `gpui_http_client`), keeping first-party adapters unprivileged; the `conformance` harness depends on `core` plus the injected-`HttpClient` trait source solely to name and implement it (ADR-003); `macros` and `cli` share `gpui-admin-drift` once R17 lands; `macros` is a dependency of the Adopter's app crate, not of `core`; the facade depends on `core`, `ui`, and `macros` and re-exports them, and nothing in the workspace depends on the facade except examples. The substrate family is frozen together (ADR-011): registry releases where they carry the planned features, dual-location git at a 40-hex `rev` only for unreleased members; CI fails any git dependency without a frozen `rev`. Hermeticity discipline (NFC-11) is upheld via committed lockfile + `cargo vendor`, whatever the source.
 
-**Manifest and lockfile ownership (R16, R16b, `reports/2026-12-10-interview-tasks.md`).** Each epic owns the manifests of the crates it owns and adds the dependencies its modules use, at the versions `stack.yaml` pins; a crate absent from `stack.yaml` needs a Stage 3 row first. The root `[workspace.dependencies]` table and `Cargo.lock` are shared and merge-resolved: no epic owns them, an epic may append its pinned rows, and `Cargo.lock` regenerates through cargo. A conflict in either is resolved on rebase by re-applying the appended rows and re-running cargo (`cargo update -w` or the build that refreshes the lock), never by hand-merging the lockfile. The workspace still allows the cargo `unused_dependencies` lint (`Cargo.toml`), a leftover of the retired dependency-baseline rule; an epic may tighten it for the crates it owns.
+**Manifest and lockfile ownership (R16, R16b, `reports/2026-12-10-interview-tasks.md`).** Each epic owns the manifests of the crates it owns and adds the dependencies its modules use, at the versions `stack.yaml` pins; a crate absent from `stack.yaml` needs a Stage 3 row first. The root `[workspace.dependencies]` table and `Cargo.lock` are shared and merge-resolved: no epic owns them, an epic may append its pinned rows, and `Cargo.lock` regenerates through cargo. The root `[workspace] members` list follows the same rule: an epic that creates a crate appends its path, and a conflict is resolved on rebase by keeping both entries. A conflict in either is resolved on rebase by re-applying the appended rows and re-running cargo (`cargo update -w` or the build that refreshes the lock), never by hand-merging the lockfile. The workspace still allows the cargo `unused_dependencies` lint (`Cargo.toml`), a leftover of the retired dependency-baseline rule; an epic may tighten it for the crates it owns.
 
 **Scalar baseline.** `uuid`, `time`, and `rust_decimal` are workspace dependencies (`tech-spec/stack.yaml`). The Snapshot exemplar and Provider `FilterValue` share them: `uuid::Uuid`, `time::OffsetDateTime`, and `rust_decimal::Decimal`. Direct requirements: `uuid` 1.23.4 (locked 1.29.3) with feature `serde` (not `v4`); `time` 0.3.55 with feature `serde` (not `formatting` or `parsing`); `rust_decimal` 1.43.0 at default features `serde` and `std`, which serialize `Decimal` as a string, and not `serde-float`. The PostgreSQL Provider crate enables `db-tokio-postgres` on its own `rust_decimal` dependency (ADR-012). `jiff` stays a private dependency of `core::present` and never replaces these scalars in a public signature (ADR-013). `std::time::Duration` in the object-store and builder companions is the standard library, not the `time` crate.
 
