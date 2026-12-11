@@ -1,4 +1,10 @@
 entries:
+  - version: v0.3.1
+    date: 2026-12-10
+    changed:
+      - "constitution.yaml surfaces: the glossary check now covers the planned first-party crates (gpui-admin-provider-postgres, gpui-admin-object-store-s3, gpui-admin-drift) and no longer names the retired gpui-admin-provider-supabase placeholder (ADR-012, ADR-014, R17)."
+    upstream: {}
+    by: patch-lane
   - version: v0.3.0
     date: 2026-12-10
     added:
