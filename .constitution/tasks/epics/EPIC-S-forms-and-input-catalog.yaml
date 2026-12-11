@@ -54,7 +54,7 @@ tickets:
 
         Given a create:tickets panel observed through its published seams
         When the Operator types, saves, and in a second create panel types and then discards
-        Then the first panel's submitted event carries its create slot and the mutation id the coordinator returned, and the second emits discarded with its create slot and no submitted or closed event in its place
+        Then the first panel's submitted event carries its create slot and the mutation id the coordinator returned, and when MockProvider confirms the create its settlement carries that same mutation id; the second panel emits discarded with its create slot and no submitted or closed event in its place
     flows: [flow-mutation-lifecycle]
     certainty: assumed
     status: planned
