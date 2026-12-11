@@ -33,8 +33,9 @@ Every builder `Widget` maps to one `FieldMachine` parser over the Field's Snapsh
 The Edit and Create panels publish these seams so that Drafts (ADR-015) and the write-lifecycle work integrate without editing the form module. The code is the authority for exact signatures; these are the observable obligations consumers may rely on.
 
 - **Raw input changed.** An event per Field edit carrying the panel's Draft key target (Record id, or the create slot), the snapshot-canonical Field name, and the raw text verbatim.
-- **Submitted.** An event when assembly produces a `SaveSubmission`, carrying the same target and a submission identity that the Mutation Coordinator's settlement of that change also carries, so confirmation, revocation, and rejection can be matched to the submission that caused them.
-- **Closed.** An event when the panel closes, with its target and whether unsaved input remained.
+- **Submitted.** An event when the panel stages its change with the Mutation Coordinator, for an Edit (a `SaveSubmission`) and for a Create (its payload) alike, carrying the same target and the submission identity the coordinator returned for that change (its mutation id), which the settlement of that change also carries, so confirmation, revocation, and rejection can be matched to the submission that caused them.
+- **Discarded.** An event when the Operator explicitly discards the panel's unsaved input, with its target, whether or not the panel stays open. Discard is distinct from close.
+- **Closed.** An event when the panel closes without discarding, with its target and whether unsaved input remained.
 - **Apply raw input.** An operation that sets a Field's raw text through `set_raw` exactly as typing would, used to restore a Draft or recovered input after the originating form closed.
 - **Notice area.** A non-blocking area on the panel where consumers post notices (a restored Draft, a mid-edit drift warning naming Fields) without blocking editing.
 
