@@ -16,7 +16,7 @@ scope:
     - tech-spec/contracts/provider-postgres.meta.yaml
     - tech-spec/adrs/ADR-012-postgres-provider.md
     - tech-spec/guidelines.md
-estimated_diff_lines: 4000
+estimated_diff_lines: 4500
 estimate_source: planned
 tickets:
   - id: GA-K001
@@ -101,7 +101,7 @@ tickets:
     title: Pilot conformance subset against compose PostgreSQL
     type: Feature
     effort: 3
-    depends_on: [GA-K003]
+    depends_on: [GA-K003, GA-K005]
     scope:
       in:
         - crates/gpui-admin-provider-postgres
@@ -113,14 +113,37 @@ tickets:
       - "STOP if the subset cannot be read from the conformance Report without changing gpui-admin-conformance; this epic does not own that crate, so escalate to the epic lead."
       - "The guidelines prose that calls GPUI_ADMIN_REQUIRE_PG decided but not built changes through a spec-patch milestone (guidelines.md is patchable for this epic), never inside the code commit."
     description: >-
-      The pilot's proof against a real Backend, early and blocking nothing (R7). The conformance test reads its database from GPUI_ADMIN_TEST_PG_URL and creates and drops a fresh schema per factory call; an unreachable database prints SKIPPED, and GPUI_ADMIN_REQUIRE_PG=1, defined here, makes the test fail instead. The Linux job in ci.yml sets the variable beside its existing compose step and SKIPPED gate. The pilot asserts from the suite's Report that the read, window, filter, sort (including null ordering), drifted-row, and guarded-update obligations pass; create, delete, bulk, search, and count obligations are reported as not yet implemented and are finished by EPIC-L, which owns the full run and the postgres-conformance recipe. Settles on acceptance: tech-spec/contracts/provider-postgres.meta.yaml (live CHECK attribution through the suite's fixtures); architecture/boundaries.yaml#BND-06 (PostgreSQL gateway path, read and update half).
+      The pilot's proof against a real Backend, early and blocking nothing (R7). The conformance test reads its database from GPUI_ADMIN_TEST_PG_URL, builds its PgConfig with TlsMode::Disable because the compose host is loopback and serves no TLS, and creates and drops a fresh schema per factory call; an unreachable database prints SKIPPED, and GPUI_ADMIN_REQUIRE_PG=1, defined here, makes the test fail instead. The Linux job in ci.yml sets the variable beside its existing compose step and SKIPPED gate. The pilot asserts from the suite's Report that the create (the suite seeds every run through create), read, window, filter, sort (including null ordering), drifted-row, guarded-update, and delete obligations pass; bulk, search, and count obligations are reported as not yet implemented and are finished by EPIC-L, which owns the full run and the postgres-conformance recipe. Settles on acceptance: tech-spec/contracts/provider-postgres.meta.yaml (live CHECK attribution through the suite's fixtures); architecture/boundaries.yaml#BND-06 (PostgreSQL gateway path, read and update half).
     acceptance:
       mode: contract_test
       evidence: |
         With the compose stack up and GPUI_ADMIN_REQUIRE_PG=1:
-        - The pilot's conformance test asserts Passed for every read, window, filter, sort, drifted-row, and guarded-update obligation in the Report and lists the remaining obligations as pending EPIC-L.
+        - The pilot's conformance test asserts Passed for the create, read, window, filter, sort, drifted-row, guarded-update, and delete obligations in the Report and lists the remaining obligations as pending EPIC-L.
         - With the database stopped and GPUI_ADMIN_REQUIRE_PG=1 the test fails; without the variable it prints SKIPPED and passes, which the Linux lane's gate rejects.
         - The Linux job in ci.yml sets GPUI_ADMIN_REQUIRE_PG=1 for its test step.
     flows: [flow-provider-contract-and-capabilities]
+    certainty: assumed
+    status: planned
+  - id: GA-K005
+    title: Create and guarded delete for conformance seeding
+    type: Feature
+    effort: 2
+    depends_on: [GA-K003]
+    scope:
+      in: [crates/gpui-admin-provider-postgres]
+    verification:
+      command: cargo test --locked -p gpui-admin-provider-postgres
+      expected: "exit 0; create and guarded delete tests pass against compose PostgreSQL"
+    stop_conditions:
+      - "STOP if create would need a bulk path; create_many and the bulk fail-fast paths stay in GA-L001."
+    description: >-
+      The two single-Record writes the Conformance Suite cannot run without: run() seeds every obligation group through create, and the conditional-update obligation also drives a guarded delete with a stale previous. Without them the pilot's Report stops at the seed step and no read or update obligation is observed, so they move here from GA-L001 to keep the pilot's conformance run against compose meaningful (R7). create inserts without server-owned columns and returns the stored row; delete is one guarded statement comparing previous with IS NOT DISTINCT FROM, with Conflict and NotFound distinguished as for update. Settles on acceptance: tech-spec/contracts/provider-postgres.meta.yaml (invariant 6, create and delete half).
+    acceptance:
+      mode: contract_test
+      evidence: |
+        Against compose PostgreSQL in a fresh schema:
+        - create returns the row with server-owned defaults filled; a server-owned value in the payload is never sent.
+        - A guarded delete with a stale previous returns Conflict and leaves the row; with the row gone it returns NotFound.
+    flows: [flow-mutation-lifecycle, flow-provider-contract-and-capabilities]
     certainty: assumed
     status: planned

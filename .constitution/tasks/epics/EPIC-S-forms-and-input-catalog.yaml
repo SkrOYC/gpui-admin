@@ -32,7 +32,7 @@ tickets:
     stop_conditions:
       - "STOP if requiredness or enum membership would need a FieldRule; form-input-catalog invariant 3 keeps FieldRule to Min, Max, MaxLength, and Pattern."
     description: >-
-      CAP-018 on the built FieldMachine pattern (contracts/form-input-catalog.md). The edit:<key> and create:<key> panels derive their forms from the Resource declaration: the form Projection's Fields and sections, requiredness from required(), the declarative rules, and Adopter closures. Create excludes server-owned Fields; Edit submits SaveSubmission with the sparse patch and its previous baseline (ADR-009) through the binding's Mutation Coordinator; an untouched Field contributes nothing and raw input is never discarded by validation. The panels publish the seams the Drafts and write-lifecycle work build on without editing this module: observable events for raw input changes, submit, and close; an operation to apply raw input to a Field; and a non-blocking notice area. The create panel's persisted state carries its create slot. Legacy capability ids and stale epic pointers in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: prd/capabilities.yaml#CAP-018.
+      CAP-018 on the built FieldMachine pattern (contracts/form-input-catalog.md). The edit:<key> and create:<key> panels derive their forms from the Resource declaration: the form Projection's Fields and sections, requiredness from required(), the declarative rules, and Adopter closures. Create excludes server-owned Fields; Edit submits SaveSubmission with the sparse patch and its previous baseline (ADR-009) through the binding's Mutation Coordinator; an untouched Field contributes nothing and raw input is never discarded by validation. The panels publish the form panel seams pinned in contracts/form-input-catalog.md (raw input changed, submitted with a submission identity its settlement also carries, closed, apply raw input, and a notice area), which the Drafts and write-lifecycle work build on without editing this module. The create panel's persisted state carries its create slot. Legacy capability ids and stale epic pointers in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: prd/capabilities.yaml#CAP-018; tech-spec/contracts/form-input-catalog.meta.yaml (form panel seams).
     acceptance:
       mode: gherkin
       evidence: |
@@ -47,6 +47,10 @@ tickets:
         Given a create:tickets panel
         When it renders
         Then server-owned Fields are absent and a successful create dispatches a payload without them
+
+        Given an edit:tickets panel observed through its published seams
+        When the Operator types into title, saves, and MockProvider confirms
+        Then a raw-input-changed event carries the target, the Field, and the raw text verbatim, the submitted event carries a submission identity, and the confirmation settlement carries the same identity
     flows: [flow-mutation-lifecycle]
     certainty: assumed
     status: planned

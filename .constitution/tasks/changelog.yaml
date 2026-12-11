@@ -1,4 +1,21 @@
 entries:
+  - version: v0.6.1
+    date: 2026-12-10
+    added:
+      - "GA-K005 Create and guarded delete for conformance seeding (2 points), moved from GA-L001: the Conformance Suite seeds every run through create and its conditional-update obligation drives a guarded delete, so the pilot's Report would otherwise stop at the seed step (R7). GA-K004 depends on it and asserts the create and delete obligations, and its harness uses TlsMode::Disable for the loopback compose host."
+    changed:
+      - "Totals: 14 epics, 72 open tickets, 268 open points, plus the deferred GA-L008. Waves and the longest chain (G, J, O, U, Z at 114 points) are unchanged. EPIC-K is 18 points (4,500 lines), EPIC-L 23 open points (5,750 lines), at the R15 calibration of about 250 authored lines per point."
+      - "GA-L001 becomes Bulk create and bulk fail-fast (2 points): create_many commits singular inserts with per-item outcomes in request order (ADR-012), and the stop condition that forbade unguarded bulk writes now names only update_many and delete_many."
+      - "GA-G001 owns the migration of every existing GetListResult construction the X3 field breaks (core tests, MockProvider, the UI list tests, and the tracer's synthetic fetcher), verifies with the workspace test command plus the tracer feature build, writes the Compatibility Policy section 3 migration entry, and rewrites the ObjectStore trait documentation to object_store.md invariants 3 and 4 (architecture v0.3.2)."
+      - "GA-I004 owns examples/showcase/Cargo.toml and adds the gpui-admin facade dependency the format-3 tracer Snapshot's facade paths need; GA-I005 is assumed, because it consumes the assumed format-3 Snapshot."
+      - "GA-S001 publishes the form panel seams pinned in tech-spec v0.5.3 and proves the submission identity end to end; GA-V002 adds the case where confirming an earlier save keeps newer input (drafts.md invariant 5); GA-V003 runs its kill-and-relaunch probe on Linux and macOS, since ADR-015's consequences need both lanes."
+      - "GA-O005 claims only its invariants; the frame-time and RSS benchmark is GA-O006's, which depends on it. GA-W002 no longer requires GA-U001's provisional row marking, which runs in parallel. GA-L005 runs its stop/start recovery probe as an ignored test on its own after the package-wide drive, so stopping the database cannot fail other tests."
+      - "GA-Z001's live probe is the showcase-window recipe: billing and default bindings read side by side and each P0 capability exercised once in the composed window; the showcase-stack drive is fixture readiness only. GA-Z005 measures NFC-10 from the declaration edit to a rebuilt binary's ready line, with the check timings kept as a trend."
+    upstream:
+      prd: v0.3.1
+      architecture: v0.3.2
+      tech-spec: v0.5.3
+    by: stage
   - version: v0.6.0
     date: 2026-12-10
     by: stage

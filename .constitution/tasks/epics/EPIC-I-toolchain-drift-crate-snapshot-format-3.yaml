@@ -13,6 +13,7 @@ scope:
     - backends/showcase
     - examples/showcase/src/tracer/schema.rs
     - examples/showcase/src/tracer/resource.rs
+    - examples/showcase/Cargo.toml
   out_of_scope:
     - crates/gpui-admin-ui
     - crates/gpui-admin
@@ -121,14 +122,15 @@ tickets:
         - crates/gpui-admin-core/src/derived.rs
         - examples/showcase/src/tracer/schema.rs
         - examples/showcase/src/tracer/resource.rs
+        - examples/showcase/Cargo.toml
     verification:
       command: "cargo test -p gpui-admin-macros && cargo test -p gpui-admin-core derived::"
-      expected: "exit 0; the format-2 fixture fails with the re-run capture diagnostic and the regenerated tracer passes its suites"
+      expected: "exit 0; the format-2 fixture fails with the re-run capture diagnostic and the regenerated tracer passes its suites; the tracer-window recipe's launch target (package showcase with feature tracer) also builds against the facade paths, which the default workspace build does not compile"
     stop_conditions:
       - "STOP if a composite-key Id cannot satisfy the X1 bound (Serialize + DeserializeOwned) as a tuple; that is drift against the pinned Provider contract for the epic lead."
       - "STOP if any Epic M, C, or D suite over the regenerated tracer changes behavior; the derived tracer must behave as before."
     description: >-
-      The derivation half of format 3. Resource::Id comes from the PRIMARY_KEY table (a scalar for one Field, a tuple in key order for several) instead of the id-or-first-unique heuristic, which is wrong for the composite Junction keys CAP-033 needs; a Resource with no captured key fails derivation with a diagnostic naming it. Derived Field metadata carries Decimal precision and scale for the presentation and form work. A format-2 Snapshot fails derivation with the re-run capture diagnostic (Compatibility Policy section 4), and the incompatible-format UI fixture is updated to show it. The macros' default core path moves to the facade's hidden glue module (GA-G006); the workspace's own users override it. The tracer Snapshot is regenerated at format 3. Settles on acceptance: tech-spec/data-models/schema-snapshot.meta.yaml (derivation half); architecture/boundaries.yaml#BND-04.
+      The derivation half of format 3. Resource::Id comes from the PRIMARY_KEY table (a scalar for one Field, a tuple in key order for several) instead of the id-or-first-unique heuristic, which is wrong for the composite Junction keys CAP-033 needs; a Resource with no captured key fails derivation with a diagnostic naming it. Derived Field metadata carries Decimal precision and scale for the presentation and form work. A format-2 Snapshot fails derivation with the re-run capture diagnostic (Compatibility Policy section 4), and the incompatible-format UI fixture is updated to show it. The macros' default core path moves to the facade's hidden glue module (GA-G006); the workspace's own users override it. The tracer Snapshot is regenerated at format 3, and because its facade type paths (gpui_admin::uuid and the others) need the facade, examples/showcase/Cargo.toml gains the gpui-admin dependency; the tracer builds only under its feature, so the default workspace build cannot show a missing path. Settles on acceptance: tech-spec/data-models/schema-snapshot.meta.yaml (derivation half); architecture/boundaries.yaml#BND-04.
     acceptance:
       mode: contract_test
       evidence: |
@@ -162,7 +164,7 @@ tickets:
         - Scaffold goldens contain inherit_undo_window() and no undo_window(Duration) call for any Resource.
         - The compile test crate depends on gpui-admin only and builds the emitted Scaffold over a format-3 Snapshot.
     flows: [flow-adopter-onboarding]
-    certainty: settled
+    certainty: assumed
     status: planned
   - id: GA-I006
     title: Grow the showcase schema and add the billing database
