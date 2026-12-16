@@ -1103,6 +1103,7 @@ mod minimal {
                 items: Vec::new(),
                 total: Some(0),
                 next: None,
+                drifted: Vec::new(),
             }))
         }
 
@@ -1235,6 +1236,7 @@ mod minimal {
                     items: vec![original.clone()],
                     total: Some(1),
                     next: None,
+                    drifted: Vec::new(),
                 }),
             )
             .expect("install");
@@ -1604,6 +1606,7 @@ mod minimal {
                         items: vec![original.clone()],
                         total: Some(1),
                         next: None,
+                        drifted: Vec::new(),
                     }),
                 )
                 .expect("install");

@@ -13,7 +13,10 @@ pub mod fixture;
 pub mod mock;
 mod suite;
 
-pub use suite::{ObligationResult, Outcome, Report, obligations, run, run_auth, run_with_feed};
+pub use suite::{
+    DriftedRowScript, ObligationResult, Outcome, Report, obligations, run, run_auth, run_with_feed,
+    run_with_feed_and_scripted_drifted_row, run_with_scripted_drifted_row,
+};
 
 #[cfg(test)]
 mod tests;

@@ -63,8 +63,8 @@ impl<R: Resource> fmt::Debug for FilterClause<R> {
 /// Typed scalar or list value used by filters and update patches.
 ///
 /// Exact-decimal scalars exist because money corrupted through binary floats
-/// is a correctness failure (CAP-312); temporal kinds are distinct so
-/// rendering can be type-faithful (CAP-211): naive values render verbatim,
+/// is a correctness failure (CAP-027); temporal kinds are distinct so
+/// rendering can be type-faithful (CAP-011): naive values render verbatim,
 /// aware instants convert only at display.
 #[derive(Clone, Debug, PartialEq)]
 pub enum FilterValue {
@@ -96,12 +96,19 @@ pub enum FilterValue {
     List(Vec<FilterValue>),
 }
 
-/// Sort direction.
+/// Sort direction. Null values sort largest under either direction: last when
+/// ascending and first when descending.
+///
+/// # Compatibility Policy §3 migration
+///
+/// X3 pins this null ordering. Providers that previously placed nulls first
+/// when ascending must reverse that placement when upgrading; non-null
+/// relative ordering is unchanged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SortDir {
-    /// Ascending.
+    /// Ascending, with nulls last.
     Asc,
-    /// Descending.
+    /// Descending, with nulls first.
     Desc,
 }
 
@@ -109,7 +116,7 @@ pub enum SortDir {
 pub struct Query<R: Resource> {
     /// AND-composed typed predicates.
     pub filters: Vec<FilterClause<R>>,
-    /// Free-text Search (distinct from Filters; CAP-203). Provider-supported only.
+    /// Free-text Search (distinct from Filters; CAP-008). Provider-supported only.
     pub search: Option<String>,
     /// Sort keys, most significant first.
     pub sort: Vec<(R::Field, SortDir)>,
@@ -244,14 +251,75 @@ impl<R: Resource> fmt::Debug for GetListParams<R> {
     }
 }
 
+/// A row a Provider fetched for a window but could not decode into
+/// `R::Record` (X3). The row degrades only its own position; it never fails
+/// the window.
+pub struct DriftedRow<R: Resource> {
+    /// Zero-based position within the returned window, counting both
+    /// decodable rows and drifted rows.
+    pub position: usize,
+    /// The row identity when that part still decoded.
+    pub id: Option<R::Id>,
+    /// The Snapshot-canonical name of the Field implicated by the decode
+    /// failure, when the Provider can attribute it.
+    pub field: Option<&'static str>,
+    /// Human-readable decode failure detail safe to show to an Operator.
+    pub message: String,
+}
+
+impl<R: Resource> Clone for DriftedRow<R> {
+    fn clone(&self) -> Self {
+        Self {
+            position: self.position,
+            id: self.id.clone(),
+            field: self.field,
+            message: self.message.clone(),
+        }
+    }
+}
+
+impl<R: Resource> PartialEq for DriftedRow<R> {
+    fn eq(&self, other: &Self) -> bool {
+        self.position == other.position
+            && self.id == other.id
+            && self.field == other.field
+            && self.message == other.message
+    }
+}
+
+impl<R: Resource> Eq for DriftedRow<R> {}
+
+impl<R: Resource> fmt::Debug for DriftedRow<R> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DriftedRow")
+            .field("position", &self.position)
+            .field("id", &self.id)
+            .field("field", &self.field)
+            .field("message", &self.message)
+            .finish()
+    }
+}
+
 /// Result of a `get_list` call.
 pub struct GetListResult<R: Resource> {
-    /// Rows of the window, in Query order.
+    /// Decodable rows of the window, in Query order. Rows listed in `drifted`
+    /// are omitted here without shifting their siblings' window positions.
     pub items: Vec<R::Record>,
     /// None on Backends that cannot count (SequentialCursor without Counting).
     pub total: Option<usize>,
     /// Present iff the Provider declared SequentialCursor.
     pub next: Option<OpaqueCursor>,
+    /// Rows the Provider fetched but could not decode. Empty when every row
+    /// in the window decoded.
+    ///
+    /// # Compatibility Policy §3 migration
+    ///
+    /// X3 adds this field as the paired drifted-row contract change. Existing
+    /// Providers that either decode every row or fail a whole window must add
+    /// `drifted: Vec::new()` to struct literals when upgrading; Providers that
+    /// decode row-wise should instead report each undecodable row here with its
+    /// window-relative position, optional id, optional Field name, and message.
+    pub drifted: Vec<DriftedRow<R>>,
 }
 
 impl<R: Resource> Clone for GetListResult<R> {
@@ -260,7 +328,19 @@ impl<R: Resource> Clone for GetListResult<R> {
             items: self.items.clone(),
             total: self.total,
             next: self.next.clone(),
+            drifted: self.drifted.clone(),
         }
+    }
+}
+
+impl<R: Resource> fmt::Debug for GetListResult<R> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("GetListResult")
+            .field("items_len", &self.items.len())
+            .field("total", &self.total)
+            .field("next", &self.next)
+            .field("drifted", &self.drifted)
+            .finish()
     }
 }
 

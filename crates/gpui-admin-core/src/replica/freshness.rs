@@ -373,6 +373,7 @@ mod tests {
                     }],
                     total: Some(1),
                     next: None,
+                    drifted: Vec::new(),
                 }),
             )
             .expect("install");

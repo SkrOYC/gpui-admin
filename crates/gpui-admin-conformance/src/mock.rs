@@ -12,13 +12,14 @@ use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::task::{Context, Poll};
 
 use gpui_admin_core::provider::{
-    AuthProvider, BulkResult, Capabilities, Credentials, DataError, DataProvider, FeedEvent,
-    FeedSink, FeedSubscription, FilterClause, FilterOp, FilterValue, GetListParams, GetListResult,
-    Identity, MutationError, OpaqueCursor, PaginationMode, PermissionHints, Query, Resource,
-    SortDir, SyncProvider, UpdatePatch, Window,
+    AuthProvider, BulkResult, Capabilities, Credentials, DataError, DataProvider, DriftedRow,
+    FeedEvent, FeedSink, FeedSubscription, FieldIdent, FilterClause, FilterOp, FilterValue,
+    GetListParams, GetListResult, Identity, MutationError, OpaqueCursor, PaginationMode,
+    PermissionHints, Query, Resource, SortDir, SyncProvider, UpdatePatch, Window,
 };
 
 use crate::fixture::{WidgetField, Widgets};
+use crate::suite::DriftedRowScript;
 
 /// Per-Field validation messages.
 pub type FieldErrors<R> = Vec<(<R as Resource>::Field, String)>;
@@ -212,6 +213,13 @@ struct Table<R: Resource> {
     next_seq: u64,
 }
 
+struct ScriptedDrift<R: Resource> {
+    position: usize,
+    id: Option<R::Id>,
+    field: Option<&'static str>,
+    message: String,
+}
+
 impl<R: Resource> Table<R> {
     fn position(&self, id: &R::Id) -> Option<usize> {
         self.rows
@@ -250,6 +258,7 @@ impl<R: Resource> Table<R> {
 struct State {
     tables: HashMap<&'static str, Box<dyn Any + Send>>,
     failures: VecDeque<(MockOp, MockFailure)>,
+    drifted_rows: HashMap<&'static str, VecDeque<Box<dyn Any + Send>>>,
     calls: Vec<MockCall>,
     subscribers: HashMap<&'static str, Subscribers>,
     next_token: u64,
@@ -266,6 +275,15 @@ impl State {
                     R::KEY
                 ))
             })
+    }
+
+    fn take_drifted_row<R: Resource>(&mut self) -> Option<ScriptedDrift<R>> {
+        self.drifted_rows
+            .get_mut(R::KEY)?
+            .pop_front()?
+            .downcast::<ScriptedDrift<R>>()
+            .ok()
+            .map(|row| *row)
     }
 
     fn begin<R: Resource>(&mut self, op: MockOp, id: Option<&R::Id>) -> Result<(), MockFailure> {
@@ -377,6 +395,35 @@ impl MockProvider {
         }
     }
 
+    /// Makes the next `get_list` of `R` treat the row at `position` in the
+    /// filtered, searched, and sorted result (before pagination) as
+    /// undecodable. That row is omitted from `items` and reported in `drifted`
+    /// at its window-relative position; the stored row itself is unchanged.
+    ///
+    /// `id` and `field` model the parts of the row the Provider could still
+    /// decode or attribute. The script is consumed by the next `get_list` of
+    /// `R`, including a window that does not cover `position`.
+    pub fn script_undecodable_row<R: Resource>(
+        &self,
+        position: usize,
+        id: Option<R::Id>,
+        field: Option<R::Field>,
+        message: impl Into<String>,
+    ) {
+        if let Ok(mut state) = self.state.lock() {
+            state
+                .drifted_rows
+                .entry(R::KEY)
+                .or_default()
+                .push_back(Box::new(ScriptedDrift::<R> {
+                    position,
+                    id,
+                    field: field.map(FieldIdent::name),
+                    message: message.into(),
+                }));
+        }
+    }
+
     /// Every dispatched operation, in order.
     #[must_use]
     pub fn calls(&self) -> Vec<MockCall> {
@@ -483,29 +530,49 @@ impl MockProvider {
         if params.query.search.is_some() && !self.capabilities.search {
             return Err(DataError::unsupported("free-text search is not declared"));
         }
+        let mut scripted = state.take_drifted_row::<R>();
         let table = state.table::<R>()?;
         let rows = matching(table, &params.query)?;
         let total = self.capabilities.counting.then_some(rows.len());
-        match (&params.window, self.capabilities.pagination) {
-            (Window::Range { offset, len }, PaginationMode::RandomAccess) => Ok(GetListResult {
-                items: rows.into_iter().skip(*offset).take(*len).collect(),
-                total,
-                next: None,
-            }),
+        let (start, len, next) = match (&params.window, self.capabilities.pagination) {
+            (Window::Range { offset, len }, PaginationMode::RandomAccess) => (*offset, *len, None),
             (Window::Cursor { after, len }, PaginationMode::SequentialCursor) => {
                 let start = after.as_ref().map_or(Ok(0), decode_cursor)?;
                 let end = start.saturating_add(*len);
                 let next = (end < rows.len()).then(|| encode_cursor(end));
-                Ok(GetListResult {
-                    items: rows.into_iter().skip(start).take(*len).collect(),
-                    total,
-                    next,
-                })
+                (start, *len, next)
             }
-            (window, mode) => Err(DataError::unsupported(format!(
-                "{window:?} under {mode:?} pagination"
-            ))),
+            (window, mode) => {
+                return Err(DataError::unsupported(format!(
+                    "{window:?} under {mode:?} pagination"
+                )));
+            }
+        };
+        let mut items = Vec::new();
+        let mut drifted = Vec::new();
+        for (absolute, row) in rows.into_iter().enumerate().skip(start).take(len) {
+            if scripted
+                .as_ref()
+                .is_some_and(|script| script.position == absolute)
+            {
+                if let Some(script) = scripted.take() {
+                    drifted.push(DriftedRow {
+                        position: absolute.saturating_sub(start),
+                        id: script.id,
+                        field: script.field,
+                        message: script.message,
+                    });
+                }
+            } else {
+                items.push(row);
+            }
         }
+        Ok(GetListResult {
+            items,
+            total,
+            next,
+            drifted,
+        })
     }
 
     fn get_one_now<R: Resource>(&self, id: &R::Id) -> Result<R::Record, DataError> {
@@ -630,6 +697,18 @@ impl MockProvider {
             .into());
         }
         Ok(())
+    }
+}
+
+impl DriftedRowScript for MockProvider {
+    fn script_undecodable_widget_row(
+        &self,
+        position: usize,
+        id: Option<u64>,
+        field: Option<WidgetField>,
+        message: &str,
+    ) {
+        self.script_undecodable_row::<Widgets>(position, id, field, message);
     }
 }
 
@@ -938,13 +1017,13 @@ fn compare_non_null(a: &FilterValue, b: &FilterValue) -> Option<Ordering> {
     }
 }
 
-/// Sort comparison: nulls order first.
+/// Sort comparison: nulls order largest, last under Asc and first under Desc.
 fn compare(a: &FilterValue, b: &FilterValue) -> Option<Ordering> {
     use FilterValue as V;
     match (a, b) {
         (V::Null, V::Null) => Some(Ordering::Equal),
-        (V::Null, _) => Some(Ordering::Less),
-        (_, V::Null) => Some(Ordering::Greater),
+        (V::Null, _) => Some(Ordering::Greater),
+        (_, V::Null) => Some(Ordering::Less),
         (V::Bool(a), V::Bool(b)) => a.partial_cmp(b),
         (V::I32(a), V::I32(b)) => a.partial_cmp(b),
         (V::I64(a), V::I64(b)) => a.partial_cmp(b),

@@ -6,13 +6,68 @@ use std::marker::PhantomData;
 use super::query::FilterValue;
 
 /// Implemented by derivation output for every Resource. Never hand-written.
+///
+/// ```compile_fail
+/// use gpui_admin_core::provider::{FieldIdent, Resource};
+///
+/// #[derive(Clone, serde::Serialize, serde::Deserialize)]
+/// struct Row;
+///
+/// #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+/// struct NotSerdeId;
+///
+/// #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// enum RowField {
+///     Id,
+/// }
+///
+/// impl FieldIdent for RowField {
+///     const COUNT: usize = 1;
+///
+///     fn index(self) -> usize {
+///         self as usize
+///     }
+///
+///     fn name(self) -> &'static str {
+///         "id"
+///     }
+/// }
+///
+/// struct Rows;
+///
+/// impl Resource for Rows {
+///     const KEY: &'static str = "rows";
+///     type Record = Row;
+///     type Id = NotSerdeId;
+///     type Field = RowField;
+///     type CreatePayload = ();
+/// }
+/// ```
 pub trait Resource: 'static + Sized {
     /// Stable resource key used by the Routing airlock and Providers (e.g. "users").
     const KEY: &'static str;
     /// Record shape captured in the Schema Snapshot.
     type Record: Clone + Send + Sync + serde::de::DeserializeOwned + serde::Serialize + 'static;
-    /// Record identity. Hash/Eq/Clone required by the record store.
-    type Id: Clone + std::hash::Hash + Eq + Send + Sync + std::fmt::Debug + 'static;
+    /// Record identity. Hash/Eq/Clone required by the record store; serde
+    /// serialization gives Draft keys, Deep Links, and Provider codecs one id
+    /// encoding.
+    ///
+    /// # Compatibility Policy §3 migration
+    ///
+    /// X1 tightens this associated type to require [`serde::Serialize`] and
+    /// [`serde::de::DeserializeOwned`]. Adopters with a custom identity type
+    /// must derive or implement both traits when upgrading; the scalar, UUID,
+    /// and composite tuple identities already used in this workspace satisfy
+    /// the bound unchanged.
+    type Id: Clone
+        + std::hash::Hash
+        + Eq
+        + Send
+        + Sync
+        + std::fmt::Debug
+        + serde::Serialize
+        + serde::de::DeserializeOwned
+        + 'static;
     /// Typed field identity: the per-Resource generated field enum.
     type Field: FieldIdent;
     /// Payload for `create` — excludes server-owned Fields (Snapshot-classified).

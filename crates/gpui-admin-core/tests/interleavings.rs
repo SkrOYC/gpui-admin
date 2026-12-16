@@ -80,6 +80,15 @@ fn get_order_field(order: &Order, field: OrderField) -> FilterValue {
     }
 }
 
+fn list_result<R: Resource>(items: Vec<R::Record>, total: Option<usize>) -> GetListResult<R> {
+    GetListResult {
+        items,
+        total,
+        next: None,
+        drifted: Vec::new(),
+    }
+}
+
 fn wall_time(secs: u64) -> SystemTime {
     SystemTime::UNIX_EPOCH + Duration::from_secs(secs)
 }
@@ -89,14 +98,7 @@ fn seed_orders(replica: &mut Replica<Orders>, key: &QueryKey<Orders>, rows: Vec<
     let tickets = replica.plan_demand(key.clone(), Window::Range { offset: 0, len });
     assert_eq!(tickets.len(), 1);
     replica
-        .complete_fetch(
-            &tickets[0],
-            Ok(GetListResult {
-                items: rows,
-                total: Some(len),
-                next: None,
-            }),
-        )
+        .complete_fetch(&tickets[0], Ok(list_result(rows, Some(len))))
         .expect("seed fetch");
 }
 
@@ -415,34 +417,21 @@ fn stale_generation_responses_after_refetch_are_discarded() {
         rank: 1,
     };
     let installed = replica
-        .complete_fetch(
-            &gen2_tickets[0],
-            Ok(GetListResult {
-                items: vec![fresh],
-                total: Some(1),
-                next: None,
-            }),
-        )
+        .complete_fetch(&gen2_tickets[0], Ok(list_result(vec![fresh], Some(1))))
         .expect("gen2 install");
     assert_eq!(installed, 1);
     assert_eq!(notifications.load(Ordering::SeqCst), 1);
 
     // Late gen1 and gen0 responses arrive out of order -> both discarded!
     for stale_ticket in [&gen1_tickets[0], &gen0_tickets[0]] {
+        let zombie = Order {
+            id: 1,
+            title: "zombie".to_owned(),
+            status: "stale".to_owned(),
+            rank: 999,
+        };
         let count = replica
-            .complete_fetch(
-                stale_ticket,
-                Ok(GetListResult {
-                    items: vec![Order {
-                        id: 1,
-                        title: "zombie".to_owned(),
-                        status: "stale".to_owned(),
-                        rank: 999,
-                    }],
-                    total: Some(99),
-                    next: None,
-                }),
-            )
+            .complete_fetch(stale_ticket, Ok(list_result(vec![zombie], Some(99))))
             .expect("stale discard returns Ok(0)");
         assert_eq!(count, 0);
     }
@@ -612,6 +601,7 @@ fn eviction_racing_observation_reregistration() {
                     items: vec![row],
                     total: Some(1),
                     next: None,
+                    drifted: Vec::new(),
                 }),
             )
             .expect("refetch after eviction");
@@ -660,6 +650,7 @@ fn notification_coalescing_bounds_burst_to_one_per_frame() {
                     }],
                     total: Some(5),
                     next: None,
+                    drifted: Vec::new(),
                 }),
             )
             .expect("install");

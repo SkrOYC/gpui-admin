@@ -68,7 +68,11 @@ tickets:
         - A Replica fed that window installs the drifted row as a DriftError slot at its position while sibling rows stay readable (replica tests over MockProvider).
     flows: [flow-provider-contract-and-capabilities, flow-windowed-browsing]
     certainty: settled
-    status: planned
+    status: done
+    deviations:
+      - files:
+          - crates/gpui-admin-core/src/registry/mod.rs
+        justification: "User-approved Step-0 ruling to clean up the 1-line stale pre-constitution Epic G pointer named in GA-G001 description."
   - id: GA-G002
     title: Public DedicatedRuntime and redacting Secret
     type: Feature

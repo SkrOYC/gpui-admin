@@ -5,12 +5,35 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 
 use gpui_admin_core::provider::{
-    AuthProvider, Capabilities, DataError, DataProvider, FeedEvent, FeedSink, FilterOp,
+    AuthProvider, Capabilities, DataError, DataProvider, DriftedRow, FeedEvent, FeedSink, FilterOp,
     FilterValue, GetListParams, MutationError, PaginationMode, Query, SortDir, SyncProvider,
     UpdatePatch, Window,
 };
 
 use crate::fixture::{self, NewWidget, WidgetField, WidgetRecord, Widgets};
+
+/// Deterministic test-double injection used by the exact drifted-row form of
+/// the drifted-row obligation.
+///
+/// The normal [`run`] cannot manufacture an undecodable [`Widgets`] row through
+/// the typed Provider contract, so Providers with no drift satisfy the
+/// obligation by returning an empty `drifted` list. A test double implementing
+/// this trait can additionally be driven by
+/// [`run_with_scripted_drifted_row`], which scripts one undecodable row and
+/// checks its siblings, position, identity, field attribution, and message.
+pub trait DriftedRowScript {
+    /// Makes the next `get_list` of [`Widgets`] treat the row at `position` in
+    /// the filtered, searched, and sorted result (before pagination) as
+    /// undecodable, while preserving the decodable identity, field attribution,
+    /// and message supplied here.
+    fn script_undecodable_widget_row(
+        &self,
+        position: usize,
+        id: Option<u64>,
+        field: Option<WidgetField>,
+        message: &str,
+    );
+}
 
 /// Stable obligation identifiers.
 pub mod obligations {
@@ -28,6 +51,11 @@ pub mod obligations {
     pub const QUERY_FILTER: &str = "query.filter";
     /// Sort keys order the result.
     pub const QUERY_SORT: &str = "query.sort";
+    /// Nulls sort largest: last under `Asc` and first under `Desc`.
+    pub const QUERY_SORT_NULLS: &str = "query.sort.nulls";
+    /// Rows a Provider cannot decode are contained in `drifted`; a window of
+    /// decodable rows carries an empty `drifted` list.
+    pub const QUERY_DRIFTED_ROWS: &str = "query.drifted_rows";
     /// `Window::Range` returns exactly the requested rows (RandomAccess).
     pub const WINDOW_RANGE: &str = "window.range";
     /// Walking `Window::Cursor` yields every row once, in order (SequentialCursor).
@@ -255,6 +283,14 @@ pub async fn run<P: DataProvider, F: Fn() -> P>(make: F) -> Report {
     report.record(ob::READ_GET_MANY, check_get_many(&probe, &seeded).await);
     report.record(ob::QUERY_FILTER, check_filter(&probe, caps, &seeded).await);
     report.record(ob::QUERY_SORT, check_sort(&probe, caps, &seeded).await);
+    report.record(
+        ob::QUERY_SORT_NULLS,
+        check_sort_nulls(&probe, caps, &seeded).await,
+    );
+    report.record(
+        ob::QUERY_DRIFTED_ROWS,
+        check_drifted_rows(&probe, caps).await,
+    );
     match caps.pagination {
         PaginationMode::RandomAccess => {
             report.record(ob::WINDOW_RANGE, check_range(&probe, &seeded).await);
@@ -309,6 +345,72 @@ pub async fn run<P: DataProvider, F: Fn() -> P>(make: F) -> Report {
             ob::CAPABILITY_CHANGE_FEED,
             "declared; exercised by run_with_feed",
         );
+    } else {
+        report.skip(ob::CAPABILITY_CHANGE_FEED, "not declared");
+    }
+    report
+}
+
+/// [`run`] with the drifted-row obligation exercised in its exact scripted
+/// form: one undecodable row appears in one window and every decodable sibling
+/// must remain in `items`.
+///
+/// Use this runner for test doubles implementing [`DriftedRowScript`]. Use
+/// [`run`] for ordinary Providers; because the typed fixture cannot represent
+/// an undecodable row through `create`, the ordinary form requires an empty
+/// `drifted` list for the valid seeded window.
+pub async fn run_with_scripted_drifted_row<P, F>(make: F) -> Report
+where
+    P: DataProvider + DriftedRowScript,
+    F: Fn() -> P,
+{
+    let mut report = run(&make).await;
+    let position = report
+        .results
+        .iter()
+        .position(|r| r.obligation == ob::QUERY_DRIFTED_ROWS);
+    report
+        .results
+        .retain(|r| r.obligation != ob::QUERY_DRIFTED_ROWS);
+
+    let provider = make();
+    let caps = provider.capabilities();
+    let check = match seed(&provider).await {
+        Ok(seeded) => check_scripted_drifted_rows(&provider, caps, &seeded).await,
+        Err(v) => Err(v),
+    };
+    let outcome = match check {
+        Ok(()) => Outcome::Passed,
+        Err(v) => Outcome::Failed {
+            observed: v.observed,
+            required: v.required,
+        },
+    };
+    let result = ObligationResult {
+        obligation: ob::QUERY_DRIFTED_ROWS,
+        outcome,
+    };
+    match position {
+        Some(position) => report.results.insert(position, result),
+        None => report.results.push(result),
+    }
+    report
+}
+
+/// [`run_with_scripted_drifted_row`] plus the change-feed obligations of a
+/// `SyncProvider`.
+pub async fn run_with_feed_and_scripted_drifted_row<P, F>(make: F) -> Report
+where
+    P: SyncProvider + DriftedRowScript,
+    F: Fn() -> P,
+{
+    let mut report = run_with_scripted_drifted_row(&make).await;
+    report
+        .results
+        .retain(|r| r.obligation != ob::CAPABILITY_CHANGE_FEED);
+    let provider = make();
+    if provider.capabilities().change_feed {
+        report.record(ob::CAPABILITY_CHANGE_FEED, check_feed(&provider).await);
     } else {
         report.skip(ob::CAPABILITY_CHANGE_FEED, "not declared");
     }
@@ -438,13 +540,14 @@ async fn read_all<P: DataProvider>(
                 if page_no == 0 {
                     first_total = page.total;
                 }
-                if page.items.len() > 3 {
+                let row_count = page.items.len() + page.drifted.len();
+                if row_count > 3 {
                     return Err(violation(
-                        format!("page of {} rows", page.items.len()),
+                        format!("page of {row_count} rows"),
                         "at most len = 3 rows",
                     ));
                 }
-                let empty = page.items.is_empty();
+                let empty = row_count == 0;
                 rows.extend(page.items);
                 match page.next {
                     Some(next) if !empty => after = Some(next),
@@ -547,6 +650,116 @@ async fn check_sort<P: DataProvider>(
         ensure(&format!("sort rank {dir:?}"), rows, by_rank(seeded, dir))?;
     }
     Ok(())
+}
+
+async fn check_sort_nulls<P: DataProvider>(
+    provider: &P,
+    caps: Capabilities,
+    seeded: &[WidgetRecord],
+) -> Result<(), Violation> {
+    let nulls = seeded.iter().filter(|row| row.3.is_none()).count();
+    let non_nulls = seeded.len() - nulls;
+    for dir in [SortDir::Asc, SortDir::Desc] {
+        let (rows, _) = read_all(
+            provider,
+            caps,
+            &Query::new().sort_by(WidgetField::Note, dir),
+        )
+        .await?;
+        let observed: Vec<bool> = rows.iter().map(|row| row.3.is_none()).collect();
+        let mut required = vec![false; non_nulls];
+        required.extend(std::iter::repeat_n(true, nulls));
+        if dir == SortDir::Desc {
+            required.reverse();
+        }
+        ensure(
+            &format!("sort note {dir:?} null placement"),
+            observed,
+            required,
+        )?;
+    }
+    Ok(())
+}
+
+async fn check_drifted_rows<P: DataProvider>(
+    provider: &P,
+    caps: Capabilities,
+) -> Result<(), Violation> {
+    let window = match caps.pagination {
+        PaginationMode::RandomAccess => Window::Range { offset: 1, len: 3 },
+        PaginationMode::SequentialCursor => Window::Cursor {
+            after: None,
+            len: 3,
+        },
+    };
+    let page = provider
+        .get_list(GetListParams {
+            query: Query::<Widgets>::new().sort_by(WidgetField::Rank, SortDir::Asc),
+            window,
+        })
+        .await
+        .map_err(|e| violation(e, "Ok(page)"))?;
+    ensure(
+        "drifted rows in a decodable window",
+        page.drifted.is_empty(),
+        true,
+    )
+}
+
+const SCRIPTED_DRIFT_MESSAGE: &str = "scripted undecodable row";
+
+async fn check_scripted_drifted_rows<P>(
+    provider: &P,
+    caps: Capabilities,
+    seeded: &[WidgetRecord],
+) -> Result<(), Violation>
+where
+    P: DataProvider + DriftedRowScript,
+{
+    let ordered = by_rank(seeded, SortDir::Asc);
+    let Some(target) = ordered.get(2).cloned() else {
+        return Err(violation(ordered.len(), "at least 3 seeded rows"));
+    };
+    provider.script_undecodable_widget_row(
+        2,
+        Some(target.0),
+        Some(WidgetField::Note),
+        SCRIPTED_DRIFT_MESSAGE,
+    );
+    let (window, start): (Window, usize) = match caps.pagination {
+        PaginationMode::RandomAccess => (Window::Range { offset: 1, len: 3 }, 1),
+        PaginationMode::SequentialCursor => (
+            Window::Cursor {
+                after: None,
+                len: 3,
+            },
+            0,
+        ),
+    };
+    let page = provider
+        .get_list(GetListParams {
+            query: Query::<Widgets>::new().sort_by(WidgetField::Rank, SortDir::Asc),
+            window,
+        })
+        .await
+        .map_err(|e| violation(e, "Ok(page)"))?;
+    let end = start.saturating_add(3).min(ordered.len());
+    let expected_items: Vec<WidgetRecord> = (start..end)
+        .filter(|index| *index != 2)
+        .map(|index| ordered[index].clone())
+        .collect();
+    ensure(
+        "siblings of a drifted row in items",
+        page.items,
+        expected_items,
+    )?;
+    let required = vec![DriftedRow {
+        position: 2usize.saturating_sub(start),
+        id: Some(target.0),
+        field: Some("note"),
+        message: SCRIPTED_DRIFT_MESSAGE.to_owned(),
+    }];
+    ensure("drifted row metadata", page.drifted, required)
 }
 
 async fn check_range<P: DataProvider>(

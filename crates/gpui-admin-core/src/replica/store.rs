@@ -13,7 +13,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 
-use crate::provider::Resource;
+use crate::provider::{DriftedRow, Resource};
 
 /// Contained per-record drift fault (ADR-005, CAP-010).
 ///
@@ -57,6 +57,15 @@ impl DriftError {
     #[must_use]
     pub fn field(&self) -> Option<&str> {
         self.field.as_deref()
+    }
+}
+
+impl<R: Resource> From<DriftedRow<R>> for DriftError {
+    fn from(row: DriftedRow<R>) -> Self {
+        match row.field {
+            Some(field) => Self::on_field(field, row.message),
+            None => Self::new(row.message),
+        }
     }
 }
 

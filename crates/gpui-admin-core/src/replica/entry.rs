@@ -389,6 +389,44 @@ enum NotifyMode {
     Coalesce { pending: bool },
 }
 
+/// One window row ready to install at an explicit window-relative position.
+pub(crate) enum PositionedInstallItem<R: Resource> {
+    /// A decoded Record and its decoded identity.
+    Record {
+        /// Zero-based position within the fetched window.
+        position: usize,
+        /// Decoded Record identity.
+        id: R::Id,
+        /// Decoded Record value.
+        record: R::Record,
+    },
+    /// A row that could not decode fully. When `id` is present, the fault is
+    /// normalized into the record store under that identity; when absent, the
+    /// fault exists only at this row position.
+    Drift {
+        /// Zero-based position within the fetched window.
+        position: usize,
+        /// The row identity when that part decoded.
+        id: Option<R::Id>,
+        /// The contained per-record fault.
+        error: DriftError,
+    },
+}
+
+enum RowRef<R: Resource> {
+    Id(R::Id),
+    PositionalDrift(DriftError),
+}
+
+impl<R: Resource> RowRef<R> {
+    fn id(&self) -> Option<&R::Id> {
+        match self {
+            Self::Id(id) => Some(id),
+            Self::PositionalDrift(_) => None,
+        }
+    }
+}
+
 /// One query entry inside a Resource Replica (ADR-005, GA-D002).
 ///
 /// Tracks:
@@ -405,7 +443,7 @@ pub struct QueryEntry<R: Resource> {
     generation: Generation,
     rows_generation: Generation,
     stale: bool,
-    rows: BTreeMap<usize, R::Id>,
+    rows: BTreeMap<usize, RowRef<R>>,
     total: Option<u64>,
     next_cursor: Option<OpaqueCursor>,
     loaded_ranges: RangeSet,
@@ -666,6 +704,9 @@ impl<R: Resource> QueryEntry<R> {
     /// Installs fetched records into `store` first, maps their row indices in
     /// this entry, clears the in-flight marker, and then notifies observers
     /// (or queues a coalesced frame notification).
+    ///
+    /// The contiguous `items` form positions item `i` at window-relative
+    /// position `i`.
     pub fn install_window(
         &mut self,
         store: &mut RecordStore<R>,
@@ -685,7 +726,7 @@ impl<R: Resource> QueryEntry<R> {
         );
     }
 
-    /// Generation-checked window install (ADR-005).
+    /// Generation-checked window install (ADR-005) for contiguous rows.
     ///
     /// If `generation != self.generation`, the late response is discarded
     /// without touching `store`, `rows`, in-flight markers, or observers.
@@ -695,6 +736,42 @@ impl<R: Resource> QueryEntry<R> {
         generation: Generation,
         window: &Window,
         items: Vec<InstallItem<R>>,
+        total: Option<u64>,
+        next: Option<OpaqueCursor>,
+    ) -> InstallOutcome {
+        let positioned = items
+            .into_iter()
+            .enumerate()
+            .map(|(position, (id, item))| match item {
+                Ok(record) => PositionedInstallItem::Record {
+                    position,
+                    id,
+                    record,
+                },
+                Err(error) => PositionedInstallItem::Drift {
+                    position,
+                    id: Some(id),
+                    error,
+                },
+            })
+            .collect();
+        self.install_positioned_window_for_generation(
+            store, generation, window, positioned, total, next,
+        )
+    }
+
+    /// Generation-checked window install for rows carrying explicit
+    /// window-relative positions (X3 drifted-row containment).
+    ///
+    /// Identified rows install into `store` before row mappings or observer
+    /// notification. A drifted row with no decodable identity is retained as a
+    /// positional fault in this entry so it still occupies exactly one row.
+    pub(crate) fn install_positioned_window_for_generation(
+        &mut self,
+        store: &mut RecordStore<R>,
+        generation: Generation,
+        window: &Window,
+        items: Vec<PositionedInstallItem<R>>,
         total: Option<u64>,
         next: Option<OpaqueCursor>,
     ) -> InstallOutcome {
@@ -723,25 +800,39 @@ impl<R: Resource> QueryEntry<R> {
             }
         };
 
-        // Step 1: Install every record (or contained per-record drift) into
-        // the immutable RecordStore BEFORE updating row mappings or notifying.
         let count = items.len();
-        let mut installed_ids = Vec::with_capacity(count);
-        for (id, item) in items {
+        let mut installed_rows = Vec::with_capacity(count);
+        for item in items {
             match item {
-                Ok(record) => {
+                PositionedInstallItem::Record {
+                    position,
+                    id,
+                    record,
+                } => {
                     store.install_record(id.clone(), record);
+                    installed_rows.push((position, RowRef::Id(id)));
                 }
-                Err(drift) => {
-                    store.install_drift(id.clone(), drift);
+                PositionedInstallItem::Drift {
+                    position,
+                    id: Some(id),
+                    error,
+                } => {
+                    store.install_drift(id.clone(), error);
+                    installed_rows.push((position, RowRef::Id(id)));
+                }
+                PositionedInstallItem::Drift {
+                    position,
+                    id: None,
+                    error,
+                } => {
+                    installed_rows.push((position, RowRef::PositionalDrift(error)));
                 }
             }
-            installed_ids.push(id);
         }
 
         // Step 2: Expose the installed rows in the entry and update coverage.
-        for (i, id) in installed_ids.into_iter().enumerate() {
-            self.rows.insert(base_offset + i, id);
+        for (position, row) in installed_rows {
+            self.rows.insert(base_offset + position, row);
         }
         if let Window::Range { offset, len } = window {
             let covered_end = offset.saturating_add(count.max(*len));
@@ -790,7 +881,7 @@ impl<R: Resource> QueryEntry<R> {
         let needs_rebuild = if self.view.is_none() || self.view_dirty {
             true
         } else if store_rev != self.view_store_revision {
-            self.rows.values().any(|id| {
+            self.rows.values().filter_map(RowRef::id).any(|id| {
                 store
                     .record_revision(id)
                     .is_some_and(|rev| rev > self.view_store_revision)
@@ -801,9 +892,16 @@ impl<R: Resource> QueryEntry<R> {
 
         if needs_rebuild {
             let mut joined = BTreeMap::new();
-            for (&row_idx, id) in &self.rows {
-                if let Some(slot) = store.get(id) {
-                    joined.insert(row_idx, slot);
+            for (&row_idx, row) in &self.rows {
+                match row {
+                    RowRef::Id(id) => {
+                        if let Some(slot) = store.get(id) {
+                            joined.insert(row_idx, slot);
+                        }
+                    }
+                    RowRef::PositionalDrift(error) => {
+                        joined.insert(row_idx, Err(error.clone()));
+                    }
                 }
             }
             self.view_version = self.view_version.saturating_add(1);
@@ -832,7 +930,7 @@ impl<R: Resource> QueryEntry<R> {
         let matching_indices: Vec<usize> = self
             .rows
             .iter()
-            .filter_map(|(&idx, row_id)| (row_id == id).then_some(idx))
+            .filter_map(|(&idx, row)| (row.id() == Some(id)).then_some(idx))
             .collect();
         if matching_indices.is_empty() {
             return false;
@@ -863,7 +961,10 @@ impl<R: Resource> QueryEntry<R> {
     /// Whether `id` appears anywhere in this entry's loaded rows.
     #[must_use]
     pub fn contains_record_id(&self, id: &R::Id) -> bool {
-        self.rows.values().any(|row_id| row_id == id)
+        self.rows
+            .values()
+            .filter_map(RowRef::id)
+            .any(|row_id| row_id == id)
     }
 
     /// Total number of full memoized-view rebuilds performed on this entry.
@@ -872,17 +973,22 @@ impl<R: Resource> QueryEntry<R> {
         self.view_rebuild_count
     }
 
-    /// Returns the id mapped at `row_index`, if that row has been installed.
+    /// Returns the id mapped at `row_index`, if that row has been installed
+    /// with a decodable identity.
     #[must_use]
     pub fn row_id(&self, row_index: usize) -> Option<&R::Id> {
-        self.rows.get(&row_index)
+        self.rows.get(&row_index).and_then(RowRef::id)
     }
 
     /// Reads the effective record slot (overlay or server truth) at `row_index`.
+    /// A positional drift fault is returned directly when its row identity did
+    /// not decode.
     #[must_use]
     pub fn row(&self, row_index: usize, store: &RecordStore<R>) -> Option<RecordSlot<R>> {
-        let id = self.rows.get(&row_index)?;
-        store.get(id)
+        match self.rows.get(&row_index)? {
+            RowRef::Id(id) => store.get(id),
+            RowRef::PositionalDrift(error) => Some(Err(error.clone())),
+        }
     }
 
     /// Whether `row_index` is currently loaded for the active generation.

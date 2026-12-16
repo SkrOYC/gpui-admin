@@ -28,8 +28,8 @@ pub use object_store::{
     UploadStats,
 };
 pub use query::{
-    FilterClause, FilterOp, FilterValue, GetListParams, GetListResult, OpaqueCursor, Query,
-    SortDir, Window,
+    DriftedRow, FilterClause, FilterOp, FilterValue, GetListParams, GetListResult, OpaqueCursor,
+    Query, SortDir, Window,
 };
 pub use traits::{BulkResult, DataProvider, FeedEvent, FeedSink, FeedSubscription, SyncProvider};
 pub use types::{FieldIdent, FieldSet, PatchEntry, Resource, UpdatePatch};

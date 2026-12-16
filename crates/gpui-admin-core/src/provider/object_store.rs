@@ -1,4 +1,4 @@
-//! NORMATIVE CONTRACT — ObjectStore port (R10 / CAP-608).
+//! NORMATIVE CONTRACT — ObjectStore port (R10 / CAP-049).
 //!
 //! Independent of the data Provider by design: binary objects are
 //! infrastructure beside the Backend, never inside it. Records hold
