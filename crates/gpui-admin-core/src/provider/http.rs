@@ -14,8 +14,7 @@
 
 use std::borrow::Cow;
 use std::fmt;
-use std::sync::{Arc, Mutex, Once};
-use std::thread::{self, JoinHandle};
+use std::sync::{Arc, Once};
 use std::time::Duration;
 
 use futures::AsyncReadExt as _;
@@ -24,11 +23,11 @@ use gpui_http_client::http::header::{HeaderMap, HeaderName, HeaderValue};
 use gpui_http_client::{
     AsyncBody, HttpClient, Inner, RedirectPolicy, Request, RequestTimeout, Response, Url,
 };
-use tokio::runtime::{Builder as RuntimeBuilder, Handle};
 use tokio::sync::oneshot;
 use tracing::Instrument as _;
 
 use super::error::DataError;
+use super::runtime::{DEFAULT_SHUTDOWN_TIMEOUT, DedicatedRuntime, DedicatedRuntimeConfig};
 
 /// Placeholder emitted in place of secret-classified header values in logs and
 /// traces (RSK-10).
@@ -40,9 +39,6 @@ pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Default TCP/TLS connect timeout.
 pub const DEFAULT_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
-
-/// Default upper bound for draining in-flight tasks during shutdown.
-pub const DEFAULT_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
 
 static INSTALL_CRYPTO_PROVIDER: Once = Once::new();
 
@@ -97,113 +93,12 @@ pub enum HttpClientBuildError {
     Runtime(#[source] std::io::Error),
 }
 
-struct RuntimeThread {
-    handle: Handle,
-    state: Mutex<RuntimeState>,
-}
-
-struct RuntimeState {
-    shutdown_tx: Option<oneshot::Sender<()>>,
-    join_handle: Option<JoinHandle<()>>,
-}
-
-impl RuntimeThread {
-    fn spawn(shutdown_timeout: Duration) -> Result<Self, std::io::Error> {
-        let (init_tx, init_rx) = std::sync::mpsc::sync_channel::<Result<Handle, std::io::Error>>(1);
-        let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
-
-        let join_handle = thread::Builder::new()
-            .name("gpui-admin-http".to_owned())
-            .spawn(move || {
-                let runtime = match RuntimeBuilder::new_current_thread().enable_all().build() {
-                    Ok(rt) => rt,
-                    Err(err) => {
-                        let _ = init_tx.send(Err(err));
-                        return;
-                    }
-                };
-
-                let handle = runtime.handle().clone();
-                if init_tx.send(Ok(handle)).is_err() {
-                    runtime.shutdown_timeout(shutdown_timeout);
-                    return;
-                }
-
-                // Park the dedicated thread until shutdown is signaled or the
-                // sender is dropped.
-                runtime.block_on(async move {
-                    let _ = shutdown_rx.await;
-                });
-
-                // Bounded drain guarantees clean exit without hanging on
-                // stalled sockets.
-                runtime.shutdown_timeout(shutdown_timeout);
-            })?;
-
-        let handle = match init_rx.recv() {
-            Ok(Ok(handle)) => handle,
-            Ok(Err(err)) => {
-                let _ = join_handle.join();
-                return Err(err);
-            }
-            Err(_) => {
-                let _ = join_handle.join();
-                return Err(std::io::Error::other(
-                    "HTTP runtime thread exited before initialization completed",
-                ));
-            }
-        };
-
-        Ok(Self {
-            handle,
-            state: Mutex::new(RuntimeState {
-                shutdown_tx: Some(shutdown_tx),
-                join_handle: Some(join_handle),
-            }),
-        })
-    }
-
-    fn is_shut_down(&self) -> bool {
-        let guard = match self.state.lock() {
-            Ok(guard) => guard,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        guard.shutdown_tx.is_none()
-    }
-
-    fn shutdown(&self) {
-        let (shutdown_tx, join_handle) = {
-            let mut guard = match self.state.lock() {
-                Ok(guard) => guard,
-                Err(poisoned) => poisoned.into_inner(),
-            };
-            (guard.shutdown_tx.take(), guard.join_handle.take())
-        };
-
-        if let Some(tx) = shutdown_tx {
-            let _ = tx.send(());
-        }
-
-        if let Some(join_handle) = join_handle
-            && join_handle.thread().id() != thread::current().id()
-        {
-            let _ = join_handle.join();
-        }
-    }
-}
-
-impl Drop for RuntimeThread {
-    fn drop(&mut self) {
-        self.shutdown();
-    }
-}
-
 /// Thin `reqwest`-backed [`HttpClient`] running on its own dedicated Tokio
 /// runtime thread.
 pub struct ReqwestHttpClient {
     client: reqwest::Client,
     config: ReqwestHttpClientConfig,
-    runtime: Arc<RuntimeThread>,
+    runtime: Arc<DedicatedRuntime>,
 }
 
 impl fmt::Debug for ReqwestHttpClient {
@@ -231,8 +126,11 @@ impl ReqwestHttpClient {
         ensure_rustls_crypto_provider();
 
         let client = build_reqwest_client(&config, &RedirectPolicy::NoFollow)?;
-        let runtime =
-            RuntimeThread::spawn(config.shutdown_timeout).map_err(HttpClientBuildError::Runtime)?;
+        let runtime = DedicatedRuntime::with_config(DedicatedRuntimeConfig {
+            thread_name: "gpui-admin-http".to_owned(),
+            shutdown_timeout: config.shutdown_timeout,
+        })
+        .map_err(HttpClientBuildError::Runtime)?;
 
         Ok(Self {
             client,
@@ -488,7 +386,7 @@ impl HttpClient for ReqwestHttpClient {
         let (result_tx, result_rx) = oneshot::channel::<anyhow::Result<Response<AsyncBody>>>();
 
         let span = tracing::Span::current();
-        runtime.handle.spawn(
+        runtime.handle().spawn(
             async move {
                 let outcome = execute_request(
                     client,
@@ -609,7 +507,7 @@ mod tests {
     use std::net::{SocketAddr, TcpListener, TcpStream};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
-    use std::thread;
+    use std::thread::{self, JoinHandle};
     use std::time::Duration;
 
     use futures::io::Cursor as AsyncCursor;

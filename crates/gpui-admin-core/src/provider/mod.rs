@@ -1,7 +1,9 @@
 //! The Provider contract (R1 / C1): Resource identity, the typed Query model,
 //! the error taxonomy, the `DataProvider` and `AuthProvider` traits, the
-//! Capability declaration, and the independent `ObjectStore` port. Normative
-//! shape: `tech-spec/contracts/provider.md` and `object_store.md`.
+//! Capability declaration, and the independent `ObjectStore` port, plus the
+//! shared dedicated runtime and redacting secret support used by first-party
+//! implementations. Normative shape: `tech-spec/contracts/provider.md` and
+//! `object_store.md`.
 
 mod auth;
 mod capabilities;
@@ -9,6 +11,8 @@ mod error;
 mod http;
 mod object_store;
 mod query;
+mod runtime;
+mod secret;
 mod traits;
 mod types;
 
@@ -19,9 +23,9 @@ pub use auth::{
 pub use capabilities::{Capabilities, PaginationMode};
 pub use error::{BoxError, DataError, MutationError, OperationKind};
 pub use http::{
-    DEFAULT_CONNECT_TIMEOUT, DEFAULT_REQUEST_TIMEOUT, DEFAULT_SHUTDOWN_TIMEOUT,
-    HttpClientBuildError, REDACTED, ReqwestHttpClient, ReqwestHttpClientConfig,
-    classify_reqwest_error, into_data_error, is_secret_header, redact_header_value, redact_uri,
+    DEFAULT_CONNECT_TIMEOUT, DEFAULT_REQUEST_TIMEOUT, HttpClientBuildError, REDACTED,
+    ReqwestHttpClient, ReqwestHttpClientConfig, classify_reqwest_error, into_data_error,
+    is_secret_header, redact_header_value, redact_uri,
 };
 pub use object_store::{
     ObjectError, ObjectKeyHint, ObjectRef, ObjectStore, UploadFuture, UploadHandle, UploadProgress,
@@ -31,6 +35,8 @@ pub use query::{
     DriftedRow, FilterClause, FilterOp, FilterValue, GetListParams, GetListResult, OpaqueCursor,
     Query, SortDir, Window,
 };
+pub use runtime::{DEFAULT_SHUTDOWN_TIMEOUT, DedicatedRuntime, DedicatedRuntimeConfig};
+pub use secret::Secret;
 pub use traits::{BulkResult, DataProvider, FeedEvent, FeedSink, FeedSubscription, SyncProvider};
 pub use types::{FieldIdent, FieldSet, PatchEntry, Resource, UpdatePatch};
 

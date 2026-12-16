@@ -64,12 +64,24 @@ pub enum ObjectError {
 /// Pluggable binary-object port. Implemented first-party against the
 /// dominant de-facto object-storage API; Contributors may target anything.
 ///
-/// Dispatch ordering contract (with R3): upload happens BEFORE the record
+/// Dispatch ordering contract (with R3): upload happens BEFORE the Record
 /// mutation is sent. Uploads therefore begin only at dispatch (after the
 /// Undo Window elapses), so revocation never leaves an uploaded object.
-/// On record rejection or transport failure the coordinator calls `delete`
-/// best-effort; cleanup failures are logged to diagnostics (orphan report)
-/// and are NOT surfaced as mutation failures.
+///
+/// Cleanup depends on what is known about the Record write. On a definite
+/// Record rejection, or when an upload fails before the Record mutation is
+/// dispatched, the Mutation Coordinator calls `delete` best-effort. Cleanup
+/// failures are logged to diagnostics (the orphan report) and are NOT surfaced
+/// as mutation failures.
+///
+/// A lost Record acknowledgement is different: when the Record write was
+/// dispatched but its outcome is unknown (including a transport failure after
+/// dispatch where commit is not ruled out), the Backend may already have
+/// committed. The Mutation Coordinator never deletes the uploaded objects until
+/// authoritative reconciliation proves the write did not commit and cannot
+/// still commit; otherwise it retains them and reports each as a possible
+/// orphan by key. A dangling reference in a committed Record is worse than an
+/// orphaned object.
 pub trait ObjectStore: Send + Sync + 'static {
     /// Starts an upload immediately; the returned handle streams progress
     /// events while the transfer runs and is awaited for the final reference.
@@ -82,8 +94,14 @@ pub trait ObjectStore: Send + Sync + 'static {
         reference: &ObjectRef,
     ) -> impl Future<Output = Result<Arc<[u8]>, ObjectError>> + Send;
 
-    /// Best-effort delete. Used ONLY for cleanup of uncommitted uploads;
-    /// never as a data-mutation path. Failures are logged, not propagated.
+    /// Best-effort delete. Used ONLY for cleanup of uncommitted uploads after
+    /// a definite Record rejection or an upload failure before Record dispatch;
+    /// never as a data-mutation path. An object whose Record write was
+    /// dispatched but whose outcome is unknown (for example a transport failure
+    /// after dispatch where commit is not ruled out) is retained and reported
+    /// as a possible orphan by key until authoritative reconciliation proves
+    /// the write did not commit and cannot still commit. Failures are logged,
+    /// not propagated.
     fn delete(&self, reference: &ObjectRef)
     -> impl Future<Output = Result<(), ObjectError>> + Send;
 }

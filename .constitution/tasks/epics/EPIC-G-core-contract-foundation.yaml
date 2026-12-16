@@ -99,7 +99,7 @@ tickets:
         - cargo test -p gpui-admin-core http:: passes unchanged.
     flows: [flow-provider-contract-and-capabilities]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-G003
     title: Per-binding connectivity state machine
     type: Feature
