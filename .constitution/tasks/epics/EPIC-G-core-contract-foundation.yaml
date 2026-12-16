@@ -131,7 +131,7 @@ tickets:
         - A second binding's state never changes with the first's outcomes.
     flows: [flow-windowed-browsing, flow-provider-contract-and-capabilities]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-G004
     title: Headless presentation module core::present
     type: Feature

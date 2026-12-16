@@ -1,12 +1,13 @@
 //! The Provider contract (R1 / C1): Resource identity, the typed Query model,
 //! the error taxonomy, the `DataProvider` and `AuthProvider` traits, the
-//! Capability declaration, and the independent `ObjectStore` port, plus the
-//! shared dedicated runtime and redacting secret support used by first-party
-//! implementations. Normative shape: `tech-spec/contracts/provider.md` and
-//! `object_store.md`.
+//! Capability declaration, the independent `ObjectStore` port, Provider Binding
+//! connectivity state, plus the shared dedicated runtime and redacting secret
+//! support used by first-party implementations. Normative shape:
+//! `tech-spec/contracts/provider.md`, `object_store.md`, and `connectivity.md`.
 
 mod auth;
 mod capabilities;
+pub mod connectivity;
 mod error;
 mod http;
 mod object_store;
@@ -21,6 +22,12 @@ pub use auth::{
     ResourcePermissions,
 };
 pub use capabilities::{Capabilities, PaginationMode};
+pub use connectivity::{
+    ConnectivityClock, ConnectivityConfig, ConnectivityMachine, ConnectivityOutcome,
+    ConnectivityProbe, ConnectivityState, ConnectivitySubscription, ConnectivityTransition,
+    ManualConnectivityClock, MonotonicConnectivityClock, ProviderGateway,
+    UnreachableConnectivityError,
+};
 pub use error::{BoxError, DataError, MutationError, OperationKind};
 pub use http::{
     DEFAULT_CONNECT_TIMEOUT, DEFAULT_REQUEST_TIMEOUT, HttpClientBuildError, REDACTED,
