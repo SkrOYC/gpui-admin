@@ -53,6 +53,7 @@ impl DecimalSpec {
 struct DecimalGrammar {
     precision: u32,
     scale: u32,
+    integer_digits: u32,
 }
 
 fn ascii_digit(byte: u8) -> bool {
@@ -98,18 +99,25 @@ fn scan_decimal_grammar(raw: &str) -> Option<DecimalGrammar> {
         return None;
     }
 
-    let integer_digits = &bytes[integer_start..integer_end];
+    let integer_digit_slice = &bytes[integer_start..integer_end];
     let fractional_digits = &bytes[fractional_start..fractional_end];
-    let digit_count = integer_digits.len() + fractional_digits.len();
-    let first_significant = integer_digits
+    let digit_count = integer_digit_slice.len() + fractional_digits.len();
+    let first_significant = integer_digit_slice
         .iter()
         .chain(fractional_digits)
         .position(|digit| *digit != b'0');
     let precision = first_significant.map_or(1, |first| bounded_u32(digit_count - first));
+    let integer_digits = bounded_u32(
+        integer_digit_slice
+            .iter()
+            .skip_while(|digit| **digit == b'0')
+            .count(),
+    );
 
     Some(DecimalGrammar {
         precision,
         scale: bounded_u32(fractional_digits.len()),
+        integer_digits,
     })
 }
 
@@ -164,16 +172,34 @@ pub(crate) fn parse_decimal_value(raw: &str, spec: DecimalSpec) -> Result<Decima
         ));
     }
 
-    if let Some(maximum) = spec.precision()
-        && grammar.precision > maximum
-    {
-        return Err(inexact(
-            raw,
-            DecimalParseFailure::ExcessPrecision {
-                found: grammar.precision,
-                maximum,
-            },
-        ));
+    if let Some(maximum) = spec.precision() {
+        // SQL NUMERIC(p, s) reserves `s` digits of the total precision for the
+        // fractional part, leaving at most `p - s` significant integer digits.
+        // Because the column stores values at scale `s`, an integer-part
+        // overflow requires `integer_digits + s` total digits even when the
+        // input omits some or all fractional digits. `saturating_sub` keeps
+        // inconsistent metadata with `s > p` total instead of underflowing.
+        if let Some(maximum_scale) = spec.scale()
+            && grammar.integer_digits > maximum.saturating_sub(maximum_scale)
+        {
+            return Err(inexact(
+                raw,
+                DecimalParseFailure::ExcessPrecision {
+                    found: grammar.integer_digits.saturating_add(maximum_scale),
+                    maximum,
+                },
+            ));
+        }
+
+        if grammar.precision > maximum {
+            return Err(inexact(
+                raw,
+                DecimalParseFailure::ExcessPrecision {
+                    found: grammar.precision,
+                    maximum,
+                },
+            ));
+        }
     }
 
     Decimal::from_str_exact(raw).map_err(|error| inexact(raw, decimal_failure(&error)))

@@ -413,6 +413,59 @@ pub(crate) enum PositionedInstallItem<R: Resource> {
     },
 }
 
+impl<R: Resource> PositionedInstallItem<R> {
+    fn position(&self) -> usize {
+        match self {
+            Self::Record { position, .. } | Self::Drift { position, .. } => *position,
+        }
+    }
+
+    fn set_position(&mut self, replacement: usize) {
+        match self {
+            Self::Record { position, .. } | Self::Drift { position, .. } => {
+                *position = replacement;
+            }
+        }
+    }
+}
+
+/// Bounds positioned rows to the exact response span `0..items.len()`.
+///
+/// Positions originate outside core in provider responses, so they are treated
+/// as untrusted even after the replica-level packing step. The first unique
+/// in-span row at a position keeps it; out-of-span or colliding rows are moved
+/// into the remaining unoccupied positions. The span and row count are equal,
+/// so this total remapping always has enough slots and no row can address a
+/// different window.
+fn bound_positioned_items<R: Resource>(
+    items: Vec<PositionedInstallItem<R>>,
+) -> Vec<PositionedInstallItem<R>> {
+    let total_len = items.len();
+    let mut occupied = vec![false; total_len];
+    let mut by_position = BTreeMap::new();
+    let mut displaced = Vec::new();
+
+    for item in items {
+        let position = item.position();
+        if position < total_len && !occupied[position] {
+            occupied[position] = true;
+            by_position.insert(position, item);
+        } else {
+            displaced.push(item);
+        }
+    }
+
+    let mut empty_positions = (0..total_len).filter(|position| !occupied[*position]);
+    for mut item in displaced {
+        if let Some(position) = empty_positions.next() {
+            item.set_position(position);
+            by_position.insert(position, item);
+        }
+    }
+    debug_assert_eq!(by_position.len(), total_len);
+    by_position.into_values().collect()
+}
+
 enum RowRef<R: Resource> {
     Id(R::Id),
     PositionalDrift(DriftError),
@@ -766,6 +819,12 @@ impl<R: Resource> QueryEntry<R> {
     /// Identified rows install into `store` before row mappings or observer
     /// notification. A drifted row with no decodable identity is retained as a
     /// positional fault in this entry so it still occupies exactly one row.
+    ///
+    /// Positions are untrusted input. They are first remapped into unique slots
+    /// of `0..items.len()`: the first unique in-span row keeps its position,
+    /// while out-of-span or colliding rows occupy positions left over. All row
+    /// writes therefore stay inside `base_offset..base_offset + items.len()` and
+    /// cannot overwrite rows belonging to another window outside that span.
     pub(crate) fn install_positioned_window_for_generation(
         &mut self,
         store: &mut RecordStore<R>,
@@ -800,6 +859,7 @@ impl<R: Resource> QueryEntry<R> {
             }
         };
 
+        let items = bound_positioned_items(items);
         let count = items.len();
         let mut installed_rows = Vec::with_capacity(count);
         for item in items {
@@ -832,7 +892,7 @@ impl<R: Resource> QueryEntry<R> {
 
         // Step 2: Expose the installed rows in the entry and update coverage.
         for (position, row) in installed_rows {
-            self.rows.insert(base_offset + position, row);
+            self.rows.insert(base_offset.saturating_add(position), row);
         }
         if let Window::Range { offset, len } = window {
             let covered_end = offset.saturating_add(count.max(*len));

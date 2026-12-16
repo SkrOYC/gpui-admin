@@ -242,6 +242,75 @@ fn naive_kinds_reject_offsets_z_and_zone_annotations() {
 }
 
 #[test]
+fn naive_kinds_classify_aware_display_and_rfc9557_text_as_offset_input() {
+    let context = PresentationContext::with_machine_zone(Some("UTC"));
+    let cases = [
+        (
+            PresentationKind::TimestampNaive,
+            "2026-11-30 01:53:20 +01:00",
+        ),
+        (
+            PresentationKind::TimestampNaive,
+            "2026-11-30T01:53:20+01:00[Europe/Berlin]",
+        ),
+        (
+            PresentationKind::TimestampNaive,
+            "2026-11-30T01:53:20-03:30:15[America/St_Johns]",
+        ),
+        (PresentationKind::Date, "2026-11-30 +01:00"),
+        (PresentationKind::Date, "2026-11-30+01:00[UTC]"),
+        (PresentationKind::Date, "2026-11-30Z[UTC]"),
+        (PresentationKind::Time, "01:53:20 +01:00"),
+        (PresentationKind::Time, "01:53:20+01:00[Europe/Berlin]"),
+        (PresentationKind::Time, "01:53:20Z[UTC]"),
+    ];
+
+    for (kind, raw) in cases {
+        assert!(
+            matches!(
+                context.parse(kind, raw, DisplayZone::Machine),
+                Err(ParseIssue::OffsetOnNaive {
+                    kind: found_kind,
+                    ref input,
+                }) if found_kind == kind && input == raw
+            ),
+            "{kind} aware input `{raw}` must be classified as OffsetOnNaive"
+        );
+    }
+}
+
+#[test]
+fn naive_kinds_keep_malformed_aware_text_as_syntax_errors() {
+    let context = PresentationContext::with_machine_zone(Some("UTC"));
+    let cases = [
+        (PresentationKind::Date, "not-a-date[UTC]"),
+        (PresentationKind::Date, "2026-13-99+01:00"),
+        (
+            PresentationKind::TimestampNaive,
+            "2026-11-30T01:53:20 garbage",
+        ),
+        (
+            PresentationKind::TimestampNaive,
+            "2026-11-30T01:53:20  +01:00",
+        ),
+        (PresentationKind::Time, "01:53:20 garbage[UTC]"),
+    ];
+
+    for (kind, raw) in cases {
+        assert!(
+            matches!(
+                context.parse(kind, raw, DisplayZone::Machine),
+                Err(ParseIssue::Syntax {
+                    kind: found_kind,
+                    ..
+                }) if found_kind == kind
+            ),
+            "{kind} malformed input `{raw}` must remain a syntax error"
+        );
+    }
+}
+
+#[test]
 fn dst_gap_is_rejected_with_both_transition_offsets() {
     let context = PresentationContext::with_machine_zone(Some("UTC"));
     let zone = DisplayZone::Named("America/New_York");
@@ -540,6 +609,110 @@ fn decimal_exactness_rejects_overflow_underflow_and_excess_metadata() {
             failure: DecimalParseFailure::ExcessPrecision {
                 found: 5,
                 maximum: 4,
+            },
+        }
+    );
+}
+
+#[test]
+fn decimal_numeric_precision_scale_enforces_integer_digit_capacity() {
+    let context = PresentationContext::with_machine_zone(Some("UTC"));
+    let numeric_5_2 = DecimalSpec::new(Some(5), Some(2));
+
+    for raw in [
+        "999.99",
+        "-999.99",
+        "999.9",
+        "999",
+        "000999.99",
+        "0.00",
+        "0",
+        "0.05",
+    ] {
+        assert!(
+            context.parse_decimal(raw, numeric_5_2).is_ok(),
+            "NUMERIC(5, 2) must accept `{raw}`"
+        );
+    }
+
+    for (raw, found) in [("1000", 6), ("0001000", 6), ("1234.5", 6), ("12345", 7)] {
+        assert_eq!(
+            context
+                .parse_decimal(raw, numeric_5_2)
+                .expect_err("integer digits exceed NUMERIC(5, 2) capacity"),
+            ParseIssue::InexactDecimal {
+                input: raw.to_owned(),
+                failure: DecimalParseFailure::ExcessPrecision { found, maximum: 5 },
+            }
+        );
+    }
+
+    assert_eq!(
+        context
+            .parse_decimal("1.234", numeric_5_2)
+            .expect_err("fractional digits still check scale first"),
+        ParseIssue::InexactDecimal {
+            input: "1.234".to_owned(),
+            failure: DecimalParseFailure::ExcessScale {
+                found: 3,
+                maximum: 2,
+            },
+        }
+    );
+
+    let numeric_2_2 = DecimalSpec::new(Some(2), Some(2));
+    for raw in ["0.99", "0.05", "0"] {
+        assert!(
+            context.parse_decimal(raw, numeric_2_2).is_ok(),
+            "NUMERIC(2, 2) must accept `{raw}`"
+        );
+    }
+    for raw in ["1.00", "1"] {
+        assert_eq!(
+            context
+                .parse_decimal(raw, numeric_2_2)
+                .expect_err("NUMERIC(2, 2) has no integer-digit capacity"),
+            ParseIssue::InexactDecimal {
+                input: raw.to_owned(),
+                failure: DecimalParseFailure::ExcessPrecision {
+                    found: 3,
+                    maximum: 2,
+                },
+            }
+        );
+    }
+}
+
+#[test]
+fn decimal_precision_scale_metadata_with_scale_above_precision_stays_total() {
+    let context = PresentationContext::with_machine_zone(Some("UTC"));
+    let inconsistent = DecimalSpec::new(Some(1), Some(2));
+
+    assert!(
+        context.parse_decimal("0.05", inconsistent).is_ok(),
+        "leading fractional zeros must not count as integer or precision digits"
+    );
+    assert_eq!(
+        context
+            .parse_decimal("0.55", inconsistent)
+            .expect_err("two significant fractional digits exceed precision one"),
+        ParseIssue::InexactDecimal {
+            input: "0.55".to_owned(),
+            failure: DecimalParseFailure::ExcessPrecision {
+                found: 2,
+                maximum: 1,
+            },
+        }
+    );
+    assert_eq!(
+        context
+            .parse_decimal("1", inconsistent)
+            .expect_err("integer digits are rejected without integer capacity"),
+        ParseIssue::InexactDecimal {
+            input: "1".to_owned(),
+            failure: DecimalParseFailure::ExcessPrecision {
+                found: 3,
+                maximum: 1,
             },
         }
     );

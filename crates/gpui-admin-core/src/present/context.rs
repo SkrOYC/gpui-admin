@@ -373,6 +373,7 @@ impl Default for PresentationContext {
     }
 }
 
+/// Cloning snapshots machine zone and generation; share `Arc<PresentationContext>` for live refreshes.
 impl Clone for PresentationContext {
     fn clone(&self) -> Self {
         Self {

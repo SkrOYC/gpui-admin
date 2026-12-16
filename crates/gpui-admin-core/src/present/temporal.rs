@@ -312,7 +312,10 @@ fn parse_offset_suffix(bytes: &[u8]) -> Option<UtcOffset> {
 }
 
 fn remainder_is_zone_or_offset(bytes: &[u8]) -> bool {
-    parse_offset_suffix(bytes).is_some()
+    // Display text uses exactly one ASCII space before the always-visible
+    // offset, while canonical RFC 9557 text attaches the offset directly.
+    let offset = bytes.strip_prefix(b" ").unwrap_or(bytes);
+    parse_offset_suffix(offset).is_some()
 }
 
 fn strip_zone_annotation(raw: &str) -> Result<(&str, Option<&str>), ()> {
@@ -370,10 +373,6 @@ pub(crate) fn parse_date_value(raw: &str) -> Result<Date, ParseIssue> {
             Ok(date)
         };
     }
-    if annotation.is_some() {
-        return Err(syntax(kind, raw, "invalid date before zone annotation"));
-    }
-
     let Some((_date, consumed)) = parse_date_prefix(bytes) else {
         return Err(syntax(kind, raw, "expected YYYY-MM-DD"));
     };
@@ -404,10 +403,6 @@ pub(crate) fn parse_time_value(raw: &str) -> Result<Time, ParseIssue> {
             Ok(time)
         };
     }
-    if annotation.is_some() {
-        return Err(syntax(kind, raw, "invalid time before zone annotation"));
-    }
-
     let Some((_time, consumed)) = parse_time_prefix(bytes) else {
         return Err(syntax(
             kind,
@@ -442,14 +437,6 @@ pub(crate) fn parse_timestamp_naive_value(raw: &str) -> Result<PrimitiveDateTime
             Ok(value)
         };
     }
-    if annotation.is_some() {
-        return Err(syntax(
-            kind,
-            raw,
-            "invalid naive timestamp before zone annotation",
-        ));
-    }
-
     let Some((_value, consumed)) = parse_naive_prefix(bytes) else {
         return Err(syntax(
             kind,
