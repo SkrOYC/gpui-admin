@@ -75,10 +75,22 @@ fn mock_passes_conformance_random_access_with_counting() {
         Some(&Outcome::Passed)
     );
     assert_eq!(
+        report.outcome(ob::QUERY_DRIFTED_ROWS_SCRIPTED),
+        Some(&Outcome::Passed)
+    );
+    assert_eq!(
         report
             .results()
             .iter()
             .filter(|result| result.obligation == ob::QUERY_DRIFTED_ROWS)
+            .count(),
+        1
+    );
+    assert_eq!(
+        report
+            .results()
+            .iter()
+            .filter(|result| result.obligation == ob::QUERY_DRIFTED_ROWS_SCRIPTED)
             .count(),
         1
     );
@@ -159,6 +171,7 @@ enum Fault {
     IgnoredPreconditions,
     ReversedNullSort,
     InventedDriftedRow,
+    InventedDriftedRowInDecodableWindow,
     DroppedScriptedDriftedRow,
     MispositionedScriptedDriftedRow,
 }
@@ -177,6 +190,7 @@ impl Broken {
             Fault::ShiftedWindow
             | Fault::ReversedNullSort
             | Fault::InventedDriftedRow
+            | Fault::InventedDriftedRowInDecodableWindow
             | Fault::DroppedScriptedDriftedRow
             | Fault::MispositionedScriptedDriftedRow => declared,
             Fault::DishonestCounting => Capabilities {
@@ -229,6 +243,8 @@ impl DataProvider for Broken {
                 .iter()
                 .any(|(field, _)| field.name() == "note");
         let invent_drifted_row = matches!(self.fault, Fault::InventedDriftedRow);
+        let invent_in_decodable_window =
+            matches!(self.fault, Fault::InventedDriftedRowInDecodableWindow);
         let drop_drifted_rows = matches!(self.fault, Fault::DroppedScriptedDriftedRow);
         let misposition_drifted_rows = matches!(self.fault, Fault::MispositionedScriptedDriftedRow);
         match self.fault {
@@ -242,6 +258,7 @@ impl DataProvider for Broken {
             | Fault::IgnoredPreconditions
             | Fault::ReversedNullSort
             | Fault::InventedDriftedRow
+            | Fault::InventedDriftedRowInDecodableWindow
             | Fault::DroppedScriptedDriftedRow
             | Fault::MispositionedScriptedDriftedRow => {}
         }
@@ -252,7 +269,7 @@ impl DataProvider for Broken {
                 if reverse_note_sort {
                     page.items.reverse();
                 }
-                if invent_drifted_row {
+                if invent_drifted_row || (invent_in_decodable_window && page.drifted.is_empty()) {
                     page.drifted.push(DriftedRow {
                         position: 0,
                         id: None,
@@ -412,11 +429,27 @@ fn invented_drifted_rows_fail_the_drifted_row_obligation() {
 }
 
 #[test]
+fn spurious_drift_in_decodable_window_fails_despite_passing_scripted_window() {
+    let report = block_on(run_with_scripted_drifted_row(|| {
+        Broken::new(Fault::InventedDriftedRowInDecodableWindow)
+    }));
+    assert!(!report.is_pass(), "{report}");
+    let (observed, required) = failure(&report, ob::QUERY_DRIFTED_ROWS);
+    assert_eq!(observed, "drifted rows in a decodable window: false");
+    assert_eq!(required, "drifted rows in a decodable window: true");
+    assert_eq!(
+        report.outcome(ob::QUERY_DRIFTED_ROWS_SCRIPTED),
+        Some(&Outcome::Passed),
+        "{report}"
+    );
+}
+
+#[test]
 fn dropped_scripted_drifted_row_fails_the_exact_obligation() {
     let report = block_on(run_with_scripted_drifted_row(|| {
         Broken::new(Fault::DroppedScriptedDriftedRow)
     }));
-    let (observed, required) = failure(&report, ob::QUERY_DRIFTED_ROWS);
+    let (observed, required) = failure(&report, ob::QUERY_DRIFTED_ROWS_SCRIPTED);
     assert_eq!(observed, "drifted row metadata: []");
     assert_eq!(
         required,
@@ -430,7 +463,7 @@ fn mispositioned_scripted_drifted_row_fails_the_exact_obligation() {
     let report = block_on(run_with_scripted_drifted_row(|| {
         Broken::new(Fault::MispositionedScriptedDriftedRow)
     }));
-    let (observed, required) = failure(&report, ob::QUERY_DRIFTED_ROWS);
+    let (observed, required) = failure(&report, ob::QUERY_DRIFTED_ROWS_SCRIPTED);
     assert_eq!(
         observed,
         r#"drifted row metadata: [DriftedRow { position: 2, id: Some(2), field: Some("note"), message: "scripted undecodable row" }]"#

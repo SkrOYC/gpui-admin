@@ -56,6 +56,13 @@ pub mod obligations {
     /// Rows a Provider cannot decode are contained in `drifted`; a window of
     /// decodable rows carries an empty `drifted` list.
     pub const QUERY_DRIFTED_ROWS: &str = "query.drifted_rows";
+    /// The scripted exact form of the drifted-row obligation: one undecodable
+    /// row appears in one window and every decodable sibling must remain in
+    /// `items`. Exercised only by [`crate::run_with_scripted_drifted_row`] and
+    /// reported separately from [`QUERY_DRIFTED_ROWS`] so decodable-window
+    /// honesty and scripted undecodable-row containment cannot overwrite each
+    /// other.
+    pub const QUERY_DRIFTED_ROWS_SCRIPTED: &str = "query.drifted_rows.scripted";
     /// `Window::Range` returns exactly the requested rows (RandomAccess).
     pub const WINDOW_RANGE: &str = "window.range";
     /// Walking `Window::Cursor` yields every row once, in order (SequentialCursor).
@@ -351,9 +358,16 @@ pub async fn run<P: DataProvider, F: Fn() -> P>(make: F) -> Report {
     report
 }
 
-/// [`run`] with the drifted-row obligation exercised in its exact scripted
-/// form: one undecodable row appears in one window and every decodable sibling
-/// must remain in `items`.
+/// [`run`] with the drifted-row obligation additionally exercised in its exact
+/// scripted form: one undecodable row appears in one window and every decodable
+/// sibling must remain in `items`.
+///
+/// The report keeps the two drifted-row results distinct:
+/// [`obligations::QUERY_DRIFTED_ROWS`] (from [`run`]) covers honesty on fully
+/// decodable windows, while [`obligations::QUERY_DRIFTED_ROWS_SCRIPTED`] covers
+/// containment of the scripted undecodable row. Neither overwrites the other,
+/// so a Provider that passes the scripted mixed window but reports spurious
+/// drift on a decodable window still fails.
 ///
 /// Use this runner for test doubles implementing [`DriftedRowScript`]. Use
 /// [`run`] for ordinary Providers; because the typed fixture cannot represent
@@ -365,35 +379,13 @@ where
     F: Fn() -> P,
 {
     let mut report = run(&make).await;
-    let position = report
-        .results
-        .iter()
-        .position(|r| r.obligation == ob::QUERY_DRIFTED_ROWS);
-    report
-        .results
-        .retain(|r| r.obligation != ob::QUERY_DRIFTED_ROWS);
-
     let provider = make();
     let caps = provider.capabilities();
     let check = match seed(&provider).await {
         Ok(seeded) => check_scripted_drifted_rows(&provider, caps, &seeded).await,
         Err(v) => Err(v),
     };
-    let outcome = match check {
-        Ok(()) => Outcome::Passed,
-        Err(v) => Outcome::Failed {
-            observed: v.observed,
-            required: v.required,
-        },
-    };
-    let result = ObligationResult {
-        obligation: ob::QUERY_DRIFTED_ROWS,
-        outcome,
-    };
-    match position {
-        Some(position) => report.results.insert(position, result),
-        None => report.results.push(result),
-    }
+    report.record(ob::QUERY_DRIFTED_ROWS_SCRIPTED, check);
     report
 }
 
