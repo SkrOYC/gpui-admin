@@ -288,20 +288,20 @@ closeout:
       evidence:
         kind: repository
         ref: crates/gpui-admin-conformance/src/suite.rs
-        version: undefined
+        version: ac2a4932557541050081b4447bbf1e413baf2493
         date: 2026-12-16
         note: "Re-verified with X1 Resource::Id serde bounds (plus compile-fail doctest), X3 nulls-largest sort (query.sort.nulls), and X3 GetListResult::drifted (query.drifted_rows and query.drifted_rows.scripted) via cargo test --workspace --locked (exit 0)."
     - record: tech-spec/contracts/replica-entry.meta.yaml
       evidence:
         kind: repository
         ref: crates/gpui-admin-core/src/replica/entry.rs
-        version: undefined
+        version: ac2a4932557541050081b4447bbf1e413baf2493
         date: 2026-12-16
         note: "Re-verified with drifted rows installed as contained DriftError slots at exact window positions while siblings remain usable via cargo test --locked -p gpui-admin-core replica:: and gpui-admin-ui list:: (exit 0)."
     - record: tech-spec/contracts/resource_builder.meta.yaml
       evidence:
         kind: repository
         ref: crates/gpui-admin-core/src/resource/tests.rs
-        version: undefined
+        version: ac2a4932557541050081b4447bbf1e413baf2493
         date: 2026-12-16
         note: "Re-verified with SnapshotNamespace, DefaultNamespace, DerivedResource::Namespace, ResourceBuilder::inherit_undo_window, FieldBuilder::no_draft, and Projection::in_zone via cargo test --locked -p gpui-admin-core resource:: and derived, cargo test --locked -p gpui-admin-macros, and cargo test --locked -p gpui-admin (exit 0)."
