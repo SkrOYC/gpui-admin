@@ -217,3 +217,91 @@ tickets:
     flows: [flow-adopter-onboarding]
     certainty: assumed
     status: done
+closeout:
+  tickets_completed:
+    - GA-G001
+    - GA-G002
+    - GA-G003
+    - GA-G004
+    - GA-G005
+    - GA-G006
+  tickets_deferred: []
+  points_completed: 26
+  spec_patches: []
+  changelog_entries:
+    - directory: tech-spec
+      type: changed
+      text: "Provider contract X1/X3 (GA-G001, Compatibility Policy §3 migration): Resource::Id now requires Serialize + DeserializeOwned; nulls sort largest (last under Asc, first under Desc); GetListResult gains drifted: Vec<DriftedRow<R>> (existing struct literals add drifted: Vec::new()). Paired conformance obligations query.sort.nulls_largest, query.drifted_rows, and query.drifted_rows.scripted enforce these rules, and Replica installs drifted rows as contained DriftError slots at exact window positions."
+    - directory: tech-spec
+      type: added
+      text: "Public gpui-admin-core::provider::DedicatedRuntime (extracted from http.rs with bounded shutdown and safe join ownership) and redacting zeroizing Secret<T> on zeroize 1.9.2 without Serialize (GA-G002); ObjectStore trait docs aligned to object_store.md invariants 3-4."
+    - directory: tech-spec
+      type: added
+      text: "Per-binding connectivity state machine gpui-admin-core::provider::connectivity (ConnectivityState, ConnectivityMachine, ConnectivityProbe, ProviderGateway, executor-agnostic ConnectivitySubscription) with fail-fast writes while Unreachable and recovery hooks for Replica staleness passes (GA-G003)."
+    - directory: tech-spec
+      type: added
+      text: "Pure headless gpui-admin-core::present on private jiff 1.1.1 (tzdb-bundle-always), Projection::in_zone/zone defaulting to DisplayZone::Machine, and BootAssertionError::UnknownDisplayZone (GA-G004)."
+    - directory: tech-spec
+      type: added
+      text: "SnapshotNamespace, DefaultNamespace, DerivedResource::Namespace, per-Snapshot macro namespace markers (keeping Snapshot format 2), ResourceBuilder::inherit_undo_window, FieldBuilder::no_draft (GA-G005), and re-exports-only gpui-admin facade skeleton with hidden __private macro glue (GA-G006)."
+  candidate_terms: []
+  routed_upstream:
+    - stage: tech-spec
+      item: "Update assumption/note wording in tech-spec/contracts/provider.meta.yaml and tech-spec/contracts/resource_builder.meta.yaml to remove stale statements that the 2026-12-10 additive changes are not yet built."
+    - stage: tech-spec
+      item: "Record in presentation.md / ADR-013 whether RFC 9557 elective zone suffixes that conflict with an explicit offset stay ignored while unresolvable zone suffixes are rejected, and clarify F64/integer non-canonical input leniency (NaN/inf, leading +) ahead of GA-O006 forms work."
+    - stage: tech-spec
+      item: "Pre-existing rustdoc intra-doc link warnings in crates/gpui-admin-core/src/derived.rs and crates/gpui-admin-core/src/replica/invalidation.rs fail strict RUSTDOCFLAGS=-D warnings (plain cargo doc passes)."
+  follow_ups: []
+  code_decisions:
+    - summary: "Added distinct conformance obligation id query.drifted_rows.scripted alongside baseline query.drifted_rows so run_with_scripted_drifted_row preserves both the decodable-window zero-drift check and the scripted drifted-row check."
+      kind: contract_shape
+      paths:
+        - crates/gpui-admin-conformance/src/suite.rs
+      commit: 1d979913fc3a93aa01448082a9cdd375d224893a
+    - summary: "DedicatedRuntime::shutdown preserves join_handle when invoked on the runtime thread so a subsequent external shutdown or final external Drop still joins and drains the runtime thread cleanly; post-shutdown spawn returns a cancelled JoinHandle and timer-dependent block_on panics (documented)."
+      kind: pattern
+      paths:
+        - crates/gpui-admin-core/src/provider/runtime.rs
+      commit: 0f5c6707e5382dbf1a8ce6e81110b1b08b91356a
+    - summary: "ProviderGateway defaults to observed-refetch probing (with .with_direct_probe() / .probe() selecting direct ConnectivityProbe), counts the Healthy->Degraded retryable failure toward the 3-failure threshold, exposes caller-driven monotonic logical clock scheduling, and emits recovery hooks/epochs for callers to run Replica::mark_stale_on_connectivity_recovery."
+      kind: contract_shape
+      paths:
+        - crates/gpui-admin-core/src/provider/connectivity.rs
+      commit: 0b53d8824a61441fdc3b3ef7bdf31768449302a5
+    - summary: "gpui-admin-core::present separates operator-visible text from policy-independent canonical text in FormattedValue, classifies nameless system TimeZones (POSIX TZ or hardlinked /etc/localtime) as Unavailable (UTC fallback labelled \"UTC (machine zone unavailable)\" with [UTC]) to preserve parse(format(v)) == v unconditionally, and uses interior mutability on PresentationContext for machine-zone refresh."
+      kind: contract_shape
+      paths:
+        - crates/gpui-admin-core/src/present/zone.rs
+        - crates/gpui-admin-core/src/present/context.rs
+        - crates/gpui-admin-core/src/present/temporal.rs
+      commit: 768ad59fd5035edeeab62b082ba6284145ff2a9b
+    - summary: "SnapshotNamespace uses const BINDING: &str with instantiable unit-struct markers; #[resource_snapshot] accepts optional namespace = path with a compile-time binding-key assertion; macro-generated Create* structs emit #[serde(crate = \"<core_path>::derived::serde\")] so facade-only Adopters need no direct serde dependency."
+      kind: contract_shape
+      paths:
+        - crates/gpui-admin-core/src/derived.rs
+        - crates/gpui-admin-macros/src/snapshot.rs
+        - crates/gpui-admin/src/lib.rs
+      commit: 2e898ba6c25ba17791f0c8f7584e87b13bb501f5
+  settled:
+    - record: tech-spec/contracts/provider.meta.yaml
+      evidence:
+        kind: repository
+        ref: crates/gpui-admin-conformance/src/suite.rs
+        version: 2e898ba6c25ba17791f0c8f7584e87b13bb501f5
+        date: 2026-12-16
+        note: "Re-verified with X1 Resource::Id serde bounds (plus compile-fail doctest), X3 nulls-largest sort (query.sort.nulls_largest), and X3 GetListResult::drifted (query.drifted_rows and query.drifted_rows.scripted) via cargo test --workspace --locked (exit 0)."
+    - record: tech-spec/contracts/replica-entry.meta.yaml
+      evidence:
+        kind: repository
+        ref: crates/gpui-admin-core/src/replica/entry.rs
+        version: 2e898ba6c25ba17791f0c8f7584e87b13bb501f5
+        date: 2026-12-16
+        note: "Re-verified with drifted rows installed as contained DriftError slots at exact window positions while siblings remain usable via cargo test --locked -p gpui-admin-core replica:: and gpui-admin-ui list:: (exit 0)."
+    - record: tech-spec/contracts/resource_builder.meta.yaml
+      evidence:
+        kind: repository
+        ref: crates/gpui-admin-core/src/resource/tests.rs
+        version: 2e898ba6c25ba17791f0c8f7584e87b13bb501f5
+        date: 2026-12-16
+        note: "Re-verified with SnapshotNamespace, DefaultNamespace, DerivedResource::Namespace, ResourceBuilder::inherit_undo_window, FieldBuilder::no_draft, and Projection::in_zone via cargo test --locked -p gpui-admin-core resource:: and derived, cargo test --locked -p gpui-admin-macros, and cargo test --locked -p gpui-admin (exit 0)."
