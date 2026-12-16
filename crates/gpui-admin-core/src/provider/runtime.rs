@@ -142,6 +142,10 @@ impl DedicatedRuntime {
     /// Spawns a future onto the dedicated runtime thread.
     ///
     /// This is a direct convenience wrapper around [`Handle::spawn`].
+    ///
+    /// Once shutdown has completed, the runtime no longer drives new tasks:
+    /// the spawned future is dropped without being polled and the returned
+    /// join handle resolves to a cancelled [`tokio::task::JoinError`].
     pub fn spawn<F>(&self, future: F) -> tokio::task::JoinHandle<F::Output>
     where
         F: Future + Send + 'static,
@@ -156,12 +160,17 @@ impl DedicatedRuntime {
     /// polled on the calling thread, while tasks it spawns onto this runtime
     /// are driven by the dedicated runtime thread. Because that dedicated
     /// thread is itself inside the runtime's root `block_on`, Tokio timer and
-    /// I/O resources remain driven while shutdown has not begun.
+    /// I/O resources remain driven while shutdown has not begun. Callers
+    /// therefore check [`Self::is_shut_down`] before blocking on work that
+    /// uses Tokio timers or I/O: once the runtime has shut down those
+    /// resources are gone and futures relying on them panic.
     ///
     /// # Panics
     ///
     /// Panics under the same conditions as Tokio's [`Handle::block_on`], in
-    /// particular when called from inside an asynchronous execution context.
+    /// particular when called from inside an asynchronous execution context,
+    /// and — once the runtime has shut down — when the future relies on
+    /// Tokio timer or I/O resources that no longer exist.
     #[track_caller]
     pub fn block_on<F: Future>(&self, future: F) -> F::Output {
         self.handle.block_on(future)
@@ -186,23 +195,36 @@ impl DedicatedRuntime {
     /// and drain in-flight tasks within the configured shutdown timeout, then
     /// joins the thread. Later calls are no-ops. When called on the runtime
     /// thread itself, the join is necessarily skipped so shutdown cannot
-    /// deadlock by joining its own thread.
+    /// deadlock by joining its own thread; in that case the join handle is
+    /// left in place so a later external `shutdown` or the final external
+    /// [`Drop`] still joins the runtime thread. Only when the final reference
+    /// itself is dropped on the runtime thread is the join handle dropped
+    /// without joining, which detaches the thread rather than deadlocking.
     pub fn shutdown(&self) {
         let (shutdown_tx, join_handle) = {
             let mut guard = match self.state.lock() {
                 Ok(guard) => guard,
                 Err(poisoned) => poisoned.into_inner(),
             };
-            (guard.shutdown_tx.take(), guard.join_handle.take())
+            let shutdown_tx = guard.shutdown_tx.take();
+            // Extract the join handle only when the caller can actually join:
+            // taking it on the runtime thread and then dropping it would
+            // detach the thread, so a later external shutdown or the final
+            // external Drop could no longer join it.
+            let join_handle = match guard.join_handle.as_ref() {
+                Some(handle) if handle.thread().id() != thread::current().id() => {
+                    guard.join_handle.take()
+                }
+                _ => None,
+            };
+            (shutdown_tx, join_handle)
         };
 
         if let Some(tx) = shutdown_tx {
             let _ = tx.send(());
         }
 
-        if let Some(join_handle) = join_handle
-            && join_handle.thread().id() != thread::current().id()
-        {
+        if let Some(join_handle) = join_handle {
             let _ = join_handle.join();
         }
     }
@@ -361,6 +383,53 @@ mod tests {
             .recv_timeout(Duration::from_secs(1))
             .expect("shutdown on the runtime thread returns without self-joining");
         assert!(runtime.is_shut_down());
+    }
+
+    #[test]
+    fn external_drop_joins_runtime_thread_after_in_runtime_shutdown() {
+        let runtime = Arc::new(
+            DedicatedRuntime::with_config(test_config(
+                "gpui-admin-runtime-external-join-test",
+                Duration::from_secs(1),
+            ))
+            .expect("start runtime"),
+        );
+        let in_runtime = Arc::clone(&runtime);
+        let (shutdown_done_tx, shutdown_done_rx) = mpsc::channel();
+        let (task_finished_tx, task_finished_rx) = mpsc::channel();
+
+        runtime.spawn(async move {
+            // Initiating shutdown on the runtime thread skips the self-join
+            // but must leave the join handle in place for an external join.
+            in_runtime.shutdown();
+            drop(in_runtime);
+            shutdown_done_tx
+                .send(())
+                .expect("report in-runtime shutdown return");
+            // Keep the runtime thread busy past the shutdown signal: the
+            // bounded drain waits for in-flight blocking tasks, so the
+            // runtime thread can only exit once this one has finished.
+            tokio::task::spawn_blocking(move || {
+                thread::sleep(Duration::from_millis(150));
+                task_finished_tx
+                    .send(())
+                    .expect("report runtime task completion");
+            });
+        });
+
+        shutdown_done_rx
+            .recv_timeout(Duration::from_secs(1))
+            .expect("in-runtime shutdown returns");
+
+        // The task has released its reference, so this is the final Arc:
+        // dropping it externally must still join the runtime thread even
+        // though shutdown was initiated from inside the runtime thread.
+        drop(runtime);
+
+        assert!(
+            task_finished_rx.try_recv().is_ok(),
+            "final drop returned before the runtime thread finished draining its task"
+        );
     }
 
     #[test]

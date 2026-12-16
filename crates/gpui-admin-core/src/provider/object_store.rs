@@ -21,7 +21,8 @@ use super::error::BoxError;
 pub struct ObjectRef {
     /// Canonical storage address.
     pub key: String,
-    /// Public or signed URL, when the implementation exposes one.
+    /// Public URL, set only when the implementation has a configured public
+    /// base URL to derive it from. A pre-signed URL is never stored here.
     pub url: Option<String>,
 }
 
