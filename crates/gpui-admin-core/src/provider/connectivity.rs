@@ -424,7 +424,10 @@ impl ConnectivityMachine {
     ///
     /// If connectivity remains unhealthy, the next probe is scheduled using the
     /// current backoff and that backoff doubles up to the configured cap. The
-    /// schedule resets when the machine returns to `Healthy`.
+    /// first interval is reserved when connectivity becomes unhealthy; tracked
+    /// probes consume it at dispatch time, while untracked observed refetches
+    /// consume it when their result arrives. The schedule resets when the
+    /// machine returns to `Healthy`.
     pub fn record_probe_result(
         &mut self,
         outcome: ConnectivityOutcome,
@@ -433,13 +436,17 @@ impl ConnectivityMachine {
         let was_healthy = matches!(self.state, ConnectivityState::Healthy);
         let transition = self.record_outcome(outcome);
         if !matches!(self.state, ConnectivityState::Healthy) && !was_healthy {
-            let delay = if tracked_dispatch {
-                self.probe_next_delay
-            } else {
-                let delay = self.probe_next_delay;
+            if !tracked_dispatch {
+                // Entering Degraded or Unreachable already reserves the initial
+                // backoff for the first probe. A tracked direct probe consumes
+                // that reserved interval when dispatch is recorded; an
+                // untracked observed refetch has no dispatch marker, so its
+                // result is the point at which the reserved interval is known
+                // to have been consumed. Move past it before choosing the gap
+                // to the next refetch.
                 self.probe_next_delay = self.doubled_probe_delay();
-                delay
-            };
+            }
+            let delay = self.probe_next_delay;
             self.probe_due_at = Some(self.now.saturating_add(delay));
         }
         transition
@@ -1926,6 +1933,51 @@ mod tests {
         );
     }
 
+    #[test]
+    fn early_untracked_observed_refetch_consumes_the_current_probe_interval() {
+        let mut machine = ConnectivityMachine::default();
+        machine.record_outcome(ConnectivityOutcome::RetryableTransport);
+        assert_eq!(machine.next_probe_due(), Some(Duration::from_secs(1)));
+
+        machine.record_probe_result_at(
+            ConnectivityOutcome::RetryableTransport,
+            Duration::from_millis(500),
+        );
+        assert_eq!(
+            machine.next_probe_due(),
+            Some(Duration::from_millis(2_500)),
+            "an early observed refetch is the first probe, so its failure is followed by the two second backoff"
+        );
+
+        machine.record_probe_result_at(
+            ConnectivityOutcome::RetryableTransport,
+            Duration::from_millis(2_500),
+        );
+        assert_eq!(
+            machine.next_probe_due(),
+            Some(Duration::from_millis(6_500)),
+            "consuming the first interval must not break the following four second backoff"
+        );
+    }
+
+    #[test]
+    fn untracked_probe_failure_that_moves_to_unreachable_keeps_the_doubled_backoff() {
+        let mut machine = ConnectivityMachine::default();
+        machine.record_outcome(ConnectivityOutcome::RetryableTransport);
+        machine.advance_to(Duration::from_secs(1));
+
+        let fatal = machine
+            .record_probe_result(ConnectivityOutcome::NonRetryableTransport)
+            .expect("non-retryable probe failure transition");
+        assert_eq!(fatal.from, ConnectivityState::Degraded);
+        assert_eq!(fatal.to, ConnectivityState::Unreachable);
+        assert_eq!(
+            machine.next_probe_due(),
+            Some(Duration::from_secs(3)),
+            "the Degraded -> Unreachable transition must not restart or duplicate the initial one second backoff"
+        );
+    }
+
     fn gateway_with_manual_clock<P: DataProvider>(
         provider: P,
     ) -> (Arc<ManualConnectivityClock>, ProviderGateway<P>) {
@@ -2157,6 +2209,100 @@ mod tests {
         assert_eq!(gateway.state(), ConnectivityState::Healthy);
         assert_eq!(gateway.recovery_epoch(), 1);
         assert_eq!(gateway.provider().ping_calls(), 3);
+    }
+
+    #[test]
+    fn observed_refetch_backoff_matches_the_pinned_sequence_and_resets_after_recovery() {
+        let provider = ScriptedProvider::new(vec![account(1, "Ada")]);
+        let (manual, gateway) = gateway_with_manual_clock(provider);
+        assert!(gateway.uses_observed_refetches());
+
+        let gaps = [1_u64, 2, 4, 8, 16, 30, 30];
+        gateway
+            .provider()
+            .push_reads([DataScript::RetryableTransport; 8]);
+
+        let initial = block_on(gateway.get_list::<Accounts>(list_params()));
+        assert!(matches!(
+            initial,
+            Err(DataError::Transport {
+                retryable: true,
+                ..
+            })
+        ));
+        assert_eq!(gateway.state(), ConnectivityState::Degraded);
+        assert_eq!(gateway.next_probe_due(), Some(Duration::from_secs(1)));
+
+        let mut elapsed = 0_u64;
+        for (attempt, gap) in gaps.iter().copied().enumerate() {
+            elapsed += gap;
+            manual.advance_to(Duration::from_secs(elapsed));
+            assert_eq!(
+                gateway.next_probe_due(),
+                Some(Duration::from_secs(elapsed)),
+                "observed refetch {attempt} must be due exactly {gap} seconds after the previous probe point"
+            );
+            assert!(gateway.probe_due());
+
+            let refetch = block_on(gateway.get_list::<Accounts>(list_params()));
+            assert!(matches!(
+                refetch,
+                Err(DataError::Transport {
+                    retryable: true,
+                    ..
+                })
+            ));
+            if attempt == 0 {
+                assert_eq!(gateway.state(), ConnectivityState::Degraded);
+            } else {
+                assert_eq!(
+                    gateway.state(),
+                    ConnectivityState::Unreachable,
+                    "the third consecutive failure occurs on the second scheduled refetch"
+                );
+            }
+            let next_gap = gaps.get(attempt + 1).copied().unwrap_or(30);
+            assert_eq!(
+                gateway.next_probe_due(),
+                Some(Duration::from_secs(elapsed + next_gap)),
+                "observed refetch {attempt} must leave a {next_gap} second gap to the next probe"
+            );
+        }
+        assert_eq!(
+            gateway.state(),
+            ConnectivityState::Unreachable,
+            "the exact schedule continues unchanged across the third-failure transition"
+        );
+
+        gateway.provider().push_reads([DataScript::Success]);
+        manual.advance_to(Duration::from_secs(elapsed + 30));
+        let recovery = block_on(gateway.get_list::<Accounts>(list_params()));
+        assert!(recovery.is_ok());
+        assert_eq!(gateway.state(), ConnectivityState::Healthy);
+        assert_eq!(gateway.next_probe_due(), None);
+
+        gateway.provider().push_reads([
+            DataScript::RetryableTransport,
+            DataScript::RetryableTransport,
+        ]);
+        let degraded_again_at = elapsed + 30;
+        let degraded_again = block_on(gateway.get_list::<Accounts>(list_params()));
+        assert!(degraded_again.is_err());
+        assert_eq!(gateway.state(), ConnectivityState::Degraded);
+        assert_eq!(
+            gateway.next_probe_due(),
+            Some(Duration::from_secs(degraded_again_at + 1)),
+            "recovery must reset the first probe gap to one second"
+        );
+
+        manual.advance_to(Duration::from_secs(degraded_again_at + 1));
+        let first_new_probe = block_on(gateway.get_list::<Accounts>(list_params()));
+        assert!(first_new_probe.is_err());
+        assert_eq!(
+            gateway.next_probe_due(),
+            Some(Duration::from_secs(degraded_again_at + 3)),
+            "the reset schedule must continue with a two second second gap"
+        );
     }
 
     #[test]
