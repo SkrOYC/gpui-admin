@@ -1,4 +1,16 @@
 entries:
+  - version: v0.5.4
+    date: 2026-12-16
+    by: reconcile
+    changed:
+      - "Provider contract X1/X3 (GA-G001, Compatibility Policy §3 migration): Resource::Id now requires Serialize + DeserializeOwned; nulls sort largest (last under Asc, first under Desc); GetListResult gains drifted: Vec<DriftedRow<R>> (existing struct literals add drifted: Vec::new()). Paired conformance obligations query.sort.nulls, query.drifted_rows, and query.drifted_rows.scripted enforce these rules, and Replica installs drifted rows as contained DriftError slots at exact window positions."
+    added:
+      - "Public gpui-admin-core::provider::DedicatedRuntime (extracted from http.rs with bounded shutdown and safe join ownership) and redacting zeroizing Secret<T> on zeroize 1.9.2 without Serialize (GA-G002); ObjectStore trait docs aligned to object_store.md invariants 3-4."
+      - "Per-binding connectivity state machine gpui-admin-core::provider::connectivity (ConnectivityState, ConnectivityMachine, ConnectivityProbe, ProviderGateway, executor-agnostic ConnectivitySubscription) with fail-fast writes while Unreachable and recovery hooks for Replica staleness passes (GA-G003)."
+      - "Pure headless gpui-admin-core::present on private jiff 1.1.1 (tzdb-bundle-always), Projection::in_zone/zone defaulting to DisplayZone::Machine, and BootAssertionError::UnknownDisplayZone (GA-G004)."
+      - "SnapshotNamespace, DefaultNamespace, DerivedResource::Namespace, per-Snapshot macro namespace markers (keeping Snapshot format 2), ResourceBuilder::inherit_undo_window, FieldBuilder::no_draft (GA-G005), and re-exports-only gpui-admin facade skeleton with hidden __private macro glue (GA-G006)."
+      - "Verification command cargo test --locked -p gpui-admin-core present:: now exists (GA-G004)"
+      - "Verification command cargo test --locked -p gpui-admin-core provider::connectivity now exists (GA-G003)"
   - version: v0.5.3
     date: 2026-12-10
     added:

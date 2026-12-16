@@ -1,4 +1,14 @@
 entries:
+  - version: v0.6.2
+    date: 2026-12-16
+    changed:
+      - "EPIC-G Core contract foundation archived: 6 tickets, 26 points, 9536 diff lines, 0 review rounds"
+    by: reconcile
+    fast_lane_through: 3a43921f4174bddde3d0c5e8c1835c0b0b745e72
+    upstream:
+      product: v0.3.1
+      architecture: v0.3.2
+      tech-spec: v0.5.4
   - version: v0.6.1
     date: 2026-12-10
     added:

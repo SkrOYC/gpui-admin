@@ -1,0 +1,30 @@
+date: 2026-12-16
+commit: 3a43921
+epics: [G]
+routed:
+  - stage: tech-spec
+    item: "Update assumption/note wording in tech-spec/contracts/provider.meta.yaml and tech-spec/contracts/resource_builder.meta.yaml to remove stale statements that the 2026-12-10 additive changes are not yet built, and update tech-spec/contracts/connectivity.meta.yaml and tech-spec/contracts/presentation.meta.yaml to remove stale statements that the connectivity file / presentation module do not yet exist."
+    from: G
+  - stage: tech-spec
+    item: "Record in presentation.md / ADR-013 whether RFC 9557 elective zone suffixes that conflict with an explicit offset stay ignored while unresolvable zone suffixes are rejected, and clarify F64/integer non-canonical input leniency (NaN/inf, leading +) ahead of GA-O006 forms work."
+    from: G
+  - stage: tech-spec
+    item: "Pre-existing rustdoc intra-doc link warnings in crates/gpui-admin-core/src/derived.rs and crates/gpui-admin-core/src/replica/invalidation.rs fail strict RUSTDOCFLAGS=-D warnings (plain cargo doc passes)."
+    from: G
+  - stage: tech-spec
+    item: "code decision (contract_shape): Added distinct conformance obligation id query.drifted_rows.scripted alongside baseline query.drifted_rows so run_with_scripted_drifted_row preserves both the decodable-window zero-drift check and the scripted drifted-row check. [crates/gpui-admin-conformance/src/suite.rs] at 1d979913fc3a93aa01448082a9cdd375d224893a"
+    from: G
+  - stage: tech-spec
+    item: "code decision (pattern): DedicatedRuntime::shutdown preserves join_handle when invoked on the runtime thread so a subsequent external shutdown or final external Drop still joins and drains the runtime thread cleanly; post-shutdown spawn returns a cancelled JoinHandle and timer-dependent block_on panics (documented). [crates/gpui-admin-core/src/provider/runtime.rs] at 0f5c6707e5382dbf1a8ce6e81110b1b08b91356a"
+    from: G
+  - stage: tech-spec
+    item: "code decision (contract_shape): ProviderGateway defaults to observed-refetch probing (with .with_direct_probe() / .probe() selecting direct ConnectivityProbe), counts the Healthy->Degraded retryable failure toward the 3-failure threshold, exposes caller-driven monotonic logical clock scheduling, and emits recovery hooks/epochs for callers to run Replica::mark_stale_on_connectivity_recovery. [crates/gpui-admin-core/src/provider/connectivity.rs] at 0b53d8824a61441fdc3b3ef7bdf31768449302a5"
+    from: G
+  - stage: tech-spec
+    item: "code decision (contract_shape): gpui-admin-core::present separates operator-visible text from policy-independent canonical text in FormattedValue, classifies nameless system TimeZones (POSIX TZ or hardlinked /etc/localtime) as Unavailable (UTC fallback labelled \"UTC (machine zone unavailable)\" with [UTC]) to preserve parse(format(v)) == v unconditionally, and uses interior mutability on PresentationContext for machine-zone refresh. [crates/gpui-admin-core/src/present/zone.rs, crates/gpui-admin-core/src/present/context.rs, crates/gpui-admin-core/src/present/temporal.rs] at 768ad59fd5035edeeab62b082ba6284145ff2a9b"
+    from: G
+  - stage: tech-spec
+    item: "code decision (contract_shape): SnapshotNamespace uses const BINDING: &str with instantiable unit-struct markers; #[resource_snapshot] accepts optional namespace = path with a compile-time binding-key assertion; macro-generated Create* structs emit #[serde(crate = \"<core_path>::derived::serde\")] so facade-only Adopters need no direct serde dependency. [crates/gpui-admin-core/src/derived.rs, crates/gpui-admin-macros/src/snapshot.rs, crates/gpui-admin/src/lib.rs] at 2e898ba6c25ba17791f0c8f7584e87b13bb501f5"
+    from: G
+proposed_decisions: []
+candidate_terms: []
