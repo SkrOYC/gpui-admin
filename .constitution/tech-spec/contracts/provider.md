@@ -82,7 +82,7 @@ Ruling T2 in `reports/2026-12-10-interview-techspec.md`. Each is additive and sh
 //! these public signatures without the paired Conformance Suite change
 //! (Compatibility Policy §3, RSK-07) .
 //!
-//! Vocabulary follows `.constitution/product/glossary.md` strictly.
+//! Vocabulary follows `.constitution/product/glossary.yaml` strictly.
 
 use std::future::Future;
 use std::sync::Arc;
