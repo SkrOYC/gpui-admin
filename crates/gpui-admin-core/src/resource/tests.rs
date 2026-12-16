@@ -12,8 +12,8 @@ use crate::provider::{FieldIdent, FieldSet, FilterValue, Resource, SortDir};
 use super::{
     CustomWidgetFactory, DEFAULT_PROVIDER_BINDING, FieldRule, FieldValue, FormItem,
     NonScalarFilterValue, Projection, RegistrationError, RegistrationSet, RelationDecl,
-    RelationKind, RelationVerification, ResourceDecl, ResourceLabel, UNVERIFIED_MARKER, ViewKind,
-    Widget, resource,
+    RelationKind, RelationVerification, ResourceDecl, ResourceLabel, UNVERIFIED_MARKER,
+    UndoWindowPolicy, ViewKind, Widget, resource,
 };
 
 // ---------------------------------------------------------------------------
@@ -547,6 +547,110 @@ fn tracer_declaration_matches_expected_views_layout_and_relations() {
     assert_eq!(report.resources().len(), 4);
     assert_eq!(report.relations().len(), 5);
     assert_eq!(report.unverified_relations().count(), 0);
+}
+
+#[test]
+fn undo_window_policy_distinguishes_unset_inherited_and_explicit_durations() {
+    let unset = resource::<User>().build();
+    assert_eq!(unset.undo_window(), None);
+    assert_eq!(unset.undo_window_policy(), UndoWindowPolicy::Unset);
+    assert!(!unset.inherits_undo_window());
+
+    let inherited = resource::<User>().inherit_undo_window().build();
+    assert_eq!(inherited.undo_window(), None);
+    assert_eq!(inherited.undo_window_policy(), UndoWindowPolicy::Inherit);
+    assert!(inherited.inherits_undo_window());
+    assert!(
+        inherited
+            .undo_window_policy()
+            .inherits_application_default()
+    );
+
+    let duration = Duration::from_secs(7);
+    let explicit = resource::<User>().undo_window(duration).build();
+    assert_eq!(explicit.undo_window(), Some(duration));
+    assert_eq!(
+        explicit.undo_window_policy(),
+        UndoWindowPolicy::Explicit(duration)
+    );
+    assert_eq!(
+        explicit.undo_window_policy().explicit_duration(),
+        Some(duration)
+    );
+    assert!(!explicit.inherits_undo_window());
+}
+
+#[test]
+fn undo_window_and_inherit_undo_window_override_each_other_by_call_order() {
+    let explicit_duration = Duration::from_secs(9);
+
+    let inherit_then_explicit = resource::<User>()
+        .inherit_undo_window()
+        .undo_window(explicit_duration)
+        .build();
+    assert_eq!(inherit_then_explicit.undo_window(), Some(explicit_duration));
+    assert_eq!(
+        inherit_then_explicit.undo_window_policy(),
+        UndoWindowPolicy::Explicit(explicit_duration)
+    );
+    assert!(!inherit_then_explicit.inherits_undo_window());
+
+    let explicit_then_inherit = resource::<User>()
+        .undo_window(explicit_duration)
+        .inherit_undo_window()
+        .build();
+    assert_eq!(explicit_then_inherit.undo_window(), None);
+    assert_eq!(
+        explicit_then_inherit.undo_window_policy(),
+        UndoWindowPolicy::Inherit
+    );
+    assert!(explicit_then_inherit.inherits_undo_window());
+}
+
+#[test]
+fn no_draft_marks_only_excluded_fields_and_erasure_preserves_them() {
+    let decl = resource::<User>()
+        .field(UserField::Name, |f| f.widget(Widget::Text))
+        .field(UserField::Email, |f| f.widget(Widget::Email).no_draft())
+        .field(UserField::Balance, |f| f.widget(Widget::Password))
+        .build();
+
+    let name = decl.field(UserField::Name).expect("Name configured");
+    assert!(!name.is_no_draft());
+    assert!(!name.is_excluded_from_drafts());
+    assert!(name.is_draftable());
+
+    let email = decl.field(UserField::Email).expect("Email configured");
+    assert!(email.is_no_draft());
+    assert!(email.is_excluded_from_drafts());
+    assert!(!email.is_draftable());
+
+    let balance = decl.field(UserField::Balance).expect("Balance configured");
+    assert!(!balance.is_no_draft());
+    assert!(balance.is_excluded_from_drafts());
+    assert!(!balance.is_draftable());
+
+    let expected_excluded: FieldSet<UserField> =
+        [UserField::Email, UserField::Balance].into_iter().collect();
+    assert_eq!(decl.draft_excluded_fields(), expected_excluded);
+
+    let erased = decl.erase();
+    assert!(erased.excludes_field_from_drafts(UserField::Email));
+    assert!(erased.excludes_field_from_drafts(UserField::Balance));
+    assert!(!erased.excludes_field_from_drafts(UserField::Name));
+    assert_eq!(erased.draft_excluded_fields().len(), 2);
+    assert!(
+        erased
+            .draft_excluded_fields()
+            .iter()
+            .any(|field| field.matches(UserField::Email))
+    );
+    assert!(
+        erased
+            .draft_excluded_fields()
+            .iter()
+            .any(|field| field.matches(UserField::Balance))
+    );
 }
 
 #[test]

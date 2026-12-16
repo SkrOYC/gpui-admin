@@ -6,12 +6,46 @@
 //! assertion sweep (`crate::registry::assert`) and runtime introspection.
 
 use crate::provider::{FieldIdent, Resource};
+use crate::resource::DEFAULT_PROVIDER_BINDING;
+
+/// Serde is re-exported here for macro-expanded code only. Adopters should
+/// depend on the facade's public `serde` re-export rather than this hidden
+/// implementation detail.
+#[doc(hidden)]
+pub use serde;
 
 /// Current Schema Snapshot format version accepted by derivation (format 2).
 pub const SUPPORTED_SNAPSHOT_FORMAT: u32 = 2;
 
 /// Maximum number of fields supported by `FieldSet<F>`'s `u128` bitmask.
 pub const MAX_FIELDSET_WIDTH: usize = 128;
+
+/// Type marker identifying the Provider Binding namespace of one Schema
+/// Snapshot.
+///
+/// The derivation macros emit one marker per Snapshot binding. Types are
+/// compared statically by the composition API, so a Resource derived under one
+/// binding key cannot satisfy a binding that requires another namespace even
+/// when their Resource keys or shapes overlap.
+pub trait SnapshotNamespace: 'static {
+    /// Provider Binding key carried by this Snapshot namespace (for example
+    /// `"default"` or `"billing"`).
+    const BINDING: &'static str;
+
+    /// Returns the Provider Binding key carried by this Snapshot namespace.
+    #[must_use]
+    fn binding_key() -> &'static str {
+        Self::BINDING
+    }
+}
+
+/// Namespace marker shared by Snapshots for the default Provider Binding.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct DefaultNamespace;
+
+impl SnapshotNamespace for DefaultNamespace {
+    const BINDING: &'static str = DEFAULT_PROVIDER_BINDING;
+}
 
 /// Type-faithful scalar kind mirrored from a format-2 Schema Snapshot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -127,7 +161,84 @@ impl DerivedResourceMeta {
 }
 
 /// Trait implemented by derivation macros for every Snapshot-derived Resource.
+///
+/// The associated [`DerivedResource::Namespace`] type makes the Snapshot's
+/// Provider Binding part of the Resource's type. A generic binding bounded on
+/// one namespace therefore rejects a Resource derived from another namespace:
+///
+/// ```compile_fail
+/// use gpui_admin_core::derived::{
+///     DefaultNamespace, DerivedFieldKind, DerivedFieldMeta, DerivedResource,
+///     DerivedResourceMeta, SnapshotNamespace,
+/// };
+/// use gpui_admin_core::provider::{FieldIdent, Resource};
+///
+/// #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// enum BillingField {
+///     Id,
+/// }
+///
+/// impl FieldIdent for BillingField {
+///     const COUNT: usize = 1;
+///
+///     fn index(self) -> usize {
+///         self as usize
+///     }
+///
+///     fn name(self) -> &'static str {
+///         "id"
+///     }
+/// }
+///
+/// struct BillingAccount;
+///
+/// impl Resource for BillingAccount {
+///     const KEY: &'static str = "billing_accounts";
+///     type Record = ();
+///     type Id = u64;
+///     type Field = BillingField;
+///     type CreatePayload = ();
+/// }
+///
+/// struct BillingNamespace;
+///
+/// impl SnapshotNamespace for BillingNamespace {
+///     const BINDING: &'static str = "billing";
+/// }
+///
+/// const BILLING_FIELDS: &[DerivedFieldMeta] = &[DerivedFieldMeta {
+///     name: "id",
+///     variant: "Id",
+///     index: 0,
+///     nullable: false,
+///     server_owned: true,
+///     unique: true,
+///     kind: DerivedFieldKind::I64,
+/// }];
+///
+/// impl DerivedResource for BillingAccount {
+///     type Namespace = BillingNamespace;
+///
+///     const DERIVED: DerivedResourceMeta = DerivedResourceMeta {
+///         key: "billing_accounts",
+///         binding: "billing",
+///         snapshot_format: 2,
+///         fields: BILLING_FIELDS,
+///         relations: &[],
+///         fieldset_width: 1,
+///     };
+/// }
+///
+/// fn bind_default<R: DerivedResource<Namespace = DefaultNamespace>>() {}
+///
+/// fn main() {
+///     bind_default::<BillingAccount>();
+/// }
+/// ```
 pub trait DerivedResource: Resource + Sized {
+    /// Snapshot namespace this Resource may be bound in.
+    type Namespace: SnapshotNamespace;
+
     /// Static Snapshot-derived metadata for this Resource.
     const DERIVED: DerivedResourceMeta;
 
@@ -198,6 +309,32 @@ mod tests {
         relations: SAMPLE_RELATIONS,
         fieldset_width: SAMPLE_FIELDS.len(),
     };
+
+    #[test]
+    fn default_namespace_reports_the_default_provider_binding() {
+        assert_eq!(DefaultNamespace::BINDING, DEFAULT_PROVIDER_BINDING);
+        assert_eq!(DefaultNamespace::binding_key(), "default");
+    }
+
+    #[test]
+    fn distinct_namespace_marker_types_are_distinct() {
+        struct BillingNamespace;
+        impl SnapshotNamespace for BillingNamespace {
+            const BINDING: &'static str = "billing";
+        }
+
+        struct BackofficeNamespace;
+        impl SnapshotNamespace for BackofficeNamespace {
+            const BINDING: &'static str = "backoffice";
+        }
+
+        assert_ne!(
+            std::any::TypeId::of::<BillingNamespace>(),
+            std::any::TypeId::of::<BackofficeNamespace>()
+        );
+        assert_eq!(BillingNamespace::binding_key(), "billing");
+        assert_eq!(BackofficeNamespace::binding_key(), "backoffice");
+    }
 
     #[test]
     fn create_field_count_excludes_server_owned_fields() {

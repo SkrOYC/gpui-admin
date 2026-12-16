@@ -22,8 +22,12 @@ pub fn check_drift(attr: TokenStream, item: TokenStream) -> TokenStream {
 }
 
 /// Derives `FieldIdent`, `Resource`, `Create<Record>`, `FieldSet` width
-/// assertions, and `DerivedResource` registration glue for every resource
-/// submodule inside a format-2 committed Schema Snapshot module.
+/// assertions, a Snapshot namespace marker, and `DerivedResource` registration
+/// glue for every resource submodule inside a format-2 committed Schema
+/// Snapshot module.
+///
+/// The emitted `Namespace` item lives beside those submodules, so every
+/// Resource in the Snapshot shares one namespace type.
 #[proc_macro_attribute]
 pub fn snapshot(attr: TokenStream, item: TokenStream) -> TokenStream {
     let args = parse_macro_input!(attr as snapshot::SnapshotArgs);
@@ -34,8 +38,13 @@ pub fn snapshot(attr: TokenStream, item: TokenStream) -> TokenStream {
 }
 
 /// Derives `FieldIdent`, `Resource`, `Create<Record>`, `FieldSet` width
-/// assertions, and `DerivedResource` registration glue for a single inline
-/// Snapshot resource module.
+/// assertions, a Snapshot namespace marker, and `DerivedResource` registration
+/// glue for a single inline Snapshot resource module.
+///
+/// For several separately expanded Resource modules belonging to the same
+/// non-default Snapshot, pass the same `namespace = path/to/Namespace` item to
+/// each expansion. An outer [`snapshot`] expansion already shares its emitted
+/// marker automatically.
 #[proc_macro_attribute]
 pub fn resource_snapshot(attr: TokenStream, item: TokenStream) -> TokenStream {
     let args = parse_macro_input!(attr as snapshot::ResourceSnapshotArgs);

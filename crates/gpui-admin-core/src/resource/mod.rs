@@ -22,7 +22,7 @@ mod tests;
 pub use crate::present::DisplayZone;
 pub use builder::{
     DEFAULT_PROVIDER_BINDING, FieldBuilder, FieldDecl, FieldValidator, ResourceBuilder,
-    ResourceDecl, ResourceLabel, resource,
+    ResourceDecl, ResourceLabel, UndoWindowPolicy, resource,
 };
 pub use registration::{
     ErasedResourceDecl, RegisteredResourceSummary, RegistrationError, RegistrationReport,

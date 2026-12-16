@@ -1,9 +1,9 @@
 //! Token-only derivation engine over committed format-2 Schema Snapshots (B4, ADR-001).
 //!
 //! This module never reads the filesystem. Every derived `FieldIdent`,
-//! `Resource`, `Create<Record>`, `FieldSet` width assertion, and
-//! `DerivedResource` registration glue is synthesized purely from the token
-//! stream of the committed Snapshot module.
+//! `Resource`, `Create<Record>`, Snapshot namespace marker, `FieldSet` width
+//! assertion, and `DerivedResource` registration glue is synthesized purely
+//! from the token stream of the committed Snapshot module.
 
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote};
@@ -26,6 +26,7 @@ pub(crate) struct ResourceSnapshotArgs {
     pub(crate) key: Option<String>,
     pub(crate) resource: Option<Ident>,
     pub(crate) binding: Option<String>,
+    pub(crate) namespace: Option<Path>,
     pub(crate) core_path: Option<Path>,
 }
 
@@ -53,6 +54,10 @@ impl Parse for ResourceSnapshotArgs {
                     let lit: LitStr = input.parse()?;
                     args.binding = Some(lit.value());
                 }
+                "namespace" => {
+                    let path: Path = input.parse()?;
+                    args.namespace = Some(path);
+                }
                 "core" => {
                     let path: Path = input.parse()?;
                     args.core_path = Some(path);
@@ -61,7 +66,7 @@ impl Parse for ResourceSnapshotArgs {
                     return Err(syn::Error::new(
                         ident.span(),
                         format!(
-                            "unknown `resource_snapshot` argument `{other}`; expected one of: format, key, resource, binding, core"
+                            "unknown `resource_snapshot` argument `{other}`; expected one of: format, key, resource, binding, namespace, core"
                         ),
                     ));
                 }
@@ -130,6 +135,25 @@ struct ParsedRelationMeta {
     self_ref: bool,
 }
 
+fn namespace_marker_items(binding: &str, core_path: &Path) -> TokenStream {
+    if binding == "default" {
+        quote! {
+            /// Snapshot namespace marker for the default Provider Binding.
+            pub type Namespace = #core_path::derived::DefaultNamespace;
+        }
+    } else {
+        quote! {
+            /// Snapshot namespace marker for this Snapshot's Provider Binding.
+            #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+            pub struct Namespace;
+
+            impl #core_path::derived::SnapshotNamespace for Namespace {
+                const BINDING: &'static str = #binding;
+            }
+        }
+    }
+}
+
 /// Expands `#[snapshot]` over a top-level Snapshot module containing
 /// `SNAPSHOT_FORMAT` and one or more inline Resource submodules.
 pub(crate) fn expand_snapshot(args: SnapshotArgs, mut module: ItemMod) -> syn::Result<TokenStream> {
@@ -147,14 +171,27 @@ pub(crate) fn expand_snapshot(args: SnapshotArgs, mut module: ItemMod) -> syn::R
     let core_path = args
         .core_path
         .unwrap_or_else(|| syn::parse_quote!(::gpui_admin_core));
+    let namespace_type = quote!(super::Namespace);
+    let no_local_namespace_items = TokenStream::new();
 
     for item in items.iter_mut() {
         if let Item::Mod(submod) = item
             && submod.content.is_some()
         {
-            expand_resource_mod_in_place(submod, None, None, &binding, &core_path)?;
+            expand_resource_mod_in_place(
+                submod,
+                None,
+                None,
+                &binding,
+                &core_path,
+                &namespace_type,
+                &no_local_namespace_items,
+            )?;
         }
     }
+
+    let namespace_marker: syn::File = syn::parse2(namespace_marker_items(&binding, &core_path))?;
+    items.extend(namespace_marker.items);
 
     Ok(quote!(#module))
 }
@@ -182,6 +219,14 @@ pub(crate) fn expand_resource_snapshot(
     let core_path = args
         .core_path
         .unwrap_or_else(|| syn::parse_quote!(::gpui_admin_core));
+    let (namespace_type, namespace_items) = if let Some(namespace) = args.namespace.as_ref() {
+        (quote!(#namespace), TokenStream::new())
+    } else {
+        (
+            quote!(Namespace),
+            namespace_marker_items(&binding, &core_path),
+        )
+    };
 
     expand_resource_mod_in_place(
         &mut module,
@@ -189,6 +234,8 @@ pub(crate) fn expand_resource_snapshot(
         args.resource.as_ref(),
         &binding,
         &core_path,
+        &namespace_type,
+        &namespace_items,
     )?;
 
     Ok(quote!(#module))
@@ -342,6 +389,7 @@ fn build_create_struct(
     record_struct: &ItemStruct,
     parsed_fields: &[ParsedFieldMeta],
     create_ident: &Ident,
+    core_path: &Path,
 ) -> syn::Result<TokenStream> {
     let Fields::Named(named) = &record_struct.fields else {
         return Err(syn::Error::new(
@@ -382,9 +430,9 @@ fn build_create_struct(
     }
 
     let create_derives = if create_can_derive_eq {
-        quote!(#[derive(Clone, Debug, PartialEq, Eq, ::serde::Serialize, ::serde::Deserialize)])
+        quote!(#[derive(Clone, Debug, PartialEq, Eq, #core_path::derived::serde::Serialize, #core_path::derived::serde::Deserialize)])
     } else {
-        quote!(#[derive(Clone, Debug, PartialEq, ::serde::Serialize, ::serde::Deserialize)])
+        quote!(#[derive(Clone, Debug, PartialEq, #core_path::derived::serde::Serialize, #core_path::derived::serde::Deserialize)])
     };
 
     Ok(quote! {
@@ -396,12 +444,77 @@ fn build_create_struct(
     })
 }
 
+fn marker_item_tokens(resource_ident: &Ident, emit: bool) -> TokenStream {
+    if !emit {
+        return TokenStream::new();
+    }
+    quote! {
+        /// Derived Resource marker type.
+        pub struct #resource_ident;
+    }
+}
+
+fn all_impl_tokens(
+    field_enum_ident: &Ident,
+    field_count: usize,
+    variant_idents: &[&Ident],
+    emit: bool,
+) -> TokenStream {
+    if !emit {
+        return TokenStream::new();
+    }
+    quote! {
+        impl #field_enum_ident {
+            /// Every field in Snapshot canonical order.
+            pub const ALL: [Self; #field_count] = [#(Self::#variant_idents),*];
+        }
+    }
+}
+
+fn field_name_match_arms(parsed_fields: &[ParsedFieldMeta]) -> Vec<TokenStream> {
+    parsed_fields
+        .iter()
+        .map(|f| {
+            let variant = &f.variant;
+            let name = &f.name;
+            quote!(Self::#variant => #name)
+        })
+        .collect()
+}
+
+fn namespace_binding_assertion(
+    binding: &str,
+    namespace_type: &TokenStream,
+    core_path: &Path,
+) -> TokenStream {
+    quote! {
+        const _: () = {
+            let expected = #binding.as_bytes();
+            let actual = <#namespace_type as #core_path::derived::SnapshotNamespace>::BINDING.as_bytes();
+            assert!(
+                expected.len() == actual.len(),
+                "Snapshot namespace binding does not match the derivation binding"
+            );
+            let mut index = 0;
+            while index < expected.len() {
+                assert!(
+                    expected[index] == actual[index],
+                    "Snapshot namespace binding does not match the derivation binding"
+                );
+                index += 1;
+            }
+        };
+    }
+}
+
 fn expand_resource_mod_in_place(
     module: &mut ItemMod,
     key_override: Option<&str>,
     resource_override: Option<&Ident>,
     binding: &str,
     core_path: &Path,
+    namespace_type: &TokenStream,
+    namespace_items: &TokenStream,
 ) -> syn::Result<()> {
     let mod_span = module.ident.span();
     let mod_name = module.ident.to_string();
@@ -436,41 +549,32 @@ fn expand_resource_mod_in_place(
         ));
     };
     let id_type = resolve_id_type(&named.named, &parts.parsed_fields, record_ident.span())?;
-    let create_struct_tokens =
-        build_create_struct(&parts.record_struct, &parts.parsed_fields, &create_ident)?;
+    let create_struct_tokens = build_create_struct(
+        &parts.record_struct,
+        &parts.parsed_fields,
+        &create_ident,
+        core_path,
+    )?;
 
     let field_count = parts.parsed_fields.len();
     let variant_idents: Vec<&Ident> = parts.parsed_fields.iter().map(|f| &f.variant).collect();
-    let name_arms: Vec<TokenStream> = parts
-        .parsed_fields
-        .iter()
-        .map(|f| {
-            let v = &f.variant;
-            let n = &f.name;
-            quote!(Self::#v => #n)
-        })
-        .collect();
+    let name_arms = field_name_match_arms(&parts.parsed_fields);
 
     let derived_field_rows = build_derived_field_rows(&parts.parsed_fields, core_path);
     let derived_relation_rows =
         build_derived_relation_rows(&parts.parsed_fields, &parts.parsed_relations, core_path);
 
-    let marker_item = emit_marker_struct.then(|| {
-        quote! {
-            /// Derived Resource marker type.
-            pub struct #resource_ident;
-        }
-    });
-    let all_impl = (!parts.has_all_impl).then(|| {
-        quote! {
-            impl #field_enum_ident {
-                /// Every field in Snapshot canonical order.
-                pub const ALL: [Self; #field_count] = [#(Self::#variant_idents),*];
-            }
-        }
-    });
+    let marker_item = marker_item_tokens(&resource_ident, emit_marker_struct);
+    let all_impl = all_impl_tokens(
+        field_enum_ident,
+        field_count,
+        &variant_idents,
+        !parts.has_all_impl,
+    );
+    let namespace_binding_check = namespace_binding_assertion(binding, namespace_type, core_path);
 
     let generated: syn::File = syn::parse2(quote! {
+        #namespace_items
         #marker_item
         #create_struct_tokens
         #all_impl
@@ -479,6 +583,8 @@ fn expand_resource_mod_in_place(
             #field_count <= #core_path::derived::MAX_FIELDSET_WIDTH,
             "derived Resource exceeds FieldSet u128 capacity of 128 fields"
         );
+
+        #namespace_binding_check
 
         impl #core_path::provider::FieldIdent for #field_enum_ident {
             const COUNT: usize = #field_count;
@@ -514,6 +620,8 @@ fn expand_resource_mod_in_place(
             };
 
         impl #core_path::derived::DerivedResource for #resource_ident {
+            type Namespace = #namespace_type;
+
             const DERIVED: #core_path::derived::DerivedResourceMeta = DERIVED_META;
         }
     })?;
@@ -844,6 +952,153 @@ mod tests {
         assert!(code.contains("impl :: gpui_admin_core :: provider :: FieldIdent for UserField"));
         assert!(code.contains("impl :: gpui_admin_core :: provider :: Resource for Users"));
         assert!(code.contains("impl :: gpui_admin_core :: derived :: DerivedResource for Users"));
+        assert!(
+            code.contains(":: gpui_admin_core :: derived :: serde :: Serialize"),
+            "generated Create payload derives must use the hidden core serde re-export"
+        );
+        assert!(
+            code.contains("pub type Namespace = :: gpui_admin_core :: derived :: DefaultNamespace")
+        );
+        assert!(code.contains("type Namespace = Namespace"));
+    }
+
+    #[test]
+    fn non_default_resource_snapshot_emits_binding_namespace_marker() {
+        let args: ResourceSnapshotArgs = syn::parse_quote!(
+            format = 2,
+            key = "accounts",
+            resource = Accounts,
+            binding = "billing"
+        );
+        let module: ItemMod = syn::parse_quote! {
+            pub mod account {
+                pub struct Account {
+                    pub id: i64,
+                }
+                pub enum AccountField { Id }
+                pub const FIELDS: &[FieldMeta] = &[
+                    FieldMeta { field: AccountField::Id, name: "id", nullable: false, server_owned: true, unique: true, kind: FieldKind::I64 },
+                ];
+            }
+        };
+
+        let expanded = expand_resource_snapshot(args, module).expect("expand billing snapshot");
+        let compact: String = expanded
+            .to_string()
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+
+        assert_eq!(compact.matches("pubstructNamespace").count(), 1);
+        assert!(compact.contains("impl::gpui_admin_core::derived::SnapshotNamespaceforNamespace"));
+        assert!(compact.contains("constBINDING:&'staticstr=\"billing\";"));
+        assert!(compact.contains("typeNamespace=Namespace;"));
+    }
+
+    #[test]
+    fn resource_snapshot_can_use_an_explicit_shared_namespace_path() {
+        let args: ResourceSnapshotArgs = syn::parse_quote!(
+            format = 2,
+            key = "accounts",
+            resource = Accounts,
+            binding = "billing",
+            namespace = crate::schema::Namespace
+        );
+        let module: ItemMod = syn::parse_quote! {
+            pub mod account {
+                pub struct Account {
+                    pub id: i64,
+                }
+                pub enum AccountField { Id }
+                pub const FIELDS: &[FieldMeta] = &[
+                    FieldMeta { field: AccountField::Id, name: "id", nullable: false, server_owned: true, unique: true, kind: FieldKind::I64 },
+                ];
+            }
+        };
+
+        let expanded = expand_resource_snapshot(args, module).expect("expand explicit namespace");
+        let compact: String = expanded
+            .to_string()
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+
+        assert!(!compact.contains("pubstructNamespace"));
+        assert!(compact.contains("typeNamespace=crate::schema::Namespace;"));
+    }
+
+    #[test]
+    fn snapshot_emits_one_shared_namespace_for_every_resource_module() {
+        let args: SnapshotArgs = syn::parse_quote!(binding = "billing");
+        let module: ItemMod = syn::parse_quote! {
+            pub mod schema {
+                pub const SNAPSHOT_FORMAT: u32 = 2;
+
+                pub mod user {
+                    pub struct User {
+                        pub id: i64,
+                    }
+                    pub enum UserField { Id }
+                    pub const FIELDS: &[FieldMeta] = &[
+                        FieldMeta { field: UserField::Id, name: "id", nullable: false, server_owned: true, unique: true, kind: FieldKind::I64 },
+                    ];
+                }
+
+                pub mod organization {
+                    pub struct Organization {
+                        pub id: i64,
+                    }
+                    pub enum OrganizationField { Id }
+                    pub const FIELDS: &[FieldMeta] = &[
+                        FieldMeta { field: OrganizationField::Id, name: "id", nullable: false, server_owned: true, unique: true, kind: FieldKind::I64 },
+                    ];
+                }
+            }
+        };
+
+        let expanded = expand_snapshot(args, module).expect("expand snapshot");
+        let compact: String = expanded
+            .to_string()
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+
+        assert_eq!(compact.matches("pubstructNamespace").count(), 1);
+        assert_eq!(
+            compact.matches("typeNamespace=super::Namespace;").count(),
+            2
+        );
+        assert!(compact.contains("constBINDING:&'staticstr=\"billing\";"));
+    }
+
+    #[test]
+    fn snapshot_without_binding_uses_default_namespace() {
+        let module: ItemMod = syn::parse_quote! {
+            pub mod schema {
+                pub const SNAPSHOT_FORMAT: u32 = 2;
+
+                pub mod user {
+                    pub struct User {
+                        pub id: i64,
+                    }
+                    pub enum UserField { Id }
+                    pub const FIELDS: &[FieldMeta] = &[
+                        FieldMeta { field: UserField::Id, name: "id", nullable: false, server_owned: true, unique: true, kind: FieldKind::I64 },
+                    ];
+                }
+            }
+        };
+
+        let expanded = expand_snapshot(SnapshotArgs::default(), module).expect("expand default");
+        let compact: String = expanded
+            .to_string()
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+
+        assert!(compact.contains("pubtypeNamespace=::gpui_admin_core::derived::DefaultNamespace;"));
+        assert!(compact.contains("typeNamespace=super::Namespace;"));
+        assert!(!compact.contains("pubstructNamespace"));
     }
 
     #[test]

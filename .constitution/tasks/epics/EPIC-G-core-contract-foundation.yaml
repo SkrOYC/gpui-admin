@@ -195,7 +195,7 @@ tickets:
         - Every existing macro UI fixture keeps its expected outcome.
     flows: [flow-adopter-onboarding, flow-provider-contract-and-capabilities]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-G006
     title: Facade re-export skeleton
     type: Chore
@@ -216,4 +216,4 @@ tickets:
         A facade doctest names gpui_admin::uuid::Uuid, gpui_admin::time::OffsetDateTime, gpui_admin::rust_decimal::Decimal, gpui_admin::serde::Serialize, and Secret through the facade alone, and the hidden glue module resolves the paths the derivation macros emit.
     flows: [flow-adopter-onboarding]
     certainty: assumed
-    status: planned
+    status: done

@@ -329,6 +329,7 @@ pub struct ErasedResourceDecl {
     local_errors: Vec<RegistrationError>,
     relations: Vec<ErasedRelation>,
     display_zones: Vec<DisplayZone>,
+    draft_excluded_fields: Vec<ErasedField>,
 }
 
 impl ErasedResourceDecl {
@@ -355,6 +356,24 @@ impl ErasedResourceDecl {
     #[must_use]
     pub fn display_zones(&self) -> &[DisplayZone] {
         &self.display_zones
+    }
+
+    /// Configured Fields that must never reach a Draft, in declaration order.
+    ///
+    /// This includes explicit `.no_draft()` declarations and Password-widget
+    /// Fields. Draft persistence uses these type-erased identities after a
+    /// heterogeneous registration set has discarded the concrete Resource type.
+    #[must_use]
+    pub fn draft_excluded_fields(&self) -> &[ErasedField] {
+        &self.draft_excluded_fields
+    }
+
+    /// Returns `true` when the typed `field` must never reach a Draft.
+    #[must_use]
+    pub fn excludes_field_from_drafts<F: FieldIdent>(&self, field: F) -> bool {
+        self.draft_excluded_fields
+            .iter()
+            .any(|excluded| excluded.matches(field))
     }
 }
 
@@ -406,6 +425,13 @@ impl<R: Resource> From<&ResourceDecl<R>> for ErasedResourceDecl {
             display_zones.extend(edit.display_zones());
         }
 
+        let draft_excluded_fields = decl
+            .fields()
+            .iter()
+            .filter(|field| field.is_excluded_from_drafts())
+            .map(|field| ErasedField::from_typed::<R>(field.field()))
+            .collect();
+
         Self {
             key: decl.key(),
             type_id: TypeId::of::<R>(),
@@ -413,6 +439,7 @@ impl<R: Resource> From<&ResourceDecl<R>> for ErasedResourceDecl {
             local_errors,
             relations,
             display_zones: display_zones.into_iter().collect(),
+            draft_excluded_fields,
         }
     }
 }

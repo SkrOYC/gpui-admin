@@ -2251,6 +2251,11 @@ dependencies = [
  "gpui-admin-core",
  "gpui-admin-macros",
  "gpui-admin-ui",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "time",
+ "uuid",
 ]
 
 [[package]]
