@@ -16,6 +16,42 @@ use super::view::{FormBuilder, FormDecl, ListBuilder, ListDecl, Projection};
 /// omitted (CAP-607).
 pub const DEFAULT_PROVIDER_BINDING: &str = "default";
 
+/// Resource-level Undo Window selection.
+///
+/// The composition API resolves the effective duration as the Resource's own
+/// [`Self::Explicit`] override, otherwise the application default, otherwise
+/// core's framework default. [`Self::Inherit`] is the explicit declaration
+/// that the Resource takes the application default; [`Self::Unset`] means the
+/// declaration says nothing about the Undo Window at all.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum UndoWindowPolicy {
+    /// No Undo Window declaration was made on the Resource.
+    #[default]
+    Unset,
+    /// The Resource explicitly inherits the application default Undo Window.
+    Inherit,
+    /// The Resource overrides the Undo Window with an explicit duration.
+    Explicit(Duration),
+}
+
+impl UndoWindowPolicy {
+    /// Returns the explicit Resource-level duration, when one was declared.
+    #[must_use]
+    pub const fn explicit_duration(self) -> Option<Duration> {
+        match self {
+            Self::Explicit(duration) => Some(duration),
+            Self::Unset | Self::Inherit => None,
+        }
+    }
+
+    /// Returns `true` when the Resource explicitly inherits the application
+    /// default Undo Window.
+    #[must_use]
+    pub const fn inherits_application_default(self) -> bool {
+        matches!(self, Self::Inherit)
+    }
+}
+
 /// Layer-2 domain validator over a parsed [`FieldValue`].
 pub type FieldValidator = fn(&FieldValue) -> Result<(), String>;
 
@@ -38,7 +74,7 @@ pub fn resource<R: Resource>() -> ResourceBuilder<R> {
 pub struct ResourceBuilder<R: Resource> {
     label: Option<ResourceLabel>,
     provider: Option<&'static str>,
-    undo_window: Option<Duration>,
+    undo_window: UndoWindowPolicy,
     fields: Vec<FieldDecl<R>>,
     relations: Vec<RelationDecl<R>>,
     list: Option<ListDecl<R>>,
@@ -53,7 +89,7 @@ impl<R: Resource> ResourceBuilder<R> {
         Self {
             label: None,
             provider: None,
-            undo_window: None,
+            undo_window: UndoWindowPolicy::Unset,
             fields: Vec::new(),
             relations: Vec::new(),
             list: None,
@@ -80,11 +116,24 @@ impl<R: Resource> ResourceBuilder<R> {
     }
 
     /// Undo Window duration override for this Resource's mutations (CAP-303).
-    /// Omitted = framework default; the Scaffolder materializes the default
-    /// explicitly so it is visible and owned (infer-then-own).
+    ///
+    /// Calling this after [`Self::inherit_undo_window`] replaces the explicit
+    /// inheritance declaration with this Resource-level duration.
     #[must_use]
     pub fn undo_window(mut self, duration: Duration) -> Self {
-        self.undo_window = Some(duration);
+        self.undo_window = UndoWindowPolicy::Explicit(duration);
+        self
+    }
+
+    /// Explicitly declares that this Resource inherits the application default
+    /// Undo Window instead of carrying a Resource-level duration (X4, ADR-016).
+    ///
+    /// Calling this after [`Self::undo_window`] replaces the explicit duration.
+    /// The Scaffolder materializes this inheritance so the application-level
+    /// default remains visible and owned in generated declarations.
+    #[must_use]
+    pub fn inherit_undo_window(mut self) -> Self {
+        self.undo_window = UndoWindowPolicy::Inherit;
         self
     }
 
@@ -206,6 +255,9 @@ impl<R: Resource> ResourceBuilder<R> {
 }
 
 /// Per-Field configuration builder passed to [`ResourceBuilder::field`].
+// The boolean fields are orthogonal declaration flags rather than states of
+// one machine; keeping them separate preserves the plain-value builder surface.
+#[allow(clippy::struct_excessive_bools)]
 pub struct FieldBuilder<R: Resource> {
     field: R::Field,
     label: Option<&'static str>,
@@ -213,6 +265,7 @@ pub struct FieldBuilder<R: Resource> {
     required: Option<bool>,
     filterable: bool,
     sortable: bool,
+    no_draft: bool,
     rules: Vec<FieldRule>,
     validators: Vec<FieldValidator>,
     quick_edit: bool,
@@ -229,6 +282,7 @@ impl<R: Resource> FieldBuilder<R> {
             required: None,
             filterable: false,
             sortable: false,
+            no_draft: false,
             rules: Vec::new(),
             validators: Vec::new(),
             quick_edit: false,
@@ -271,6 +325,17 @@ impl<R: Resource> FieldBuilder<R> {
     #[must_use]
     pub fn sortable(mut self) -> Self {
         self.sortable = true;
+        self
+    }
+
+    /// Excludes this Field from Drafts (ADR-015).
+    ///
+    /// Use this for credential-like or otherwise non-persistable input even
+    /// when its widget is not [`Widget::Password`]. Password-widget Fields are
+    /// excluded automatically without requiring this declaration.
+    #[must_use]
+    pub fn no_draft(mut self) -> Self {
+        self.no_draft = true;
         self
     }
 
@@ -318,6 +383,7 @@ impl<R: Resource> FieldBuilder<R> {
             required: self.required,
             filterable: self.filterable,
             sortable: self.sortable,
+            no_draft: self.no_draft,
             rules: self.rules,
             validators: self.validators,
             quick_edit: self.quick_edit,
@@ -327,6 +393,9 @@ impl<R: Resource> FieldBuilder<R> {
 }
 
 /// Built per-Field declaration inside a [`ResourceDecl<R>`].
+// These booleans are orthogonal declaration flags rather than states of one
+// machine; keeping them separate preserves the plain-value builder surface.
+#[allow(clippy::struct_excessive_bools)]
 pub struct FieldDecl<R: Resource> {
     field: R::Field,
     label: Option<&'static str>,
@@ -334,6 +403,7 @@ pub struct FieldDecl<R: Resource> {
     required: Option<bool>,
     filterable: bool,
     sortable: bool,
+    no_draft: bool,
     rules: Vec<FieldRule>,
     validators: Vec<FieldValidator>,
     quick_edit: bool,
@@ -375,6 +445,31 @@ impl<R: Resource> FieldDecl<R> {
     #[must_use]
     pub fn is_sortable(&self) -> bool {
         self.sortable
+    }
+
+    /// Whether the Field was explicitly declared [`FieldBuilder::no_draft`].
+    ///
+    /// This reports only the explicit opt-out. Use
+    /// [`Self::is_excluded_from_drafts`] for the complete Draft exclusion
+    /// decision, which also includes Password-widget Fields.
+    #[must_use]
+    pub fn is_no_draft(&self) -> bool {
+        self.no_draft
+    }
+
+    /// Whether the Field must never reach a Draft.
+    ///
+    /// This is true for Fields declared [`FieldBuilder::no_draft`] and for
+    /// Fields using [`Widget::Password`] (ADR-015).
+    #[must_use]
+    pub fn is_excluded_from_drafts(&self) -> bool {
+        self.no_draft || matches!(self.widget, Some(Widget::Password))
+    }
+
+    /// Whether the Field is eligible for Draft persistence.
+    #[must_use]
+    pub fn is_draftable(&self) -> bool {
+        !self.is_excluded_from_drafts()
     }
 
     /// Declarative validation rules in declaration order.
@@ -426,6 +521,7 @@ impl<R: Resource> Clone for FieldDecl<R> {
             required: self.required,
             filterable: self.filterable,
             sortable: self.sortable,
+            no_draft: self.no_draft,
             rules: self.rules.clone(),
             validators: self.validators.clone(),
             quick_edit: self.quick_edit,
@@ -443,6 +539,7 @@ impl<R: Resource> fmt::Debug for FieldDecl<R> {
             .field("required", &self.required)
             .field("filterable", &self.filterable)
             .field("sortable", &self.sortable)
+            .field("no_draft", &self.no_draft)
             .field("rules", &self.rules)
             .field("validator_count", &self.validators.len())
             .field("quick_edit", &self.quick_edit)
@@ -459,7 +556,7 @@ impl<R: Resource> fmt::Debug for FieldDecl<R> {
 pub struct ResourceDecl<R: Resource> {
     label: Option<ResourceLabel>,
     provider: Option<&'static str>,
-    undo_window: Option<Duration>,
+    undo_window: UndoWindowPolicy,
     fields: Vec<FieldDecl<R>>,
     relations: Vec<RelationDecl<R>>,
     list: Option<ListDecl<R>>,
@@ -495,10 +592,27 @@ impl<R: Resource> ResourceDecl<R> {
         self.provider.unwrap_or(DEFAULT_PROVIDER_BINDING)
     }
 
-    /// Undo Window duration override, if declared.
+    /// Undo Window duration override, if explicitly declared.
+    ///
+    /// This returns `None` both when the declaration is silent and when it
+    /// explicitly inherits the application default. Inspect
+    /// [`Self::undo_window_policy`] to distinguish those two states.
     #[must_use]
     pub fn undo_window(&self) -> Option<Duration> {
+        self.undo_window.explicit_duration()
+    }
+
+    /// Full Undo Window declaration state.
+    #[must_use]
+    pub fn undo_window_policy(&self) -> UndoWindowPolicy {
         self.undo_window
+    }
+
+    /// Whether this Resource explicitly inherits the application default Undo
+    /// Window through [`ResourceBuilder::inherit_undo_window`].
+    #[must_use]
+    pub fn inherits_undo_window(&self) -> bool {
+        self.undo_window.inherits_application_default()
     }
 
     /// Configured Field declarations in declaration order.
@@ -535,6 +649,20 @@ impl<R: Resource> ResourceDecl<R> {
         self.fields
             .iter()
             .filter(|f| f.is_sortable())
+            .map(FieldDecl::field)
+            .collect()
+    }
+
+    /// Bitset of every configured Field that must never reach a Draft.
+    ///
+    /// This includes explicit `.no_draft()` declarations and Password-widget
+    /// Fields. Fields without a `.field(...)` configuration entry have no
+    /// opt-out and remain draftable.
+    #[must_use]
+    pub fn draft_excluded_fields(&self) -> FieldSet<R::Field> {
+        self.fields
+            .iter()
+            .filter(|f| f.is_excluded_from_drafts())
             .map(FieldDecl::field)
             .collect()
     }

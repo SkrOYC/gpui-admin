@@ -2,9 +2,10 @@
 //! registration assertions (ADR-002, CAP-310, CAP-402, CAP-404, CAP-405).
 
 use std::any::TypeId;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt;
 
+use crate::present::DisplayZone;
 use crate::provider::{FieldIdent, Resource};
 
 use super::builder::ResourceDecl;
@@ -327,6 +328,8 @@ pub struct ErasedResourceDecl {
     provider: &'static str,
     local_errors: Vec<RegistrationError>,
     relations: Vec<ErasedRelation>,
+    display_zones: Vec<DisplayZone>,
+    draft_excluded_fields: Vec<ErasedField>,
 }
 
 impl ErasedResourceDecl {
@@ -346,6 +349,31 @@ impl ErasedResourceDecl {
     #[must_use]
     pub const fn provider(&self) -> &'static str {
         self.provider
+    }
+
+    /// Distinct display zones declared by every List, Show, and form
+    /// projection in this Resource, sorted for deterministic boot validation.
+    #[must_use]
+    pub fn display_zones(&self) -> &[DisplayZone] {
+        &self.display_zones
+    }
+
+    /// Configured Fields that must never reach a Draft, in declaration order.
+    ///
+    /// This includes explicit `.no_draft()` declarations and Password-widget
+    /// Fields. Draft persistence uses these type-erased identities after a
+    /// heterogeneous registration set has discarded the concrete Resource type.
+    #[must_use]
+    pub fn draft_excluded_fields(&self) -> &[ErasedField] {
+        &self.draft_excluded_fields
+    }
+
+    /// Returns `true` when the typed `field` must never reach a Draft.
+    #[must_use]
+    pub fn excludes_field_from_drafts<F: FieldIdent>(&self, field: F) -> bool {
+        self.draft_excluded_fields
+            .iter()
+            .any(|excluded| excluded.matches(field))
     }
 }
 
@@ -381,12 +409,37 @@ impl<R: Resource> From<&ResourceDecl<R>> for ErasedResourceDecl {
             })
             .collect();
 
+        let mut display_zones = BTreeSet::new();
+        if let Some(list) = decl.list()
+            && let Some(projection) = list.projection()
+        {
+            display_zones.insert(projection.zone());
+        }
+        if let Some(show) = decl.show() {
+            display_zones.insert(show.zone());
+        }
+        if let Some(create) = decl.create() {
+            display_zones.extend(create.display_zones());
+        }
+        if let Some(edit) = decl.edit() {
+            display_zones.extend(edit.display_zones());
+        }
+
+        let draft_excluded_fields = decl
+            .fields()
+            .iter()
+            .filter(|field| field.is_excluded_from_drafts())
+            .map(|field| ErasedField::from_typed::<R>(field.field()))
+            .collect();
+
         Self {
             key: decl.key(),
             type_id: TypeId::of::<R>(),
             provider: decl.provider_or_default(),
             local_errors,
             relations,
+            display_zones: display_zones.into_iter().collect(),
+            draft_excluded_fields,
         }
     }
 }

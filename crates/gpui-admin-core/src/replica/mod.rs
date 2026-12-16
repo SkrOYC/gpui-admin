@@ -3,11 +3,11 @@
 //!
 //! The pinned query-entry contract lives in [`crate::replica::entry`].
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::sync::Arc;
 
-use crate::provider::{DataError, DataProvider, GetListResult, Resource, Window};
+use crate::provider::{DataError, DataProvider, DriftedRow, GetListResult, Resource, Window};
 
 pub mod entry;
 pub mod feed;
@@ -17,6 +17,7 @@ pub mod overlay;
 pub mod range_set;
 pub mod store;
 
+pub(crate) use entry::PositionedInstallItem;
 pub use entry::{
     DriftError, EntryObserver, FetchTicket, Generation, InstallItem, InstallOutcome, MemoizedView,
     ObserverId, QueryEntry, QueryKey, RecordSlot, RecordStore,
@@ -32,6 +33,64 @@ pub use overlay::{
     ProvisionalStatus,
 };
 pub use range_set::RangeSet;
+
+fn positioned_drift<R: Resource>(row: DriftedRow<R>, position: usize) -> PositionedInstallItem<R> {
+    let error = match row.field {
+        Some(field) => DriftError::on_field(field, row.message),
+        None => DriftError::new(row.message),
+    };
+    PositionedInstallItem::Drift {
+        position,
+        id: row.id,
+        error,
+    }
+}
+
+/// Positions a provider window inside the exact `0..items + drifted` span.
+///
+/// Defensive rule for untrusted positions: unique in-span drift positions are
+/// honored, decoded records fill the remaining positions in provider order,
+/// and out-of-span or duplicate drift rows are moved into the positions still
+/// left over. Consequently every emitted position is unique and inside the
+/// response span; a malformed provider position can never address another
+/// window.
+fn positioned_window_rows<R: Resource>(
+    id_of: fn(&R::Record) -> R::Id,
+    items: Vec<R::Record>,
+    drifted: Vec<DriftedRow<R>>,
+) -> Vec<PositionedInstallItem<R>> {
+    let item_count = items.len();
+    let total_len = item_count.saturating_add(drifted.len());
+    let mut valid_drifted: BTreeMap<usize, DriftedRow<R>> = BTreeMap::new();
+    let mut displaced_drifted = Vec::new();
+    for row in drifted {
+        if row.position < total_len && !valid_drifted.contains_key(&row.position) {
+            valid_drifted.insert(row.position, row);
+        } else {
+            displaced_drifted.push(row);
+        }
+    }
+
+    let mut items = items.into_iter();
+    let mut displaced_drifted = displaced_drifted.into_iter();
+    let mut positioned = Vec::with_capacity(total_len);
+    for position in 0..total_len {
+        if let Some(row) = valid_drifted.remove(&position) {
+            positioned.push(positioned_drift(row, position));
+        } else if let Some(record) = items.next() {
+            let id = id_of(&record);
+            positioned.push(PositionedInstallItem::Record {
+                position,
+                id,
+                record,
+            });
+        } else if let Some(row) = displaced_drifted.next() {
+            positioned.push(positioned_drift(row, position));
+        }
+    }
+    debug_assert_eq!(positioned.len(), total_len);
+    positioned
+}
 
 /// Resource Replica for a single [`Resource`] (ADR-005).
 ///
@@ -210,16 +269,12 @@ impl<R: Resource> Replica<R> {
         let id_of = self.id_of;
         match result {
             Ok(list) => {
-                let items = list
-                    .items
-                    .into_iter()
-                    .map(|record| (id_of(&record), Ok(record)))
-                    .collect();
+                let items = positioned_window_rows(id_of, list.items, list.drifted);
                 let entry = self
                     .entries
                     .entry(ticket.key().clone())
                     .or_insert_with(|| QueryEntry::new(ticket.key().clone()));
-                match entry.install_window_for_generation(
+                match entry.install_positioned_window_for_generation(
                     &mut self.store,
                     ticket.generation(),
                     ticket.window(),
@@ -396,9 +451,9 @@ mod minimal {
 
     use super::*;
     use crate::provider::{
-        BulkResult, Capabilities, DataError, DataProvider, FieldIdent, FilterOp, FilterValue,
-        GetListParams, GetListResult, MutationError, PaginationMode, Query, Resource, SortDir,
-        UpdatePatch, Window,
+        BulkResult, Capabilities, DataError, DataProvider, DriftedRow, FieldIdent, FilterOp,
+        FilterValue, GetListParams, GetListResult, MutationError, PaginationMode, Query, Resource,
+        SortDir, UpdatePatch, Window,
     };
 
     fn block_on<F: Future>(future: F) -> F::Output {
@@ -519,6 +574,7 @@ mod minimal {
                 items,
                 total: Some(total),
                 next: None,
+                drifted: Vec::new(),
             }))
         }
 
@@ -795,5 +851,172 @@ mod minimal {
         assert_eq!(row1.field(), Some("name"));
         assert_eq!(row1.message(), "invalid utf-8");
         assert_eq!(row2.name, "gamma");
+    }
+
+    #[test]
+    fn complete_fetch_interleaves_drifted_rows_at_exact_window_positions() {
+        let mut replica = Replica::<Items>::new(|item| item.id);
+        let key = QueryKey::from_query(&Query::new());
+        let tickets = replica.plan_demand(key.clone(), Window::Range { offset: 5, len: 4 });
+        assert_eq!(tickets.len(), 1);
+        let observer_saw_drift = Arc::new(AtomicBool::new(false));
+        let seen = Arc::clone(&observer_saw_drift);
+        replica.observe_entry(key.clone(), move |store, entry| {
+            if matches!(entry.row(7, store), Some(Err(_))) {
+                seen.store(true, Ordering::SeqCst);
+            }
+        });
+        let result = GetListResult {
+            items: vec![
+                Item {
+                    id: 10,
+                    name: "left".to_owned(),
+                },
+                Item {
+                    id: 13,
+                    name: "right".to_owned(),
+                },
+            ],
+            total: Some(4),
+            next: None,
+            drifted: vec![
+                DriftedRow {
+                    position: 1,
+                    id: Some(11),
+                    field: Some("name"),
+                    message: "identified decode failure".to_owned(),
+                },
+                DriftedRow {
+                    position: 2,
+                    id: None,
+                    field: None,
+                    message: "unidentified decode failure".to_owned(),
+                },
+            ],
+        };
+
+        let installed = replica
+            .complete_fetch(&tickets[0], Ok(result))
+            .expect("install");
+        assert_eq!(installed, 4);
+        assert!(observer_saw_drift.load(Ordering::SeqCst));
+
+        {
+            let entry = replica.entry(&key).expect("entry");
+            assert_eq!(entry.row_id(6), Some(&11));
+            assert_eq!(entry.row_id(7), None);
+            assert_eq!(
+                entry
+                    .row(5, replica.store())
+                    .and_then(Result::ok)
+                    .map(|row| row.id),
+                Some(10)
+            );
+            let identified = entry
+                .row(6, replica.store())
+                .and_then(Result::err)
+                .expect("identified drift");
+            assert_eq!(identified.field(), Some("name"));
+            assert_eq!(identified.message(), "identified decode failure");
+            let positional = entry
+                .row(7, replica.store())
+                .and_then(Result::err)
+                .expect("positional drift");
+            assert_eq!(positional.field(), None);
+            assert_eq!(positional.message(), "unidentified decode failure");
+            assert_eq!(
+                entry
+                    .row(8, replica.store())
+                    .and_then(Result::ok)
+                    .map(|row| row.id),
+                Some(13)
+            );
+        }
+        assert_eq!(replica.store().len(), 3);
+
+        let view = replica.memoized_view(&key).expect("view");
+        let indices: Vec<usize> = view.iter().map(|(index, _)| index).collect();
+        assert_eq!(indices, vec![5, 6, 7, 8]);
+        assert!(matches!(view.get(6), Some(Err(_))));
+        assert!(matches!(view.get(7), Some(Err(_))));
+    }
+
+    #[test]
+    fn out_of_window_drifted_position_cannot_overwrite_another_window() {
+        let mut replica = Replica::<Items>::new(|item| item.id);
+        let key = QueryKey::from_query(&Query::new());
+
+        let first = replica.plan_demand(
+            key.clone(),
+            Window::Range {
+                offset: 1_000,
+                len: 1,
+            },
+        );
+        assert_eq!(first.len(), 1);
+        replica
+            .complete_fetch(
+                &first[0],
+                Ok(GetListResult {
+                    items: vec![Item {
+                        id: 999,
+                        name: "previously loaded".to_owned(),
+                    }],
+                    total: Some(1_001),
+                    next: None,
+                    drifted: Vec::new(),
+                }),
+            )
+            .expect("install first window");
+        assert_eq!(
+            replica.entry(&key).expect("entry").row_id(1_000),
+            Some(&999)
+        );
+
+        let second = replica.plan_demand(key.clone(), Window::Range { offset: 0, len: 3 });
+        assert_eq!(second.len(), 1);
+        let installed = replica
+            .complete_fetch(
+                &second[0],
+                Ok(GetListResult {
+                    items: vec![
+                        Item {
+                            id: 10,
+                            name: "left".to_owned(),
+                        },
+                        Item {
+                            id: 11,
+                            name: "right".to_owned(),
+                        },
+                    ],
+                    total: Some(1_001),
+                    next: None,
+                    drifted: vec![DriftedRow {
+                        position: 1_000,
+                        id: Some(12),
+                        field: Some("name"),
+                        message: "out-of-window decode failure".to_owned(),
+                    }],
+                }),
+            )
+            .expect("install malformed second window");
+        assert_eq!(installed, 3);
+
+        let entry = replica.entry(&key).expect("entry");
+        assert_eq!(entry.row_id(0), Some(&10));
+        assert_eq!(entry.row_id(1), Some(&11));
+        assert_eq!(entry.row_id(2), Some(&12));
+        assert_eq!(
+            entry.row_id(1_000),
+            Some(&999),
+            "the out-of-window position must not replace the other window's row"
+        );
+        assert!(
+            entry
+                .row(1_000, replica.store())
+                .and_then(Result::ok)
+                .is_some_and(|row| row.name == "previously loaded")
+        );
+        assert!(!entry.is_row_loaded(3));
     }
 }

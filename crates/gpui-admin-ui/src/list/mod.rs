@@ -102,6 +102,7 @@ mod tests {
                         items,
                         total: Some(TOTAL),
                         next: None,
+                        drifted: Vec::new(),
                     }),
                 )
                 .expect("complete initial fetch");
@@ -146,6 +147,7 @@ mod tests {
                         items,
                         total: Some(TOTAL),
                         next: None,
+                        drifted: Vec::new(),
                     }),
                 )
                 .expect("complete scrolled fetch");
@@ -240,6 +242,7 @@ mod tests {
                         items: vec![make_row(0), make_row(1)],
                         total: Some(2),
                         next: None,
+                        drifted: Vec::new(),
                     }),
                 )
                 .expect("complete fetch");

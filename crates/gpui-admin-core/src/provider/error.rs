@@ -93,7 +93,7 @@ pub enum MutationError<R: Resource> {
     /// A read-taxonomy failure.
     #[error(transparent)]
     Data(#[from] DataError),
-    /// Backend validation — routed onto the exact Fields (CAP-305).
+    /// Backend validation — routed onto the exact Fields (CAP-022).
     #[error("validation failed")]
     Validation(Vec<(R::Field, String)>),
     /// ConditionalUpdate capability precondition failed (ADR-009).

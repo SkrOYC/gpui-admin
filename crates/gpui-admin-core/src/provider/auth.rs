@@ -1,5 +1,5 @@
-//! Authentication surface (R7; none-mode is P0 — CAP-701) and the advisory
-//! permission vocabulary (CAP-703).
+//! Authentication surface (R7; none-mode is P0 — CAP-052) and the advisory
+//! permission vocabulary (CAP-054).
 
 use std::collections::HashMap;
 use std::fmt;
@@ -19,7 +19,7 @@ pub trait AuthProvider: Send + Sync + 'static {
     ) -> impl Future<Output = Result<Identity, DataError>> + Send;
     /// Ends the session.
     fn logout(&self) -> impl Future<Output = Result<(), DataError>> + Send;
-    /// Advisory permission hints (CAP-703). NEVER authorization.
+    /// Advisory permission hints (CAP-054). NEVER authorization.
     fn permission_hints(&self) -> impl Future<Output = Result<PermissionHints, DataError>> + Send;
 }
 
@@ -113,7 +113,7 @@ impl fmt::Debug for Credentials {
 }
 
 /// Structurally advisory: consumable only by affordance APIs, not by mutation paths.
-/// Carries the minimal declarative vocabulary (CAP-703): per-Resource CRUD
+/// Carries the minimal declarative vocabulary (CAP-054): per-Resource CRUD
 /// booleans plus per-Field read/write masks. Providers with richer schemes map
 /// onto this vocabulary; anything unmapped simply yields no hint (affordance
 /// defaults to enabled-and-corrected-by-backend-denial).

@@ -299,6 +299,7 @@ mod tests {
                         items: vec![initial.clone()],
                         total: Some(1),
                         next: None,
+                        drifted: Vec::new(),
                     }),
                 )
                 .expect("install");

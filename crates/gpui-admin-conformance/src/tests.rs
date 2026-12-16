@@ -5,15 +5,19 @@ use std::task::{Context, Poll, Wake, Waker};
 use std::thread::Thread;
 
 use gpui_admin_core::provider::{
-    BulkResult, Capabilities, DataError, DataProvider, FeedEvent, FeedSink, FieldPermissionMask,
-    FilterValue, GetListParams, GetListResult, MutationError, PaginationMode, PermissionHints,
-    Query, Resource, ResourcePermissions, UpdatePatch, Window,
+    BulkResult, Capabilities, DataError, DataProvider, DriftedRow, FeedEvent, FeedSink, FieldIdent,
+    FieldPermissionMask, FilterValue, GetListParams, GetListResult, MutationError, PaginationMode,
+    PermissionHints, Query, Resource, ResourcePermissions, SortDir, UpdatePatch, Window,
 };
+use gpui_admin_core::replica::{QueryKey, Replica};
 
 use crate::fixture::{WidgetField, Widgets};
 use crate::mock::{MockFailure, MockOp, MockProvider, UpdateDialect};
 use crate::obligations as ob;
-use crate::{Outcome, Report, run, run_auth, run_with_feed};
+use crate::{
+    DriftedRowScript, Outcome, Report, run, run_auth, run_with_feed,
+    run_with_feed_and_scripted_drifted_row, run_with_scripted_drifted_row,
+};
 
 struct ThreadWaker(Thread);
 
@@ -52,7 +56,9 @@ fn assert_all_pass(report: &Report) {
 #[test]
 fn mock_passes_conformance_random_access_with_counting() {
     let caps = full(PaginationMode::RandomAccess, true);
-    let report = block_on(run_with_feed(|| MockProvider::conformance(caps)));
+    let report = block_on(run_with_feed_and_scripted_drifted_row(|| {
+        MockProvider::conformance(caps)
+    }));
     assert_all_pass(&report);
     assert_eq!(report.outcome(ob::WINDOW_RANGE), Some(&Outcome::Passed));
     assert_eq!(
@@ -63,12 +69,39 @@ fn mock_passes_conformance_random_access_with_counting() {
         report.outcome(ob::CAPABILITY_CHANGE_FEED),
         Some(&Outcome::Passed)
     );
+    assert_eq!(report.outcome(ob::QUERY_SORT_NULLS), Some(&Outcome::Passed));
+    assert_eq!(
+        report.outcome(ob::QUERY_DRIFTED_ROWS),
+        Some(&Outcome::Passed)
+    );
+    assert_eq!(
+        report.outcome(ob::QUERY_DRIFTED_ROWS_SCRIPTED),
+        Some(&Outcome::Passed)
+    );
+    assert_eq!(
+        report
+            .results()
+            .iter()
+            .filter(|result| result.obligation == ob::QUERY_DRIFTED_ROWS)
+            .count(),
+        1
+    );
+    assert_eq!(
+        report
+            .results()
+            .iter()
+            .filter(|result| result.obligation == ob::QUERY_DRIFTED_ROWS_SCRIPTED)
+            .count(),
+        1
+    );
 }
 
 #[test]
 fn mock_passes_conformance_sequential_cursor_without_counting() {
     let caps = full(PaginationMode::SequentialCursor, false);
-    let report = block_on(run_with_feed(|| MockProvider::conformance(caps)));
+    let report = block_on(run_with_feed_and_scripted_drifted_row(|| {
+        MockProvider::conformance(caps)
+    }));
     assert_all_pass(&report);
     assert_eq!(report.outcome(ob::WINDOW_CURSOR), Some(&Outcome::Passed));
     assert_eq!(
@@ -136,6 +169,11 @@ enum Fault {
     DishonestCounting,
     IgnoredSearch,
     IgnoredPreconditions,
+    ReversedNullSort,
+    InventedDriftedRow,
+    InventedDriftedRowInDecodableWindow,
+    DroppedScriptedDriftedRow,
+    MispositionedScriptedDriftedRow,
 }
 
 /// A deliberately broken provider: the mock with one injected contract violation.
@@ -149,7 +187,12 @@ impl Broken {
     fn new(fault: Fault) -> Self {
         let declared = full(PaginationMode::RandomAccess, true);
         let actual = match fault {
-            Fault::ShiftedWindow => declared,
+            Fault::ShiftedWindow
+            | Fault::ReversedNullSort
+            | Fault::InventedDriftedRow
+            | Fault::InventedDriftedRowInDecodableWindow
+            | Fault::DroppedScriptedDriftedRow
+            | Fault::MispositionedScriptedDriftedRow => declared,
             Fault::DishonestCounting => Capabilities {
                 counting: false,
                 ..declared
@@ -171,6 +214,19 @@ impl Broken {
     }
 }
 
+impl DriftedRowScript for Broken {
+    fn script_undecodable_widget_row(
+        &self,
+        position: usize,
+        id: Option<u64>,
+        field: Option<WidgetField>,
+        message: &str,
+    ) {
+        self.inner
+            .script_undecodable_widget_row(position, id, field, message);
+    }
+}
+
 impl DataProvider for Broken {
     fn capabilities(&self) -> Capabilities {
         self.declared
@@ -180,6 +236,17 @@ impl DataProvider for Broken {
         &self,
         mut params: GetListParams<R>,
     ) -> impl Future<Output = Result<GetListResult<R>, DataError>> + Send {
+        let reverse_note_sort = matches!(self.fault, Fault::ReversedNullSort)
+            && params
+                .query
+                .sort
+                .iter()
+                .any(|(field, _)| field.name() == "note");
+        let invent_drifted_row = matches!(self.fault, Fault::InventedDriftedRow);
+        let invent_in_decodable_window =
+            matches!(self.fault, Fault::InventedDriftedRowInDecodableWindow);
+        let drop_drifted_rows = matches!(self.fault, Fault::DroppedScriptedDriftedRow);
+        let misposition_drifted_rows = matches!(self.fault, Fault::MispositionedScriptedDriftedRow);
         match self.fault {
             Fault::ShiftedWindow => {
                 if let Window::Range { offset, .. } = &mut params.window {
@@ -187,9 +254,40 @@ impl DataProvider for Broken {
                 }
             }
             Fault::IgnoredSearch => params.query.search = None,
-            Fault::DishonestCounting | Fault::IgnoredPreconditions => {}
+            Fault::DishonestCounting
+            | Fault::IgnoredPreconditions
+            | Fault::ReversedNullSort
+            | Fault::InventedDriftedRow
+            | Fault::InventedDriftedRowInDecodableWindow
+            | Fault::DroppedScriptedDriftedRow
+            | Fault::MispositionedScriptedDriftedRow => {}
         }
-        self.inner.get_list(params)
+        let page = self.inner.get_list(params);
+        async move {
+            let mut result = page.await;
+            if let Ok(page) = &mut result {
+                if reverse_note_sort {
+                    page.items.reverse();
+                }
+                if invent_drifted_row || (invent_in_decodable_window && page.drifted.is_empty()) {
+                    page.drifted.push(DriftedRow {
+                        position: 0,
+                        id: None,
+                        field: None,
+                        message: "invented drift".to_owned(),
+                    });
+                }
+                if drop_drifted_rows {
+                    page.drifted.clear();
+                }
+                if misposition_drifted_rows {
+                    for row in &mut page.drifted {
+                        row.position = row.position.saturating_add(1);
+                    }
+                }
+            }
+            result
+        }
     }
 
     fn get_one<R: Resource>(
@@ -307,6 +405,77 @@ fn dishonest_conditional_update_declaration_is_identified() {
 }
 
 #[test]
+fn reversed_null_order_fails_the_null_sorting_obligation() {
+    let report = block_on(run(|| Broken::new(Fault::ReversedNullSort)));
+    let (observed, required) = failure(&report, ob::QUERY_SORT_NULLS);
+    assert_eq!(
+        observed,
+        "sort note Asc null placement: [true, true, true, false, false, false, false]"
+    );
+    assert_eq!(
+        required,
+        "sort note Asc null placement: [false, false, false, false, true, true, true]"
+    );
+    assert_eq!(report.failures().count(), 1, "{report}");
+}
+
+#[test]
+fn invented_drifted_rows_fail_the_drifted_row_obligation() {
+    let report = block_on(run(|| Broken::new(Fault::InventedDriftedRow)));
+    let (observed, required) = failure(&report, ob::QUERY_DRIFTED_ROWS);
+    assert_eq!(observed, "drifted rows in a decodable window: false");
+    assert_eq!(required, "drifted rows in a decodable window: true");
+    assert_eq!(report.failures().count(), 1, "{report}");
+}
+
+#[test]
+fn spurious_drift_in_decodable_window_fails_despite_passing_scripted_window() {
+    let report = block_on(run_with_scripted_drifted_row(|| {
+        Broken::new(Fault::InventedDriftedRowInDecodableWindow)
+    }));
+    assert!(!report.is_pass(), "{report}");
+    let (observed, required) = failure(&report, ob::QUERY_DRIFTED_ROWS);
+    assert_eq!(observed, "drifted rows in a decodable window: false");
+    assert_eq!(required, "drifted rows in a decodable window: true");
+    assert_eq!(
+        report.outcome(ob::QUERY_DRIFTED_ROWS_SCRIPTED),
+        Some(&Outcome::Passed),
+        "{report}"
+    );
+}
+
+#[test]
+fn dropped_scripted_drifted_row_fails_the_exact_obligation() {
+    let report = block_on(run_with_scripted_drifted_row(|| {
+        Broken::new(Fault::DroppedScriptedDriftedRow)
+    }));
+    let (observed, required) = failure(&report, ob::QUERY_DRIFTED_ROWS_SCRIPTED);
+    assert_eq!(observed, "drifted row metadata: []");
+    assert_eq!(
+        required,
+        r#"drifted row metadata: [DriftedRow { position: 1, id: Some(2), field: Some("note"), message: "scripted undecodable row" }]"#
+    );
+    assert_eq!(report.failures().count(), 1, "{report}");
+}
+
+#[test]
+fn mispositioned_scripted_drifted_row_fails_the_exact_obligation() {
+    let report = block_on(run_with_scripted_drifted_row(|| {
+        Broken::new(Fault::MispositionedScriptedDriftedRow)
+    }));
+    let (observed, required) = failure(&report, ob::QUERY_DRIFTED_ROWS_SCRIPTED);
+    assert_eq!(
+        observed,
+        r#"drifted row metadata: [DriftedRow { position: 2, id: Some(2), field: Some("note"), message: "scripted undecodable row" }]"#
+    );
+    assert_eq!(
+        required,
+        r#"drifted row metadata: [DriftedRow { position: 1, id: Some(2), field: Some("note"), message: "scripted undecodable row" }]"#
+    );
+    assert_eq!(report.failures().count(), 1, "{report}");
+}
+
+#[test]
 fn bulk_update_loops_singular_updates_and_reports_partial_failure() {
     let mock = MockProvider::conformance(Capabilities::minimal());
     let a = block_on(mock.create::<Widgets>(&("a".into(), 1, None))).expect("a");
@@ -398,6 +567,173 @@ fn scripted_failures_and_latency_are_deterministic() {
         Err(MutationError::Conflict)
     ));
     assert!(block_on(mock.update::<Widgets>(a.0, &patch, &a)).is_ok());
+}
+
+#[test]
+fn scripted_undecodable_row_is_window_positioned_and_one_shot() {
+    let mock = MockProvider::conformance(Capabilities {
+        pagination: PaginationMode::RandomAccess,
+        ..Capabilities::minimal()
+    });
+    for row in [
+        (1, "one".to_owned(), 1, Some("n1".to_owned())),
+        (2, "two".to_owned(), 2, Some("n2".to_owned())),
+        (3, "three".to_owned(), 3, Some("n3".to_owned())),
+        (4, "four".to_owned(), 4, Some("n4".to_owned())),
+    ] {
+        mock.insert::<Widgets>(row).expect("insert");
+    }
+    mock.script_undecodable_row::<Widgets>(
+        2,
+        Some(3),
+        Some(WidgetField::Note),
+        "note payload is not UTF-8",
+    );
+
+    let params = || GetListParams::<Widgets> {
+        query: Query::new().sort_by(WidgetField::Rank, SortDir::Asc),
+        window: Window::Range { offset: 1, len: 3 },
+    };
+    let page = block_on(mock.get_list(params())).expect("scripted page");
+    let item_ids: Vec<u64> = page.items.iter().map(|row| row.0).collect();
+    assert_eq!(item_ids, vec![2, 4]);
+    assert_eq!(page.drifted.len(), 1);
+    let drifted = &page.drifted[0];
+    assert_eq!(drifted.position, 1);
+    assert_eq!(drifted.id, Some(3));
+    assert_eq!(drifted.field, Some("note"));
+    assert_eq!(drifted.message, "note payload is not UTF-8");
+
+    let next = block_on(mock.get_list(params())).expect("unscripted page");
+    let item_ids: Vec<u64> = next.items.iter().map(|row| row.0).collect();
+    assert_eq!(item_ids, vec![2, 3, 4]);
+    assert_eq!(next.drifted, Vec::new());
+}
+
+fn fetch_into_replica(
+    replica: &mut Replica<Widgets>,
+    mock: &MockProvider,
+    key: &QueryKey<Widgets>,
+    offset: usize,
+    len: usize,
+) -> usize {
+    let ticket = replica
+        .plan_demand(key.clone(), Window::Range { offset, len })
+        .remove(0);
+    let result = block_on(mock.get_list::<Widgets>(ticket.params()));
+    replica.complete_fetch(&ticket, result).expect("install")
+}
+
+fn ranked_key() -> QueryKey<Widgets> {
+    QueryKey::from_query(&Query::<Widgets>::new().sort_by(WidgetField::Rank, SortDir::Asc))
+}
+
+#[test]
+fn replica_contains_identified_drifted_row_and_preserves_siblings() {
+    let mock = MockProvider::conformance(Capabilities {
+        pagination: PaginationMode::RandomAccess,
+        ..Capabilities::minimal()
+    });
+    for row in [
+        (1, "one".to_owned(), 1, Some("n1".to_owned())),
+        (2, "two".to_owned(), 2, Some("n2".to_owned())),
+        (3, "three".to_owned(), 3, Some("n3".to_owned())),
+    ] {
+        mock.insert::<Widgets>(row).expect("insert");
+    }
+    mock.script_undecodable_row::<Widgets>(
+        1,
+        Some(2),
+        Some(WidgetField::Note),
+        "note payload is malformed",
+    );
+
+    let mut replica = Replica::<Widgets>::new(|row| row.0);
+    let key = ranked_key();
+    assert_eq!(fetch_into_replica(&mut replica, &mock, &key, 0, 3), 3);
+
+    let entry = replica.entry(&key).expect("entry");
+    assert!(entry.is_row_loaded(1));
+    assert_eq!(entry.row_id(1), Some(&2));
+    let first = entry
+        .row(0, replica.store())
+        .and_then(Result::ok)
+        .expect("first sibling");
+    assert_eq!(first.0, 1);
+    let drift = entry
+        .row(1, replica.store())
+        .and_then(Result::err)
+        .expect("drift");
+    assert_eq!(drift.field(), Some("note"));
+    assert_eq!(drift.message(), "note payload is malformed");
+    let third = entry
+        .row(2, replica.store())
+        .and_then(Result::ok)
+        .expect("second sibling");
+    assert_eq!(third.0, 3);
+    assert!(matches!(
+        replica.get_truth(&2),
+        Some(Err(err)) if err.message() == "note payload is malformed"
+    ));
+
+    let view = replica.memoized_view(&key).expect("view");
+    let indices: Vec<usize> = view.iter().map(|(index, _)| index).collect();
+    assert_eq!(indices, vec![0, 1, 2]);
+    assert!(matches!(
+        view.get(1),
+        Some(Err(err)) if err.field() == Some("note")
+    ));
+}
+
+#[test]
+fn replica_retains_unidentified_drifted_row_at_its_exact_position() {
+    let mock = MockProvider::conformance(Capabilities {
+        pagination: PaginationMode::RandomAccess,
+        ..Capabilities::minimal()
+    });
+    for row in [
+        (1, "one".to_owned(), 1, None),
+        (2, "two".to_owned(), 2, None),
+        (3, "three".to_owned(), 3, None),
+        (4, "four".to_owned(), 4, None),
+        (5, "five".to_owned(), 5, None),
+    ] {
+        mock.insert::<Widgets>(row).expect("insert");
+    }
+    mock.script_undecodable_row::<Widgets>(3, None, None, "row header is malformed");
+
+    let mut replica = Replica::<Widgets>::new(|row| row.0);
+    let key = ranked_key();
+    assert_eq!(fetch_into_replica(&mut replica, &mock, &key, 2, 3), 3);
+
+    let entry = replica.entry(&key).expect("entry");
+    assert!(entry.is_row_loaded(3));
+    assert_eq!(entry.row_id(3), None);
+    let left = entry
+        .row(2, replica.store())
+        .and_then(Result::ok)
+        .expect("left sibling");
+    assert_eq!(left.0, 3);
+    let drift = entry
+        .row(3, replica.store())
+        .and_then(Result::err)
+        .expect("positional drift");
+    assert_eq!(drift.field(), None);
+    assert_eq!(drift.message(), "row header is malformed");
+    let right = entry
+        .row(4, replica.store())
+        .and_then(Result::ok)
+        .expect("right sibling");
+    assert_eq!(right.0, 5);
+    assert_eq!(replica.store().len(), 2);
+
+    let view = replica.memoized_view(&key).expect("view");
+    let indices: Vec<usize> = view.iter().map(|(index, _)| index).collect();
+    assert_eq!(indices, vec![2, 3, 4]);
+    assert!(matches!(
+        view.get(3),
+        Some(Err(err)) if err.message() == "row header is malformed"
+    ));
 }
 
 #[test]

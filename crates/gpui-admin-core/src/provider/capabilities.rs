@@ -1,4 +1,4 @@
-//! Capability declarations (CAP-602).
+//! Capability declarations (CAP-045).
 
 /// Static declaration of Backend cooperation. Absence of a capability
 /// degrades richness only, never correctness.
@@ -9,12 +9,12 @@ pub struct Capabilities {
     pub pagination: PaginationMode,
     /// Whether `GetListResult::total` is available.
     pub counting: bool,
-    /// Whether free-text Search is supported (CAP-203).
+    /// Whether free-text Search is supported (CAP-008).
     pub search: bool,
     /// Whether updates and deletes honor the `previous` precondition
-    /// (CAP-307 / ADR-009).
+    /// (CAP-026 / ADR-009).
     pub conditional_update: bool,
-    /// Whether the Provider implements `SyncProvider` (CAP-605).
+    /// Whether the Provider implements `SyncProvider` (CAP-050).
     pub change_feed: bool,
 }
 

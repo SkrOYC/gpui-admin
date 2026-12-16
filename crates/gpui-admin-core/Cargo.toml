@@ -23,6 +23,8 @@ tracing.workspace = true
 uuid.workspace = true
 time.workspace = true
 rust_decimal.workspace = true
+jiff.workspace = true
+zeroize.workspace = true
 
 [dev-dependencies]
 insta.workspace = true

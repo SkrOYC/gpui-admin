@@ -2251,6 +2251,11 @@ dependencies = [
  "gpui-admin-core",
  "gpui-admin-macros",
  "gpui-admin-ui",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "time",
+ "uuid",
 ]
 
 [[package]]
@@ -2305,6 +2310,7 @@ dependencies = [
  "gpui-pre",
  "gpui-pre-http-client",
  "insta",
+ "jiff 1.1.1",
  "reqwest",
  "rust_decimal",
  "rustls",
@@ -2315,6 +2321,7 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+ "zeroize",
 ]
 
 [[package]]
@@ -3627,6 +3634,7 @@ checksum = "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec"
 dependencies = [
  "jiff-core 1.1.1",
  "jiff-static 1.1.1",
+ "jiff-tzdb 1.0.0",
  "jiff-tzdb-platform 1.0.0",
  "js-sys",
  "log",

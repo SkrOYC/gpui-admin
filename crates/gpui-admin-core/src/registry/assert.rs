@@ -1,8 +1,9 @@
 //! Startup completeness assertions over derived registrations (GA-F007, CAP-402).
 //!
 //! Runs once at application launch (fail-fast) so missing relation targets,
-//! duplicate resource keys, and empty/duplicate panel kind strings surface as
-//! a clear, named panic at boot rather than a mid-session surprise.
+//! duplicate resource keys, empty/duplicate panel kind strings, and unknown
+//! projection display zones surface as a clear, named panic at boot rather
+//! than a mid-session surprise.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -10,6 +11,7 @@ use std::fmt;
 use crate::derived::{
     DerivedResource, DerivedResourceMeta, MAX_FIELDSET_WIDTH, SUPPORTED_SNAPSHOT_FORMAT,
 };
+use crate::present::{DisplayZone, validate_zone};
 
 /// A single panel kind claim registered at startup.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,7 +29,26 @@ impl PanelRegistration {
     }
 }
 
-/// Complete set of derived resources and panel kinds to validate at boot.
+/// A single display-zone claim registered at startup.
+///
+/// Composition code records zones extracted from typed projections here so the
+/// boot sweep can reject unknown IANA names before the first window is built.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DisplayZoneRegistration {
+    /// Declared display zone.
+    pub zone: DisplayZone,
+    /// Human-readable owner label (usually the resource key and view) for diagnostics.
+    pub owner: &'static str,
+}
+
+impl DisplayZoneRegistration {
+    /// Creates a display-zone registration claim.
+    pub const fn new(zone: DisplayZone, owner: &'static str) -> Self {
+        Self { zone, owner }
+    }
+}
+
+/// Complete set of derived resources, panel kinds, and display zones to validate at boot.
 #[must_use]
 #[derive(Clone, Debug, Default)]
 pub struct RegistrationSet<'a> {
@@ -35,6 +56,8 @@ pub struct RegistrationSet<'a> {
     pub resources: Vec<&'a DerivedResourceMeta>,
     /// Registered panel kind strings.
     pub panels: Vec<PanelRegistration>,
+    /// Registered projection display-zone claims.
+    pub display_zones: Vec<DisplayZoneRegistration>,
 }
 
 impl<'a> RegistrationSet<'a> {
@@ -58,6 +81,27 @@ impl<'a> RegistrationSet<'a> {
     /// Registers a panel kind claim.
     pub fn with_panel(mut self, kind: &'static str, owner: &'static str) -> Self {
         self.panels.push(PanelRegistration::new(kind, owner));
+        self
+    }
+
+    /// Registers one display-zone claim.
+    pub fn with_display_zone(mut self, zone: DisplayZone, owner: &'static str) -> Self {
+        self.display_zones
+            .push(DisplayZoneRegistration::new(zone, owner));
+        self
+    }
+
+    /// Registers every display-zone claim owned by one declaration.
+    pub fn with_display_zones(
+        mut self,
+        zones: impl IntoIterator<Item = DisplayZone>,
+        owner: &'static str,
+    ) -> Self {
+        self.display_zones.extend(
+            zones
+                .into_iter()
+                .map(|zone| DisplayZoneRegistration::new(zone, owner)),
+        );
         self
     }
 }
@@ -120,6 +164,14 @@ pub enum BootAssertionError {
         /// Maximum supported width (`128`).
         max_width: usize,
     },
+    /// A projection declared a named display zone that does not resolve in the
+    /// IANA database available at boot.
+    UnknownDisplayZone {
+        /// Offending display zone.
+        zone: DisplayZone,
+        /// Owner label of the projection or composition entry declaring it.
+        owner: &'static str,
+    },
 }
 
 impl fmt::Display for BootAssertionError {
@@ -174,6 +226,10 @@ impl fmt::Display for BootAssertionError {
             } => write!(
                 f,
                 "resource `{resource}` declares {width} fields, exceeding FieldSet capacity of {max_width}"
+            ),
+            Self::UnknownDisplayZone { zone, owner } => write!(
+                f,
+                "projection display zone `{zone}` declared by `{owner}` does not resolve to an IANA time zone"
             ),
         }
     }
@@ -257,6 +313,15 @@ pub fn check_boot_registrations(set: &RegistrationSet<'_>) -> Result<(), Vec<Boo
         }
     }
 
+    for registration in &set.display_zones {
+        if validate_zone(registration.zone).is_err() {
+            errors.push(BootAssertionError::UnknownDisplayZone {
+                zone: registration.zone,
+                owner: registration.owner,
+            });
+        }
+    }
+
     if errors.is_empty() {
         Ok(())
     } else {
@@ -267,8 +332,9 @@ pub fn check_boot_registrations(set: &RegistrationSet<'_>) -> Result<(), Vec<Boo
 /// Fail-fast boot assertion sweep over derived registrations (CAP-402).
 ///
 /// Panics at startup with every violation named if any resource key collides,
-/// any declared relation target is unregistered, or any panel kind string is
-/// empty or claimed more than once.
+/// any declared relation target is unregistered, any panel kind string is
+/// empty or claimed more than once, or any named projection display zone does
+/// not resolve.
 pub fn assert_boot_registrations(set: &RegistrationSet<'_>) {
     if let Err(errors) = check_boot_registrations(set) {
         let mut msg = format!(
@@ -426,6 +492,33 @@ mod tests {
             fieldset_width: 0,
         };
         let set = RegistrationSet::new().with_resource_meta(&CATEGORIES_META);
+        assert_eq!(check_boot_registrations(&set), Ok(()));
+    }
+
+    #[test]
+    fn unknown_display_zone_is_rejected_with_boot_variant() {
+        let set = RegistrationSet::new()
+            .with_display_zone(DisplayZone::Named("Missing/Zone"), "users.list");
+        let errs = check_boot_registrations(&set).expect_err("unknown display zone");
+        assert_eq!(
+            errs,
+            vec![BootAssertionError::UnknownDisplayZone {
+                zone: DisplayZone::Named("Missing/Zone"),
+                owner: "users.list",
+            }]
+        );
+    }
+
+    #[test]
+    fn valid_machine_and_named_display_zones_pass_boot_sweep() {
+        let set = RegistrationSet::new().with_display_zones(
+            [
+                DisplayZone::Machine,
+                DisplayZone::Named("UTC"),
+                DisplayZone::Named("Europe/Berlin"),
+            ],
+            "users.list",
+        );
         assert_eq!(check_boot_registrations(&set), Ok(()));
     }
 }

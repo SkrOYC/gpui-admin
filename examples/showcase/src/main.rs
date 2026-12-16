@@ -81,6 +81,7 @@ mod tracer_app {
                 items,
                 total: Some(SYNTHETIC_TOTAL_USERS),
                 next: None,
+                drifted: Vec::new(),
             })
         })
     }

@@ -3,6 +3,7 @@
 use std::fmt;
 use std::marker::PhantomData;
 
+use crate::present::DisplayZone;
 use crate::provider::{FieldSet, Resource, SortDir};
 
 /// Ordered list of typed Fields for a View.
@@ -11,17 +12,36 @@ use crate::provider::{FieldSet, Resource, SortDir};
 /// `[UserField::Name, UserField::Email, UserField::Status]`.
 pub struct Projection<R: Resource> {
     fields: Vec<R::Field>,
+    zone: DisplayZone,
     _marker: PhantomData<fn() -> R>,
 }
 
 impl<R: Resource> Projection<R> {
-    /// An empty projection.
+    /// An empty projection in the machine display zone.
     #[must_use]
     pub fn empty() -> Self {
         Self {
             fields: Vec::new(),
+            zone: DisplayZone::Machine,
             _marker: PhantomData,
         }
+    }
+
+    /// Sets the display zone applied to every aware Field in this projection.
+    ///
+    /// The zone is presentation-only: [`Self::field_set`] deliberately ignores
+    /// it so two projections over the same Fields share Replica data.
+    #[must_use]
+    pub fn in_zone(mut self, zone: DisplayZone) -> Self {
+        self.zone = zone;
+        self
+    }
+
+    /// Display zone declared for this projection. The default is
+    /// [`DisplayZone::Machine`].
+    #[must_use]
+    pub const fn zone(&self) -> DisplayZone {
+        self.zone
     }
 
     /// Ordered slice of projected Fields.
@@ -64,6 +84,7 @@ impl<R: Resource> Clone for Projection<R> {
     fn clone(&self) -> Self {
         Self {
             fields: self.fields.clone(),
+            zone: self.zone,
             _marker: PhantomData,
         }
     }
@@ -71,7 +92,7 @@ impl<R: Resource> Clone for Projection<R> {
 
 impl<R: Resource> PartialEq for Projection<R> {
     fn eq(&self, other: &Self) -> bool {
-        self.fields == other.fields
+        self.fields == other.fields && self.zone == other.zone
     }
 }
 
@@ -79,7 +100,10 @@ impl<R: Resource> Eq for Projection<R> {}
 
 impl<R: Resource> fmt::Debug for Projection<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("Projection").field(&self.fields).finish()
+        f.debug_struct("Projection")
+            .field("fields", &self.fields)
+            .field("zone", &self.zone)
+            .finish()
     }
 }
 
@@ -87,6 +111,7 @@ impl<R: Resource, const N: usize> From<[R::Field; N]> for Projection<R> {
     fn from(fields: [R::Field; N]) -> Self {
         Self {
             fields: fields.into_iter().collect(),
+            zone: DisplayZone::Machine,
             _marker: PhantomData,
         }
     }
@@ -96,6 +121,7 @@ impl<R: Resource> From<Vec<R::Field>> for Projection<R> {
     fn from(fields: Vec<R::Field>) -> Self {
         Self {
             fields,
+            zone: DisplayZone::Machine,
             _marker: PhantomData,
         }
     }
@@ -105,6 +131,7 @@ impl<R: Resource> From<&[R::Field]> for Projection<R> {
     fn from(fields: &[R::Field]) -> Self {
         Self {
             fields: fields.to_vec(),
+            zone: DisplayZone::Machine,
             _marker: PhantomData,
         }
     }
@@ -114,6 +141,7 @@ impl<R: Resource> FromIterator<R::Field> for Projection<R> {
     fn from_iter<I: IntoIterator<Item = R::Field>>(iter: I) -> Self {
         Self {
             fields: iter.into_iter().collect(),
+            zone: DisplayZone::Machine,
             _marker: PhantomData,
         }
     }
@@ -321,6 +349,17 @@ impl<R: Resource> FormItem<R> {
             Self::Projection(proj) => out.extend(proj.fields().iter().copied()),
         }
     }
+
+    pub(crate) fn collect_display_zones(&self, out: &mut Vec<DisplayZone>) {
+        match self {
+            Self::Section { items, .. } | Self::Columns { items, .. } => {
+                for item in items {
+                    item.collect_display_zones(out);
+                }
+            }
+            Self::Projection(proj) => out.push(proj.zone()),
+        }
+    }
 }
 
 impl<R: Resource> Clone for FormItem<R> {
@@ -415,6 +454,14 @@ impl<R: Resource> FormDecl<R> {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.items.is_empty()
+    }
+
+    pub(crate) fn display_zones(&self) -> Vec<DisplayZone> {
+        let mut out = Vec::new();
+        for item in &self.items {
+            item.collect_display_zones(&mut out);
+        }
+        out
     }
 }
 

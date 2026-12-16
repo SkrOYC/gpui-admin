@@ -10,7 +10,7 @@ use super::error::{DataError, MutationError};
 use super::query::{GetListParams, GetListResult};
 use super::types::{Resource, UpdatePatch};
 
-/// Sole communication path to a Backend (CAP-601). Constructed with an injected
+/// Sole communication path to a Backend (CAP-044). Constructed with an injected
 /// `Arc<dyn gpui_http_client::HttpClient>` where transport is HTTP; the contract
 /// itself is transport-agnostic.
 ///
@@ -21,10 +21,10 @@ use super::types::{Resource, UpdatePatch};
 /// ConditionalUpdate does not extend to bulk: a Provider whose Backend
 /// requires per-record preconditions for update/delete fails fast, before
 /// touching any Record, with `MutationError::Data(DataError::UnsupportedQuery)`
-/// naming the limitation, and triggers no conflict recovery (CAP-307 is
+/// naming the limitation, and triggers no conflict recovery (CAP-026 is
 /// singular-only).
 pub trait DataProvider: Send + Sync + 'static {
-    /// Static declaration of Backend cooperation (CAP-602). Absence of a
+    /// Static declaration of Backend cooperation (CAP-045). Absence of a
     /// capability MUST degrade richness only, never correctness.
     fn capabilities(&self) -> Capabilities;
 
@@ -156,7 +156,7 @@ impl<R: Resource, T: fmt::Debug> fmt::Debug for BulkResult<R, T> {
     }
 }
 
-/// Implemented only when `capabilities().change_feed` (P1: CAP-605).
+/// Implemented only when `capabilities().change_feed` (P1: CAP-050).
 pub trait SyncProvider: DataProvider {
     /// Subscribe to a Resource's change feed. Delivery: at-least-once, unordered.
     /// Reconnect contract: any interruption ⇒ core marks all warm queries stale.
@@ -293,6 +293,7 @@ mod tests {
                 items: Vec::new(),
                 total: None,
                 next: None,
+                drifted: Vec::new(),
             }))
         }
 
