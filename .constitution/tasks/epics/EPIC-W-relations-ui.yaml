@@ -36,7 +36,7 @@ tickets:
     stop_conditions:
       - "STOP if the picker needs edits to the form dispatch; GA-S002 routes RelationSelect to this file, and the form module belongs to another epic."
     description: >-
-      CAP-030's pick-one half. The RelationSelect input for a belongs-to Relation becomes a picker over the target Resource's Replica: windowed options labeled by the target's display Projection, Backend search when the target's Provider declares it and the labeled loaded-rows fallback otherwise, keyboard selection (NFC-50), and the target id as the parsed value. A Field whose target Resource is unknown never reaches here (CAP-031 boot check). Legacy capability ids and stale epic pointers in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: prd/capabilities.yaml#CAP-030 (pick-one half).
+      CAP-030's pick-one half. The RelationSelect input for a belongs-to Relation becomes a picker over the target Resource's Replica: windowed options labeled by the target's display Projection, Backend search when the target's Provider declares it and the labeled loaded-rows fallback otherwise, keyboard selection (NFC-50), and the target id as the parsed value. A Field whose target Resource is unknown never reaches here (CAP-031 boot check). Legacy capability ids and stale epic pointers in comments of files this epic touches are rewritten to current ids in passing. Settles on acceptance: product/capabilities.yaml#CAP-030 (pick-one half).
     acceptance:
       mode: gherkin
       evidence: |
@@ -61,7 +61,7 @@ tickets:
     stop_conditions:
       - "STOP if an embedded list needs list-module changes; it must use the List panel's public behavior, because the list module belongs to another epic in this wave."
     description: >-
-      CAP-030's has-many half and CAP-032. A Show View embeds one related List per declared has-many Relation, scoped by a filter on the referencing Field. The embedded List is the same List: windowed browsing, filters, sort, search, Pending Changes with provisional presentation, and freshness all apply, and opening a row opens its Show panel. Settles on acceptance: prd/capabilities.yaml#CAP-030 (has-many half); prd/capabilities.yaml#CAP-032 (windowing, filtering, search, and freshness; the pending-change observation settles with GA-Z001, after GA-U001 lands).
+      CAP-030's has-many half and CAP-032. A Show View embeds one related List per declared has-many Relation, scoped by a filter on the referencing Field. The embedded List is the same List: windowed browsing, filters, sort, search, Pending Changes with provisional presentation, and freshness all apply, and opening a row opens its Show panel. Settles on acceptance: product/capabilities.yaml#CAP-030 (has-many half); product/capabilities.yaml#CAP-032 (windowing, filtering, search, and freshness; the pending-change observation settles with GA-Z001, after GA-U001 lands).
     acceptance:
       mode: gherkin
       evidence: |
@@ -93,7 +93,7 @@ tickets:
       - "STOP if junction editing needs a cross-binding Relation; CAP-034 is P1."
       - "STOP if a change to many_to_many's declared signature is needed; resource_builder.md records it and a change is drift for the epic lead."
     description: >-
-      CAP-033. A many_to_many declaration over a detected Junction compiles to filtered queries through the Junction (composite keys from Snapshot format 3): the Show View lists the targets related through the Junction, and where the declaration asks for it the picker becomes a multi-select whose changes stage Junction creates and deletes through the Mutation Coordinator, each with its own Pending Change. A non-pure Junction (extra columns) falls back to ordinary has-many editing of the Junction Resource. Settles on acceptance: prd/capabilities.yaml#CAP-033; tech-spec/contracts/resource_builder.meta.yaml (many_to_many re-verified).
+      CAP-033. A many_to_many declaration over a detected Junction compiles to filtered queries through the Junction (composite keys from Snapshot format 3): the Show View lists the targets related through the Junction, and where the declaration asks for it the picker becomes a multi-select whose changes stage Junction creates and deletes through the Mutation Coordinator, each with its own Pending Change. A non-pure Junction (extra columns) falls back to ordinary has-many editing of the Junction Resource. Settles on acceptance: product/capabilities.yaml#CAP-033; tech-spec/contracts/resource_builder.meta.yaml (many_to_many re-verified).
     acceptance:
       mode: gherkin
       evidence: |
@@ -124,7 +124,7 @@ tickets:
     stop_conditions:
       - "STOP if the example needs an environment variable for configuration beyond what the recipe passes; guidelines forbid it."
     description: >-
-      R18 feature example examples/relations (package example-relations, publish = false) composed through the facade over MockProvider with organizations, users, tickets, tags, and a ticket_tags Junction mirroring the grown showcase schema. The new member is appended to the shared root manifest. Settles on acceptance: prd/capabilities.yaml#CAP-030, CAP-032, and CAP-033 (window observations).
+      R18 feature example examples/relations (package example-relations, publish = false) composed through the facade over MockProvider with organizations, users, tickets, tags, and a ticket_tags Junction mirroring the grown showcase schema. The new member is appended to the shared root manifest. Settles on acceptance: product/capabilities.yaml#CAP-030, CAP-032, and CAP-033 (window observations).
     acceptance:
       mode: live_probe
       recipe: feature-example-window

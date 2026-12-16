@@ -4,14 +4,14 @@ entries:
     fixed:
       - "Object-upload chapter of flow-mutation-lifecycle, its failure paths, flow-provider-contract-and-capabilities, resilience.md, and BND-09 (boundaries.yaml and containers.md): only a definite Record rejection triggers best-effort deletion of the uploaded object. When the Record write was sent but its outcome is unknown (a lost acknowledgement or a transport failure after dispatch), the object is kept and reported as a possible orphan until reconciliation proves the write did not commit, so a committed Record never points at a deleted object (operator ruling T2, synthesis A3 in reports/2026-12-10-interview-techspec.md, already recorded in tech-spec/contracts/object_store.md invariant 4). No scope or boundary change."
     upstream:
-      prd: v0.3.1
+      product: v0.3.1
     by: patch-lane
   - version: v0.3.1
     date: 2026-12-10
     changed:
       - "flow-mutation-lifecycle, Draft chapter: a Draft clears on save only when the Backend confirms the change; save marks it submitted, revocation returns it to active, a rejection keeps it, and a crash restores it (operator ruling T3 in reports/2026-12-10-interview-techspec.md). No scope or boundary change."
     upstream:
-      prd: v0.3.0
+      product: v0.3.0
     by: patch-lane
   - version: v0.3.0
     date: 2026-12-10
@@ -23,7 +23,7 @@ entries:
       - "BND-06 assumes no particular transport, because the first first-party Provider speaks to its database directly (R8). The error taxonomy is one layered taxonomy: six categories any operation raises, plus field-validation and conflict, which only writes raise. This matches the code (operator ruling in this pass). Updated in BND-06 and resilience.md."
       - "Certainty: BND-01, 02, 03, 04, 05, and 08 settled by repository evidence at 92e8960 (R14). The other nine boundaries now state their current code mapping and what remains unbuilt, in place of the old not-yet-mapped note."
     upstream:
-      prd: v0.3.0
+      product: v0.3.0
     by: stage
   - version: v0.2.5
     date: 2026-12-10
@@ -31,7 +31,7 @@ entries:
       - "risks.md RSK-02 mitigation aligned with tech-spec ADR-011's 2026-12-10 revision: the substrate family is frozen together, registry-sourced where releases carry the planned features, git revs only for unreleased members (routed by the EPIC-P reconciliation, reports/2026-12-10-reconciliation.yaml). No boundary or flow change."
     by: patch-lane
     upstream:
-      prd: v0.2.2
+      product: v0.2.2
   - version: v0.2.4
     date: 2026-12-10
     changed:
@@ -45,7 +45,7 @@ entries:
       - "The object-upload chapter names the PB-2 ruling, object-first inside the staged lifecycle. That label was only on flow-object-upload-lifecycle. The mid-edit chapter keeps the source sentence that protection is client-side and requires zero Backend cooperation."
     by: patch-lane
     upstream:
-      prd: v0.2.2
+      product: v0.2.2
   - version: v0.2.3
     date: 2026-12-10
     changed:
@@ -62,7 +62,7 @@ entries:
       - "flow-form-rendering-and-validation and flow-draft-persistence (absorbed by flow-mutation-lifecycle; draft persistence stays a chapter outside the lifecycle)."
     by: stage
     upstream:
-      prd: v0.2.2
+      product: v0.2.2
   - version: v0.2.2
     date: 2026-12-09
     changed:
@@ -71,7 +71,7 @@ entries:
       - The fifteen chapter flow files stay in place. Tickets and sidecars still cite them. A later Stage 2 patch deletes them after Stage 3 and Stage 4 cite only the five survivors.
     by: stage
     upstream:
-      prd: v0.2.2
+      product: v0.2.2
   - version: v0.2.1
     date: 2026-12-09
     changed:
@@ -82,7 +82,7 @@ entries:
       - "v0.1.0 changelog bullets and the decision-provenance paragraph, dropped by automatic conversion, are restored from the preserved changelog. The source heading v0.1.1-reviewed stays v0.1.1 because the schema requires plain SemVer; the reviewed wording remains in that entry."
     by: stage
     upstream:
-      prd: v0.2.1
+      product: v0.2.1
   - version: v0.2.0
     date: 2026-08-21
     changed:
@@ -97,7 +97,7 @@ entries:
       - "Risks: RSK-02 mitigation rewritten around git-frozen-rev substrate tracking; structural-debt register extended (orphaned objects, weak-tier relations, junction inference limits)"
     by: migrate
     upstream:
-      prd: v0.2.0
+      product: v0.2.0
   - version: v0.1.1
     date: 2026-07-10
     changed:

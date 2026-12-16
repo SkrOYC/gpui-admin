@@ -7,7 +7,7 @@ entries:
       - "data-models/drafts.md invariant 5 and the envelope: a submitted Draft records the submission that wrote it, and confirmation, revocation, or rejection acts only on that generation, so confirming an earlier save no longer deletes newer input typed for the same Record. This refines how ruling T3 (reports/2026-12-10-interview-techspec.md) is applied without changing it; drafts.meta.yaml settles_when adds the case."
       - "contracts/form-input-catalog.meta.yaml settles_when: each Widget variant is driven through the failure states it can produce, because identity parsers and closed-choice widgets cannot fail parsing or membership through their public interface."
     upstream:
-      prd: v0.3.1
+      product: v0.3.1
       architecture: v0.3.2
     by: patch-lane
   - version: v0.5.2
@@ -18,7 +18,7 @@ entries:
     added:
       - "guidelines.md: a planned showcase-window recipe (owner GA-Z001) for the composed showcase, and a planned local meter command for the NFC meters on reference hardware (owner GA-Z003)."
     upstream:
-      prd: v0.3.0
+      product: v0.3.0
       architecture: v0.3.1
     by: patch-lane
   - version: v0.5.1
@@ -32,7 +32,7 @@ entries:
       - "GPUI_ADMIN_REQUIRE_PG and GPUI_ADMIN_REQUIRE_S3 were written as current; guidelines.md, provider-postgres.md, and object-store-s3.md now keep the existing SKIPPED grep gate as the adopted pattern and mark the variables decided, not built, added to the tests and the Linux job in ci.yml by the PostgreSQL Provider and S3 Object Store work."
       - "Legacy capability ids in rewritten lines: stack.yaml ICU4X CAP-210 to CAP-015, keyring CAP-702 to CAP-053, rust_decimal CAP-312 to CAP-027; guidelines.md CAP-103 to CAP-003; ADR-008 front matter CAP-608 to CAP-049; ADR-003 CAP-1003 to CAP-061."
     upstream:
-      prd: v0.3.0
+      product: v0.3.0
       architecture: v0.3.1
     by: stage
   - version: v0.5.0
@@ -67,7 +67,7 @@ entries:
       - "replica-entry sidecar and companion: entry.rs exists and is exercised."
       - "object_store.md and resource_builder.md no longer call built surfaces a planned shape."
     upstream:
-      prd: v0.3.0
+      product: v0.3.0
       architecture: v0.3.1
     by: stage
   - version: v0.4.7
@@ -76,7 +76,7 @@ entries:
       - "stack.yaml: the gpui-pre-platform evidence note quotes the workspace row with features x11 and wayland, which the Linux windowing fix enabled, and records that either feature alone compiles its display backend while the workspace enables both so one build covers Wayland and X11 sessions."
       - "ADR-011: the current-freeze declaration of gpui_platform carries the x11 and wayland features, so copying it no longer reproduces the headless Linux build."
     upstream:
-      prd: v0.2.3
+      product: v0.2.3
       architecture: v0.2.5
     by: stage
   - version: v0.4.6
@@ -86,7 +86,7 @@ entries:
       - "guidelines.md: the scalar-baseline paragraph keeps the uuid 1.23.4 manifest requirement and notes the 1.29.3 the dependency refresh locked; the 2026-12-10 verification note keeps its original uuid 1.23.4 reading and adds the refreshed one."
       - "stack.yaml: the uuid justification and the compatibility-policy scalar baseline call 1.23.4 the manifest requirement and 1.29.3 the locked version, instead of claiming the lock holds 1.23.4; the time and rust_decimal justifications quote the refreshed serde_core 1.0.230, serde 1.0.230, and arrayvec 0.7.9. guidelines.md: the scalar-baseline paragraph records that Cargo.lock already locks time 0.3.55 and rust_decimal 1.43.0, which EPIC-P added, and that uuid was a transitive lock entry before EPIC-P declared it."
     upstream:
-      prd: v0.2.3
+      product: v0.2.3
       architecture: v0.2.5
     by: stage
   - version: v0.4.5
@@ -106,7 +106,7 @@ entries:
       - "stack.yaml: insta 1.48.0 -> 1.49.0 (from the lockfile)"
       - "stack.yaml: anyhow 1.0.103 -> 1.0.105 (from the lockfile)"
     upstream:
-      prd: v0.2.3
+      product: v0.2.3
       architecture: v0.2.5
     by: derive
   - version: v0.4.4
@@ -117,7 +117,7 @@ entries:
       - "guidelines.md Implemented subsystem patterns section recording EPIC-C windowed list/dock/SPK-GA-C005, EPIC-D Replica & Mutation Core, and EPIC-F token-only derivation, shared AST drift engine, deterministic boot assertions, and SPK-GA-F006 200-resource build-budget recommendation."
     by: stage
     upstream:
-      prd: v0.2.3
+      product: v0.2.3
       architecture: v0.2.5
   - version: v0.4.3
     date: 2026-12-10
@@ -146,7 +146,7 @@ entries:
       - "stack.yaml ICU4X family and keyring rows (P1, no owning ticket); the compatibility policy names them instead."
     by: stage
     upstream:
-      prd: v0.2.3
+      product: v0.2.3
       architecture: v0.2.5
   - version: v0.3.9
     date: 2026-12-10
@@ -160,7 +160,7 @@ entries:
       - "guidelines.md records the convention the code adopted at b11c681: the workspace allows the cargo unused_dependencies lint because only the dependency-baseline epic edits manifests."
     by: patch-lane
     upstream:
-      prd: v0.2.2
+      product: v0.2.2
       architecture: v0.2.5
   - version: v0.3.7
     date: 2026-12-10
@@ -193,7 +193,7 @@ entries:
       - "The guidelines row that quoted the unlocked build-then-test conjunction was labeled GA-P001, but GA-P001 quotes the locked test row. The label now says what the row is and no ticket owns it. The command string is unchanged."
     by: patch-lane
     upstream:
-      prd: v0.2.2
+      product: v0.2.2
       architecture: v0.2.4
   - version: v0.3.4
     date: 2026-12-10
@@ -204,7 +204,7 @@ entries:
       - "Guidelines name the scalar baseline and no longer list rust_decimal as pin-at-planning. The Cargo.toml layout purpose names the baseline EPIC-P adds. Compatibility policy section 1 records the same baseline. The Snapshot exemplar balance field is rust_decimal::Decimal. Provider FilterValue, the builder FieldValue mirror, and the deep-link sentence name uuid::Uuid, time::OffsetDateTime, and rust_decimal::Decimal. No new ADR. The crates were already the exemplar and the contract, and a commodity version is cheap to reverse under compatibility policy section 2, so there is no second design. No product-scope change and no boundary change. provider/mod.rs and the snapshot emitter do not exist yet, and no consumer has used the pin, so compatibility policy section 3 owes no migration note."
     by: patch-lane
     upstream:
-      prd: v0.2.2
+      product: v0.2.2
       architecture: v0.2.4
   - version: v0.3.3
     date: 2026-12-10
@@ -214,7 +214,7 @@ entries:
       - "The compound command cargo run -p showcase --features tracer && cargo test -p gpui-admin-ui list::. No ticket verification command under tasks/epics quotes it. The tracer process is the tracer-window recipe, not that command."
     by: patch-lane
     upstream:
-      prd: v0.2.2
+      product: v0.2.2
       architecture: v0.2.3
   - version: v0.3.2
     date: 2026-12-10
@@ -223,7 +223,7 @@ entries:
       - "object_store.md cites architecture/flows/flow-mutation-lifecycle.md, chapter Object upload ordering, failure path object upload, for the crash-between-steps guarantee. object_store.meta.yaml flows already names flow-mutation-lifecycle. No other tech-spec record names an absorbed chapter flow."
     by: patch-lane
     upstream:
-      prd: v0.2.2
+      product: v0.2.2
       architecture: v0.2.3
   - version: v0.3.1
     date: 2026-12-10
@@ -234,7 +234,7 @@ entries:
       - "resource_builder assumption and companion name GA-R001 as the creator of resource/mod.rs. No owner field: GA-R001 scope.in names that path. Guidelines verification labels now name the ticket that quotes the command: GA-P001 workspace build and test (the label said GA-B001; only GA-P001 quotes it), GA-H001 HttpClient adapter tests, GA-M001 minimal replica, GA-M002 minimal mutation and form, GA-R001 builder tests and rustdoc, GA-Q001 scaffolder goldens. Command strings are unchanged."
     by: patch-lane
     upstream:
-      prd: v0.2.2
+      product: v0.2.2
       architecture: v0.2.2
   - version: v0.3.0
     date: 2026-12-09
@@ -250,7 +250,7 @@ entries:
       - "Verification commands for the pre-rename spike paths test -s .constitution/spikes/SPK-C005.md and test -s .constitution/spikes/SPK-F006.md. No ticket verification command quotes them. The SPK-GA-C005.md and SPK-GA-F006.md rows stay. No verification-command row was added: every command an active ticket quotes, and every command Stage 4 will quote, is already listed."
     by: stage
     upstream:
-      prd: v0.2.2
+      product: v0.2.2
       architecture: v0.2.2
   - version: v0.2.2
     date: 2026-12-09
@@ -263,7 +263,7 @@ entries:
       - "Raw copies under tech-spec/contracts and tech-spec/data-models: provider.rs, object_store.rs, resource_builder.rs, schema-snapshot.rs, showcase-backend.sql, workspace-layout.schema.json."
     by: patch-lane
     upstream:
-      prd: v0.2.1
+      product: v0.2.1
       architecture: v0.2.1
   - version: v0.2.1
     date: 2026-12-09
@@ -276,7 +276,7 @@ entries:
       - "gpui's pin is 0.2.2, the version Cargo.lock locks. ADR-011's git rev is the policy and is not in the lockfile yet, so it is not the pin."
     by: stage
     upstream:
-      prd: v0.2.1
+      product: v0.2.1
       architecture: v0.2.0
   - version: v0.2.0
     date: 2026-08-21
@@ -295,7 +295,7 @@ entries:
       - "BOM: MinIO in showcase compose (ADR-008 amendment); ICU4X formatting family, keyring, and rust_decimal added as pin-at-planning entries; bulk methods plus typed PermissionHints vocabulary in provider.rs"
     by: migrate
     upstream:
-      prd: v0.2.0
+      product: v0.2.0
       architecture: v0.2.0
   - version: v0.1.1
     date: 2026-07-10

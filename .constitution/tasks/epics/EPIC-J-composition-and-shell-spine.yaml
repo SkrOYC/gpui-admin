@@ -115,7 +115,7 @@ tickets:
     stop_conditions:
       - "STOP if persisting edge docks needs substrate state beyond DockArea dump and load; free floating stays P2 (CAP-062) and is not built."
     description: >-
-      CAP-035 and data-models/workspace-layout.md, format 2. Operators split Panels, group them into tabs, dock them to the left, right, and bottom edges, and maximize one Panel temporarily through the substrate's zoom; zoom is never persisted. The persisted envelope gains per-Workspace edge docks (open flag, size, panel tree) and drops the lossy Tiles variant; format-1 files are backed up as .bak-v1 and migrated in the loader (no docks, every tiles node to a tabs node with the same leaves in order). Leaf state carries the canonical Record id for show and edit, the query for list, and the create slot for create. The committed schema is regenerated from the persisted types. Unknown kinds keep restoring as placeholders. Settles on acceptance: tech-spec/data-models/workspace-layout.schema.meta.yaml (format 2); prd/capabilities.yaml#CAP-036 (re-verified); tech-spec/contracts/shell.meta.yaml (edge docks round trip).
+      CAP-035 and data-models/workspace-layout.md, format 2. Operators split Panels, group them into tabs, dock them to the left, right, and bottom edges, and maximize one Panel temporarily through the substrate's zoom; zoom is never persisted. The persisted envelope gains per-Workspace edge docks (open flag, size, panel tree) and drops the lossy Tiles variant; format-1 files are backed up as .bak-v1 and migrated in the loader (no docks, every tiles node to a tabs node with the same leaves in order). Leaf state carries the canonical Record id for show and edit, the query for list, and the create slot for create. The committed schema is regenerated from the persisted types. Unknown kinds keep restoring as placeholders. Settles on acceptance: tech-spec/data-models/workspace-layout.schema.meta.yaml (format 2); product/capabilities.yaml#CAP-036 (re-verified); tech-spec/contracts/shell.meta.yaml (edge docks round trip).
     acceptance:
       mode: contract_test
       evidence: |
@@ -140,7 +140,7 @@ tickets:
     stop_conditions:
       - "STOP if breadcrumbs become necessary to complete the sidebar; they are P1 (R10)."
     description: >-
-      CAP-041 (P0 by R10). The sidebar lists the application's Resources in the sections the composition builder declares; registered Resources not placed in a section appear in a default section (lenient sidebar). Activating an entry with pointer or keyboard opens that Resource's List panel. Settles on acceptance: prd/capabilities.yaml#CAP-041 (repository evidence beside the ruling).
+      CAP-041 (P0 by R10). The sidebar lists the application's Resources in the sections the composition builder declares; registered Resources not placed in a section appear in a default section (lenient sidebar). Activating an entry with pointer or keyboard opens that Resource's List panel. Settles on acceptance: product/capabilities.yaml#CAP-041 (repository evidence beside the ruling).
     acceptance:
       mode: gherkin
       evidence: |
@@ -188,7 +188,7 @@ tickets:
     stop_conditions:
       - "STOP if the example needs an environment variable for configuration beyond what the recipe passes; guidelines forbid it."
     description: >-
-      R18 feature example examples/shell (package example-shell, publish = false) composed through the facade over two MockProvider bindings with synthetic data and two Snapshot namespaces, emitting one example_probe line per observation. This ticket makes the feature-example-window recipe runnable for every later feature example. Observations: window app_id and title set; sidebar sections with a default section; a split, a tab group, an edge dock opened, one panel maximized and restored; quit and relaunch restore splits, tabs, and docks (zoom not restored). The new member is appended to the shared root manifest. Settles on acceptance: tech-spec/contracts/shell.meta.yaml (arrangement and window half; Follow and edit focus settle with GA-X006); prd/capabilities.yaml#CAP-035 (repository evidence beside the ruling); prd/capabilities.yaml#CAP-048 (two typed bindings composed, Provider half with GA-L006).
+      R18 feature example examples/shell (package example-shell, publish = false) composed through the facade over two MockProvider bindings with synthetic data and two Snapshot namespaces, emitting one example_probe line per observation. This ticket makes the feature-example-window recipe runnable for every later feature example. Observations: window app_id and title set; sidebar sections with a default section; a split, a tab group, an edge dock opened, one panel maximized and restored; quit and relaunch restore splits, tabs, and docks (zoom not restored). The new member is appended to the shared root manifest. Settles on acceptance: tech-spec/contracts/shell.meta.yaml (arrangement and window half; Follow and edit focus settle with GA-X006); product/capabilities.yaml#CAP-035 (repository evidence beside the ruling); product/capabilities.yaml#CAP-048 (two typed bindings composed, Provider half with GA-L006).
     acceptance:
       mode: live_probe
       recipe: feature-example-window
