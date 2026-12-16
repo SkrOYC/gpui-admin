@@ -4,6 +4,17 @@
 //! `Resource`, `Create<Record>`, Snapshot namespace marker, `FieldSet` width
 //! assertion, and `DerivedResource` registration glue is synthesized purely
 //! from the token stream of the committed Snapshot module.
+//!
+//! The emitted `Namespace` item lives beside the resource submodules, so
+//! every Resource in one `#[snapshot]` expansion shares one namespace type.
+//! For several separately expanded `#[resource_snapshot]` modules belonging
+//! to the same non-default Snapshot, pass the same
+//! `namespace = path/to/Namespace` item to each expansion.
+//!
+//! Every macro-generated struct carrying serde derives (the `Create<Record>`
+//! payload) also carries `#[serde(crate = "<core>::derived::serde")]`, so
+//! adopters depending only on the facade — with no direct `serde` dependency
+//! — compile cleanly: `serde_derive` otherwise emits `extern crate serde`.
 
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote};
@@ -434,14 +445,33 @@ fn build_create_struct(
     } else {
         quote!(#[derive(Clone, Debug, PartialEq, #core_path::derived::serde::Serialize, #core_path::derived::serde::Deserialize)])
     };
+    let serde_crate = serde_crate_path(core_path);
 
     Ok(quote! {
         /// Derived create payload excluding `server_owned` fields.
         #create_derives
+        #[serde(crate = #serde_crate)]
         pub struct #create_ident {
             #(#create_fields,)*
         }
     })
+}
+
+/// Renders the hidden serde re-export path for `#[serde(crate = "...")]` as a
+/// clean string with no whitespace around `::`, derived from `core_path`.
+fn serde_crate_path(core_path: &Path) -> String {
+    let mut rendered = String::new();
+    if core_path.leading_colon.is_some() {
+        rendered.push_str("::");
+    }
+    let segments: Vec<String> = core_path
+        .segments
+        .iter()
+        .map(|segment| segment.ident.to_string())
+        .collect();
+    rendered.push_str(&segments.join("::"));
+    rendered.push_str("::derived::serde");
+    rendered
 }
 
 fn marker_item_tokens(resource_ident: &Ident, emit: bool) -> TokenStream {
@@ -1147,5 +1177,73 @@ mod tests {
         let code = expanded.to_string();
         assert!(code.contains("impl :: gpui_admin_core :: provider :: FieldIdent for UserField"));
         assert!(!code.contains("FieldIdent for StatusField"));
+    }
+
+    fn simple_user_module() -> ItemMod {
+        syn::parse_quote! {
+            pub mod user {
+                pub struct User {
+                    pub id: i64,
+                    pub name: String,
+                }
+                pub enum UserField { Id, Name }
+                pub const FIELDS: &[FieldMeta] = &[
+                    FieldMeta { field: UserField::Id, name: "id", nullable: false, server_owned: true, unique: true, kind: FieldKind::I64 },
+                    FieldMeta { field: UserField::Name, name: "name", nullable: false, server_owned: false, unique: false, kind: FieldKind::Text },
+                ];
+            }
+        }
+    }
+
+    #[test]
+    fn create_payload_emits_serde_crate_attribute_for_default_core_path() {
+        let args: ResourceSnapshotArgs =
+            syn::parse_quote!(format = 2, key = "users", resource = Users);
+        let expanded =
+            expand_resource_snapshot(args, simple_user_module()).expect("expand default core");
+        let compact: String = expanded
+            .to_string()
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        assert!(
+            compact.contains("#[serde(crate=\"::gpui_admin_core::derived::serde\")]"),
+            "expected serde crate attribute for default core path in `{compact}`"
+        );
+    }
+
+    #[test]
+    fn create_payload_emits_serde_crate_attribute_for_facade_core_path() {
+        let args: ResourceSnapshotArgs = syn::parse_quote!(
+            format = 2,
+            key = "users",
+            resource = Users,
+            core = ::gpui_admin::__private::core
+        );
+        let expanded =
+            expand_resource_snapshot(args, simple_user_module()).expect("expand facade core");
+        let compact: String = expanded
+            .to_string()
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        assert!(
+            compact.contains("#[serde(crate=\"::gpui_admin::__private::core::derived::serde\")]"),
+            "expected serde crate attribute for facade core path in `{compact}`"
+        );
+    }
+
+    #[test]
+    fn serde_crate_path_renders_cleanly_without_spaces() {
+        let default_path: Path = syn::parse_quote!(::gpui_admin_core);
+        assert_eq!(
+            serde_crate_path(&default_path),
+            "::gpui_admin_core::derived::serde"
+        );
+        let facade_path: Path = syn::parse_quote!(::gpui_admin::__private::core);
+        assert_eq!(
+            serde_crate_path(&facade_path),
+            "::gpui_admin::__private::core::derived::serde"
+        );
     }
 }

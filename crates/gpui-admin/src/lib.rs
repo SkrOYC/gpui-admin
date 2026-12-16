@@ -38,7 +38,11 @@
 //!     }
 //!
 //!     /// The Record shape. Field order = Snapshot canonical order.
+//!     ///
+//!     /// `#[serde(crate = "::gpui_admin::serde")]` keeps this compilable in
+//!     /// an adopter crate with no direct `serde` dependency.
 //!     #[derive(Clone, Debug, PartialEq, gpui_admin::serde::Serialize, gpui_admin::serde::Deserialize)]
+//!     #[serde(crate = "::gpui_admin::serde")]
 //!     pub struct User {
 //!         pub id: uuid::Uuid,
 //!         pub name: String,
