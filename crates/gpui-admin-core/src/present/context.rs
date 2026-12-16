@@ -142,8 +142,18 @@ impl PresentationContext {
     }
 
     #[cfg(test)]
+    pub(crate) fn with_machine_resolution(machine: MachineZoneResolution) -> Self {
+        Self::from_machine_resolution(machine)
+    }
+
+    #[cfg(test)]
     pub(crate) fn refresh_machine_zone_with(&self, machine_zone: Option<&'static str>) {
         self.refresh_with_resolution(MachineZoneResolution::injected(machine_zone));
+    }
+
+    #[cfg(test)]
+    pub(crate) fn refresh_machine_zone_resolution(&self, machine: MachineZoneResolution) {
+        self.refresh_with_resolution(machine);
     }
 
     fn refresh_with_resolution(&self, machine: MachineZoneResolution) {

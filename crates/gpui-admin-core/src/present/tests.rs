@@ -722,3 +722,134 @@ fn machine_zone_unavailable_warning_is_emitted_once() {
             .all(|event| event.contains("machine zone unavailable"))
     );
 }
+
+use super::zone::MachineZoneResolution;
+
+fn posix_machine_zone_resolution() -> MachineZoneResolution {
+    let zone =
+        jiff::tz::TimeZone::posix("EST5EDT,M3.2.0/2,M11.1.0/2").expect("valid POSIX TZ string");
+    assert!(
+        zone.iana_name().is_none(),
+        "a POSIX TZ zone carries no IANA name"
+    );
+    assert!(!zone.is_unknown());
+    MachineZoneResolution::from_system_time_zone(Ok(zone))
+}
+
+#[test]
+fn nameless_posix_machine_zone_classifies_unavailable_and_round_trips() {
+    let resolution = posix_machine_zone_resolution();
+    assert!(
+        matches!(resolution, MachineZoneResolution::Unavailable),
+        "a nameless POSIX machine zone must be unavailable, not resolved: {resolution:?}"
+    );
+
+    let context = PresentationContext::with_machine_resolution(resolution);
+    assert_eq!(context.machine_zone_label(), MACHINE_ZONE_UNAVAILABLE_LABEL);
+
+    let instant = utc_datetime(2024, 5, 1, 12, 34, 56, 0);
+    let formatted = context.format(instant, DisplayZone::Machine);
+    assert!(formatted.is_machine_zone_unavailable());
+    assert_eq!(formatted.zone_label(), Some(MACHINE_ZONE_UNAVAILABLE_LABEL));
+    assert_eq!(formatted.text(), "2024-05-01 12:34:56 +00:00");
+    assert!(
+        formatted.canonical().ends_with("[UTC]"),
+        "canonical text must annotate UTC, never Etc/Unknown: {}",
+        formatted.canonical()
+    );
+    assert!(
+        !formatted.canonical().contains("Etc/Unknown"),
+        "the reserved Etc/Unknown marker must never be emitted"
+    );
+
+    assert_roundtrip(
+        &context,
+        PresentationValue::TimestampAware(instant),
+        DisplayZone::Machine,
+    );
+}
+
+#[test]
+fn unknown_time_zone_classifies_unavailable_and_round_trips() {
+    let resolution =
+        MachineZoneResolution::from_system_time_zone(Ok(jiff::tz::TimeZone::unknown()));
+    assert!(
+        matches!(resolution, MachineZoneResolution::Unavailable),
+        "the reserved unknown zone must be unavailable: {resolution:?}"
+    );
+
+    let context = PresentationContext::with_machine_resolution(resolution);
+    let instant = utc_datetime(2024, 5, 1, 12, 34, 56, 0);
+    let formatted = context.format(instant, DisplayZone::Machine);
+    assert!(formatted.is_machine_zone_unavailable());
+    assert_eq!(formatted.zone_label(), Some(MACHINE_ZONE_UNAVAILABLE_LABEL));
+    assert!(formatted.canonical().ends_with("[UTC]"));
+
+    assert_roundtrip(
+        &context,
+        PresentationValue::TimestampAware(instant),
+        DisplayZone::Machine,
+    );
+}
+
+#[test]
+fn machine_zone_refresh_between_unavailable_and_named_bumps_generation() {
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let subscriber = CaptureSubscriber {
+        events: events.clone(),
+    };
+    let instant = utc_datetime(2024, 5, 1, 12, 0, 0, 0);
+
+    tracing::subscriber::with_default(subscriber, || {
+        let context = PresentationContext::with_machine_resolution(posix_machine_zone_resolution());
+        assert_eq!(context.generation(), 0);
+        assert_eq!(context.machine_zone_label(), MACHINE_ZONE_UNAVAILABLE_LABEL);
+        let _ = context.format(instant, DisplayZone::Machine);
+        let _ = context.format(instant, DisplayZone::Machine);
+
+        context.refresh_machine_zone_with(Some("Europe/Berlin"));
+        assert_eq!(context.generation(), 1);
+        assert_eq!(context.machine_zone_label(), "Europe/Berlin");
+        let resolved = context.format(instant, DisplayZone::Machine);
+        assert!(!resolved.is_machine_zone_unavailable());
+        assert_eq!(resolved.zone_label(), Some("Europe/Berlin"));
+
+        context.refresh_machine_zone_resolution(posix_machine_zone_resolution());
+        assert_eq!(context.generation(), 2);
+        assert_eq!(context.machine_zone_label(), MACHINE_ZONE_UNAVAILABLE_LABEL);
+        let fallback = context.format(instant, DisplayZone::Machine);
+        assert!(fallback.is_machine_zone_unavailable());
+        assert!(fallback.canonical().ends_with("[UTC]"));
+    });
+
+    let events = events.lock().expect("capture lock");
+    assert_eq!(
+        events.len(),
+        2,
+        "one warning per unavailable machine-zone generation across refreshes: {events:?}"
+    );
+    assert!(
+        events
+            .iter()
+            .all(|event| event.contains("machine zone unavailable"))
+    );
+}
+
+#[test]
+fn etc_unknown_named_zone_fails_validation_and_boot_assertion() {
+    assert!(
+        validate_zone(DisplayZone::Named("Etc/Unknown")).is_err(),
+        "the reserved Etc/Unknown marker is not a declared civil-time zone"
+    );
+
+    let set = BootRegistrationSet::new()
+        .with_display_zone(DisplayZone::Named("Etc/Unknown"), "users.list");
+    let errors = check_boot_registrations(&set).expect_err("Etc/Unknown must fail boot");
+    assert_eq!(
+        errors,
+        vec![BootAssertionError::UnknownDisplayZone {
+            zone: DisplayZone::Named("Etc/Unknown"),
+            owner: "users.list",
+        }]
+    );
+}

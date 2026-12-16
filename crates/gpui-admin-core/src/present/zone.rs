@@ -140,28 +140,51 @@ impl ZoneResolution {
 }
 
 /// The machine-zone half of a [`PresentationContext`](super::PresentationContext).
+///
+/// `Resolved` structurally carries a verified IANA name, so formatting can
+/// never fall back to the meaningless reserved `Etc/Unknown` marker: either a
+/// real IANA name is emitted, or the machine zone is `Unavailable` and the
+/// UTC fallback with its explicit label applies.
 #[derive(Clone)]
 pub(crate) enum MachineZoneResolution {
-    /// A usable machine zone. `injected_name` is present only for the
-    /// deterministic constructor; normal construction uses the name detected
-    /// by `jiff` when one is available.
-    Resolved {
-        zone: TimeZone,
-        injected_name: Option<&'static str>,
-    },
-    /// No machine zone could be resolved. Formatting falls back to UTC.
+    /// A usable machine zone whose detected or injected IANA name resolved in
+    /// the zone database available to this process.
+    Resolved { zone: TimeZone, iana_name: String },
+    /// No usable machine zone could be resolved: detection errored, the zone
+    /// is the reserved unknown marker, or it carries no IANA name (for
+    /// example a POSIX `TZ` string or a nameless TZif `/etc/localtime` copy).
+    /// Formatting falls back to UTC.
     Unavailable,
 }
 
 impl MachineZoneResolution {
     pub(crate) fn system() -> Self {
-        match TimeZone::try_system() {
-            Ok(zone) if !zone.is_unknown() => Self::Resolved {
-                zone,
-                injected_name: None,
-            },
-            _ => Self::Unavailable,
+        Self::from_system_time_zone(TimeZone::try_system())
+    }
+
+    /// Classifies the outcome of system machine-zone detection.
+    ///
+    /// This is factored out of [`Self::system`] so the classification rules
+    /// can be tested deterministically without mutating process-wide
+    /// environment variables. A detection result only counts as resolved when
+    /// the zone is not the reserved unknown marker, carries an IANA name, and
+    /// that name itself resolves to a non-unknown zone in the database
+    /// available to this process.
+    pub(crate) fn from_system_time_zone(result: Result<TimeZone, jiff::Error>) -> Self {
+        let Ok(zone) = result else {
+            return Self::Unavailable;
+        };
+        if zone.is_unknown() {
+            return Self::Unavailable;
         }
+        let Some(iana_name) = zone.iana_name() else {
+            return Self::Unavailable;
+        };
+        if resolve_zone_name(iana_name).is_err() {
+            return Self::Unavailable;
+        }
+        let iana_name = iana_name.to_owned();
+        Self::Resolved { zone, iana_name }
     }
 
     pub(crate) fn injected(name: Option<&'static str>) -> Self {
@@ -169,35 +192,25 @@ impl MachineZoneResolution {
             return Self::Unavailable;
         };
         match resolve_named_zone(name) {
-            Ok(zone) => Self::Resolved {
-                zone,
-                injected_name: Some(name),
-            },
+            Ok(zone) => {
+                let iana_name = zone
+                    .iana_name()
+                    .map_or_else(|| name.to_owned(), str::to_owned);
+                Self::Resolved { zone, iana_name }
+            }
             Err(_) => Self::Unavailable,
         }
     }
 
     pub(crate) fn as_zone_resolution(&self) -> ZoneResolution {
         match self {
-            Self::Resolved {
-                zone,
-                injected_name,
-            } => {
-                let canonical_name = zone.iana_name().map_or_else(
-                    || injected_name.map_or_else(|| "Etc/Unknown".to_owned(), str::to_owned),
-                    str::to_owned,
-                );
-                let label = zone
-                    .iana_name()
-                    .map_or_else(|| canonical_name.clone(), str::to_owned);
-                ZoneResolution {
-                    zone: zone.clone(),
-                    canonical_name,
-                    label,
-                    machine_unavailable: false,
-                    valid: true,
-                }
-            }
+            Self::Resolved { zone, iana_name } => ZoneResolution {
+                zone: zone.clone(),
+                canonical_name: iana_name.clone(),
+                label: iana_name.clone(),
+                machine_unavailable: false,
+                valid: true,
+            },
             Self::Unavailable => {
                 ZoneResolution::utc_fallback(super::MACHINE_ZONE_UNAVAILABLE_LABEL.to_owned(), true)
             }
@@ -206,16 +219,7 @@ impl MachineZoneResolution {
 
     pub(crate) fn label(&self) -> String {
         match self {
-            Self::Resolved {
-                zone,
-                injected_name,
-            } => injected_name.map_or_else(
-                || {
-                    zone.iana_name()
-                        .map_or_else(|| "machine zone".to_owned(), str::to_owned)
-                },
-                str::to_owned,
-            ),
+            Self::Resolved { iana_name, .. } => iana_name.clone(),
             Self::Unavailable => super::MACHINE_ZONE_UNAVAILABLE_LABEL.to_owned(),
         }
     }
@@ -224,10 +228,9 @@ impl MachineZoneResolution {
 impl fmt::Debug for MachineZoneResolution {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Resolved { injected_name, .. } => f
+            Self::Resolved { iana_name, .. } => f
                 .debug_struct("MachineZoneResolution::Resolved")
-                .field("label", &self.label())
-                .field("injected_name", injected_name)
+                .field("iana_name", iana_name)
                 .finish(),
             Self::Unavailable => f.write_str("MachineZoneResolution::Unavailable"),
         }
