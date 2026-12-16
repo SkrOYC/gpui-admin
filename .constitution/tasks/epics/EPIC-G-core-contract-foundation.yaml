@@ -231,7 +231,7 @@ closeout:
   changelog_entries:
     - directory: tech-spec
       type: changed
-      text: "Provider contract X1/X3 (GA-G001, Compatibility Policy §3 migration): Resource::Id now requires Serialize + DeserializeOwned; nulls sort largest (last under Asc, first under Desc); GetListResult gains drifted: Vec<DriftedRow<R>> (existing struct literals add drifted: Vec::new()). Paired conformance obligations query.sort.nulls_largest, query.drifted_rows, and query.drifted_rows.scripted enforce these rules, and Replica installs drifted rows as contained DriftError slots at exact window positions."
+      text: "Provider contract X1/X3 (GA-G001, Compatibility Policy §3 migration): Resource::Id now requires Serialize + DeserializeOwned; nulls sort largest (last under Asc, first under Desc); GetListResult gains drifted: Vec<DriftedRow<R>> (existing struct literals add drifted: Vec::new()). Paired conformance obligations query.sort.nulls, query.drifted_rows, and query.drifted_rows.scripted enforce these rules, and Replica installs drifted rows as contained DriftError slots at exact window positions."
     - directory: tech-spec
       type: added
       text: "Public gpui-admin-core::provider::DedicatedRuntime (extracted from http.rs with bounded shutdown and safe join ownership) and redacting zeroizing Secret<T> on zeroize 1.9.2 without Serialize (GA-G002); ObjectStore trait docs aligned to object_store.md invariants 3-4."
@@ -247,7 +247,7 @@ closeout:
   candidate_terms: []
   routed_upstream:
     - stage: tech-spec
-      item: "Update assumption/note wording in tech-spec/contracts/provider.meta.yaml and tech-spec/contracts/resource_builder.meta.yaml to remove stale statements that the 2026-12-10 additive changes are not yet built."
+      item: "Update assumption/note wording in tech-spec/contracts/provider.meta.yaml and tech-spec/contracts/resource_builder.meta.yaml to remove stale statements that the 2026-12-10 additive changes are not yet built, and update tech-spec/contracts/connectivity.meta.yaml and tech-spec/contracts/presentation.meta.yaml to remove stale statements that the connectivity file / presentation module do not yet exist."
     - stage: tech-spec
       item: "Record in presentation.md / ADR-013 whether RFC 9557 elective zone suffixes that conflict with an explicit offset stay ignored while unresolvable zone suffixes are rejected, and clarify F64/integer non-canonical input leniency (NaN/inf, leading +) ahead of GA-O006 forms work."
     - stage: tech-spec
@@ -288,20 +288,20 @@ closeout:
       evidence:
         kind: repository
         ref: crates/gpui-admin-conformance/src/suite.rs
-        version: 2e898ba6c25ba17791f0c8f7584e87b13bb501f5
+        version: undefined
         date: 2026-12-16
-        note: "Re-verified with X1 Resource::Id serde bounds (plus compile-fail doctest), X3 nulls-largest sort (query.sort.nulls_largest), and X3 GetListResult::drifted (query.drifted_rows and query.drifted_rows.scripted) via cargo test --workspace --locked (exit 0)."
+        note: "Re-verified with X1 Resource::Id serde bounds (plus compile-fail doctest), X3 nulls-largest sort (query.sort.nulls), and X3 GetListResult::drifted (query.drifted_rows and query.drifted_rows.scripted) via cargo test --workspace --locked (exit 0)."
     - record: tech-spec/contracts/replica-entry.meta.yaml
       evidence:
         kind: repository
         ref: crates/gpui-admin-core/src/replica/entry.rs
-        version: 2e898ba6c25ba17791f0c8f7584e87b13bb501f5
+        version: undefined
         date: 2026-12-16
         note: "Re-verified with drifted rows installed as contained DriftError slots at exact window positions while siblings remain usable via cargo test --locked -p gpui-admin-core replica:: and gpui-admin-ui list:: (exit 0)."
     - record: tech-spec/contracts/resource_builder.meta.yaml
       evidence:
         kind: repository
         ref: crates/gpui-admin-core/src/resource/tests.rs
-        version: 2e898ba6c25ba17791f0c8f7584e87b13bb501f5
+        version: undefined
         date: 2026-12-16
         note: "Re-verified with SnapshotNamespace, DefaultNamespace, DerivedResource::Namespace, ResourceBuilder::inherit_undo_window, FieldBuilder::no_draft, and Projection::in_zone via cargo test --locked -p gpui-admin-core resource:: and derived, cargo test --locked -p gpui-admin-macros, and cargo test --locked -p gpui-admin (exit 0)."
