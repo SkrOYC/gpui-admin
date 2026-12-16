@@ -246,7 +246,6 @@ layout:
     purpose: "Contract traits, error taxonomy, capabilities, the reqwest HttpClient adapter (http.rs), the Object Store port (object_store.rs, tech-spec/contracts/object_store.md), and, as they land, the public DedicatedRuntime (ADR-014), Secret (ADR-016), and the per-binding connectivity state machine (connectivity.rs, tech-spec/contracts/connectivity.md). Module root is mod.rs (tech-spec/contracts/provider.md)."
   - path: crates/gpui-admin-core/src/present
     purpose: "Pure, headless presentation: zone resolution through jiff, canonical value text, and parsing for every Field kind (ADR-013, tech-spec/contracts/presentation.md)."
-    exists: false
   - path: crates/gpui-admin-core/src/replica
     purpose: "Record store, query entries, overlay, and invalidation."
   - path: crates/gpui-admin-core/src/mutation
