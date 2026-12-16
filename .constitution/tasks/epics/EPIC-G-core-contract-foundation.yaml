@@ -166,7 +166,7 @@ tickets:
         Corpus: a fixed table of values per kind plus the DST transitions of the named zones in the pinned tzdb bundle.
     flows: [flow-mutation-lifecycle, flow-windowed-browsing]
     certainty: assumed
-    status: planned
+    status: done
   - id: GA-G005
     title: Snapshot namespace marker and declaration additions
     type: Feature

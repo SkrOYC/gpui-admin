@@ -19,6 +19,7 @@ mod view;
 #[cfg(test)]
 mod tests;
 
+pub use crate::present::DisplayZone;
 pub use builder::{
     DEFAULT_PROVIDER_BINDING, FieldBuilder, FieldDecl, FieldValidator, ResourceBuilder,
     ResourceDecl, ResourceLabel, resource,

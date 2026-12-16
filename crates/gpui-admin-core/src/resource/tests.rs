@@ -6,6 +6,7 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::present::DisplayZone;
 use crate::provider::{FieldIdent, FieldSet, FilterValue, Resource, SortDir};
 
 use super::{
@@ -546,6 +547,83 @@ fn tracer_declaration_matches_expected_views_layout_and_relations() {
     assert_eq!(report.resources().len(), 4);
     assert_eq!(report.relations().len(), 5);
     assert_eq!(report.unverified_relations().count(), 0);
+}
+
+#[test]
+fn projection_zone_defaults_to_machine_and_does_not_change_fetch_identity() {
+    let base = Projection::<User>::from([UserField::Name, UserField::LastSeenAt]);
+    assert_eq!(base.zone(), DisplayZone::Machine);
+
+    let zoned = base.clone().in_zone(DisplayZone::Named("Europe/Berlin"));
+    assert_eq!(zoned.zone(), DisplayZone::Named("Europe/Berlin"));
+    assert_eq!(zoned.fields(), base.fields());
+    assert_eq!(zoned.field_set(), base.field_set());
+    assert_ne!(zoned, base);
+    assert_eq!(zoned.clone(), zoned);
+}
+
+#[test]
+fn erased_declaration_collects_distinct_projection_zones_from_every_view() {
+    let decl = resource::<User>()
+        .list(|l| {
+            l.projection(
+                Projection::from([UserField::Name, UserField::LastSeenAt])
+                    .in_zone(DisplayZone::Named("Europe/Berlin")),
+            )
+        })
+        .show(
+            Projection::from([UserField::Name, UserField::CreatedAt])
+                .in_zone(DisplayZone::Named("America/New_York")),
+        )
+        .create(|f| {
+            f.section("Identity", |s| {
+                s.projection(
+                    Projection::from([UserField::Name])
+                        .in_zone(DisplayZone::Named("Europe/Berlin")),
+                )
+            })
+        })
+        .edit(|f| {
+            f.columns(2, |c| {
+                c.projection(
+                    Projection::from([UserField::CreatedAt])
+                        .in_zone(DisplayZone::Named("Pacific/Chatham")),
+                )
+            })
+        })
+        .build();
+
+    let erased = decl.erase();
+    assert_eq!(
+        erased.display_zones(),
+        &[
+            DisplayZone::Named("America/New_York"),
+            DisplayZone::Named("Europe/Berlin"),
+            DisplayZone::Named("Pacific/Chatham"),
+        ]
+    );
+}
+
+#[test]
+fn plain_array_projections_keep_machine_zone_in_list_show_and_forms() {
+    let decl = resource::<User>()
+        .list(|l| l.projection([UserField::Name]))
+        .show([UserField::Name])
+        .create(|f| f.projection([UserField::Name]))
+        .edit(|f| f.projection([UserField::Name]))
+        .build();
+
+    assert_eq!(
+        decl.list()
+            .and_then(|list| list.projection())
+            .map(Projection::zone),
+        Some(DisplayZone::Machine)
+    );
+    assert_eq!(
+        decl.show().map(Projection::zone),
+        Some(DisplayZone::Machine)
+    );
+    assert_eq!(decl.erase().display_zones(), &[DisplayZone::Machine]);
 }
 
 // ---------------------------------------------------------------------------

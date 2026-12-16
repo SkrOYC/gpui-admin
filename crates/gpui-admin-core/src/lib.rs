@@ -10,6 +10,8 @@
 pub mod derived;
 /// The Mutation lifecycle (R3).
 pub mod mutation;
+/// Canonical scalar presentation.
+pub mod present;
 /// The Provider contract and Gateway (R1).
 pub mod provider;
 /// The resource registry.
