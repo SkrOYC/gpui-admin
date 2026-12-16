@@ -36,7 +36,7 @@ tickets:
     stop_conditions:
       - "STOP if Follow needs a dock event bus; the substrate has none and shell.md decides ordinary entity observation."
     description: >-
-      CAP-037 (contracts/shell.md, Follow). A Show panel opened from a List subscribes to that List panel's selection through ordinary GPUI entity observation and shows each newly selected Record through the Show panel's show-this-Record operation. Closing the source List drops the subscription; the follower freezes on its last Record and becomes an ordinary panel. Edit and Create panels never subscribe. Legacy capability ids and stale epic pointers in comments of files this epic touches (for example the pre-constitution "lands in Epic G" note in registry/mod.rs, unrelated to the current EPIC-G) are rewritten to current ids in passing. Settles on acceptance: prd/capabilities.yaml#CAP-037.
+      CAP-037 (contracts/shell.md, Follow). A Show panel opened from a List subscribes to that List panel's selection through ordinary GPUI entity observation and shows each newly selected Record through the Show panel's show-this-Record operation. Closing the source List drops the subscription; the follower freezes on its last Record and becomes an ordinary panel. Edit and Create panels never subscribe. Legacy capability ids and stale epic pointers in comments of files this epic touches (for example the pre-constitution "lands in Epic G" note in registry/mod.rs, unrelated to the current EPIC-G) are rewritten to current ids in passing. Settles on acceptance: product/capabilities.yaml#CAP-037.
     acceptance:
       mode: gherkin
       evidence: |
@@ -67,7 +67,7 @@ tickets:
     stop_conditions:
       - "STOP if keyboard focus can only follow select_panel implicitly; shell.md requires moving focus explicitly."
     description: >-
-      CAP-038 (contracts/shell.md, Edit focus). The Shell keeps a map from RecordKey (binding, Resource key, canonical id through serde) to the PanelId of the open Edit panel. Opening Edit for a key in the map selects that panel and explicitly moves keyboard focus to it instead of mounting a duplicate; otherwise it mounts a new Edit panel and inserts the key; closing removes it. The same key is the Draft lease key, so one live Edit panel writes a Draft. Settles on acceptance: prd/capabilities.yaml#CAP-038.
+      CAP-038 (contracts/shell.md, Edit focus). The Shell keeps a map from RecordKey (binding, Resource key, canonical id through serde) to the PanelId of the open Edit panel. Opening Edit for a key in the map selects that panel and explicitly moves keyboard focus to it instead of mounting a duplicate; otherwise it mounts a new Edit panel and inserts the key; closing removes it. The same key is the Draft lease key, so one live Edit panel writes a Draft. Settles on acceptance: product/capabilities.yaml#CAP-038.
     acceptance:
       mode: gherkin
       evidence: |
@@ -125,7 +125,7 @@ tickets:
     stop_conditions:
       - "STOP if OS-level scheme registration becomes necessary; it is P1 (CAP-040)."
     description: >-
-      CAP-039's Shell half and the deep-link-entry recipe. With a deep-link scheme composed, the Operator can paste or type a link into in-app entry: a valid link opens a fresh Workspace window holding one primary Panel (Show for a Record link, List with the typed Query for a List link); an unknown Resource key opens the honest not-found panel; unparseable query parts are dropped with a visible notice naming them. A copy-link action emits the link of the focused Record or List. Builds examples/deep-link (package example-deep-link, publish = false) composed through the facade over MockProvider, appended to the shared root manifest, and makes the deep-link-entry recipe runnable. Settles on acceptance: prd/capabilities.yaml#CAP-039; tech-spec/contracts/deep_link.meta.yaml (entry half).
+      CAP-039's Shell half and the deep-link-entry recipe. With a deep-link scheme composed, the Operator can paste or type a link into in-app entry: a valid link opens a fresh Workspace window holding one primary Panel (Show for a Record link, List with the typed Query for a List link); an unknown Resource key opens the honest not-found panel; unparseable query parts are dropped with a visible notice naming them. A copy-link action emits the link of the focused Record or List. Builds examples/deep-link (package example-deep-link, publish = false) composed through the facade over MockProvider, appended to the shared root manifest, and makes the deep-link-entry recipe runnable. Settles on acceptance: product/capabilities.yaml#CAP-039; tech-spec/contracts/deep_link.meta.yaml (entry half).
     acceptance:
       mode: live_probe
       supplementary: [gherkin]
@@ -152,7 +152,7 @@ tickets:
     stop_conditions:
       - "STOP if the indicator would need to block interaction or be modal; CAP-064 requires a persistent, non-modal indicator."
     description: >-
-      CAP-064's Shell half (contracts/shell.md and connectivity.md). The Shell observes each binding's Connectivity State and shows a persistent, non-modal indicator per Backend while it is not Healthy, marking only the Panels bound to that binding; their Lists keep showing loaded rows marked stale through the List's stale marking, and Pending Changes stay honestly pending or failed. The indicator clears when the binding returns to Healthy. Settles on acceptance: prd/capabilities.yaml#CAP-064 (repository evidence beside the ruling); tech-spec/contracts/connectivity.meta.yaml (indicator half).
+      CAP-064's Shell half (contracts/shell.md and connectivity.md). The Shell observes each binding's Connectivity State and shows a persistent, non-modal indicator per Backend while it is not Healthy, marking only the Panels bound to that binding; their Lists keep showing loaded rows marked stale through the List's stale marking, and Pending Changes stay honestly pending or failed. The indicator clears when the binding returns to Healthy. Settles on acceptance: product/capabilities.yaml#CAP-064 (repository evidence beside the ruling); tech-spec/contracts/connectivity.meta.yaml (indicator half).
     acceptance:
       mode: gherkin
       evidence: |

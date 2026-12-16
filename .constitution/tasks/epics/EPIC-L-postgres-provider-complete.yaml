@@ -77,7 +77,7 @@ tickets:
       - "STOP if any path would fall back to plaintext when TLS is required; there is no prefer or allow mode."
       - "STOP if a cancel could reach a session that serves a later query; invariant 10 requires discarding that session."
     description: >-
-      Transport safety (ADR-012, contract invariants 9 and 10, S1). TlsMode::Require verifies chain and hostname with rustls over platform roots plus Adopter-supplied extra roots; Disable is accepted only for loopback hosts; no downgrade-prone mode exists. Connect 10 s, statement 30 s, and lock 5 s timeouts and a client deadline of statement timeout plus 5 s are tunable defaults. Dropping a superseded read cancels its query and discards that session, so no later query can receive the cancel. Credentials and parameter values never appear in Debug, Display, error chains, or spans; a wrong password maps to Unauthenticated without echoing anything. Compose PostgreSQL serves no TLS, so hostname verification against a TLS-serving host is completed by the deferred hosted run (GA-L008); here Require against compose must refuse to connect. Settles on acceptance: tech-spec/contracts/provider-postgres.meta.yaml (invariants 9 and 10); prd/constraints.yaml#NFC-32 (the Provider persists no credential).
+      Transport safety (ADR-012, contract invariants 9 and 10, S1). TlsMode::Require verifies chain and hostname with rustls over platform roots plus Adopter-supplied extra roots; Disable is accepted only for loopback hosts; no downgrade-prone mode exists. Connect 10 s, statement 30 s, and lock 5 s timeouts and a client deadline of statement timeout plus 5 s are tunable defaults. Dropping a superseded read cancels its query and discards that session, so no later query can receive the cancel. Credentials and parameter values never appear in Debug, Display, error chains, or spans; a wrong password maps to Unauthenticated without echoing anything. Compose PostgreSQL serves no TLS, so hostname verification against a TLS-serving host is completed by the deferred hosted run (GA-L008); here Require against compose must refuse to connect. Settles on acceptance: tech-spec/contracts/provider-postgres.meta.yaml (invariants 9 and 10); product/constraints.yaml#NFC-32 (the Provider persists no credential).
     acceptance:
       mode: contract_test
       evidence: |
@@ -102,7 +102,7 @@ tickets:
     stop_conditions:
       - "STOP if an obligation fails because the suite assumes behavior the pinned Provider contract does not state; that is drift for the epic lead, never a Provider workaround."
     description: >-
-      CAP-047's local half and CAP-046's real-Provider proof. gpui_admin_conformance::run passes every applicable obligation against compose PostgreSQL, driven under futures::executor::block_on, with the cursor and change-feed obligations accounted for as undeclared, and no SKIPPED marker. This ticket makes the postgres-conformance recipe runnable and records its evidence. Settles on acceptance: tech-spec/contracts/provider-postgres.meta.yaml; prd/capabilities.yaml#CAP-046; prd/capabilities.yaml#CAP-047 (locally started Backend half; the hosted half is GA-L008); architecture/boundaries.yaml#BND-06; architecture/flows/flow-provider-contract-and-capabilities.md.
+      CAP-047's local half and CAP-046's real-Provider proof. gpui_admin_conformance::run passes every applicable obligation against compose PostgreSQL, driven under futures::executor::block_on, with the cursor and change-feed obligations accounted for as undeclared, and no SKIPPED marker. This ticket makes the postgres-conformance recipe runnable and records its evidence. Settles on acceptance: tech-spec/contracts/provider-postgres.meta.yaml; product/capabilities.yaml#CAP-046; product/capabilities.yaml#CAP-047 (locally started Backend half; the hosted half is GA-L008); architecture/boundaries.yaml#BND-06; architecture/flows/flow-provider-contract-and-capabilities.md.
     acceptance:
       mode: live_probe
       supplementary: [contract_test]
@@ -153,7 +153,7 @@ tickets:
     stop_conditions:
       - "STOP if a cross-binding Relation becomes necessary; CAP-034 is P1."
     description: >-
-      The Provider half of CAP-048 and R19. Two PgProvider instances, the default binding over database showcase and binding billing over database billing, each with its own runtime, pool, Connectivity State, and Snapshot namespace. exchange_rates registers only on the billing binding; a CHECK violation on rate lands on its Field; stopping access to one database leaves the other binding Healthy and serving. Settles on acceptance: prd/capabilities.yaml#CAP-048 (Provider half; the composed showcase half is GA-Z001); tech-spec/data-models/billing-backend.meta.yaml (second binding serving).
+      The Provider half of CAP-048 and R19. Two PgProvider instances, the default binding over database showcase and binding billing over database billing, each with its own runtime, pool, Connectivity State, and Snapshot namespace. exchange_rates registers only on the billing binding; a CHECK violation on rate lands on its Field; stopping access to one database leaves the other binding Healthy and serving. Settles on acceptance: product/capabilities.yaml#CAP-048 (Provider half; the composed showcase half is GA-Z001); tech-spec/data-models/billing-backend.meta.yaml (second binding serving).
     acceptance:
       mode: gherkin
       evidence: |
@@ -184,7 +184,7 @@ tickets:
     stop_conditions:
       - "STOP if the probe would run in CI; timing measurements are local benchmarks recorded as evidence (guidelines)."
     description: >-
-      The 10M-row probe ADR-012 records, as a local benchmark with evidence and not a CI gate. In a fresh schema on compose PostgreSQL the probe generates 10,000,000 rows server-side and measures window reads at shallow, middle, and deep offsets and the exact count in the window's snapshot; the numbers decide whether count memoization is needed (invariant 5 leaves it to this probe) and feed the NFC-01 envelope the showcase measures end to end. Settles on acceptance: no upstream record on its own; it informs prd/constraints.yaml#NFC-01, which settles with GA-Z003.
+      The 10M-row probe ADR-012 records, as a local benchmark with evidence and not a CI gate. In a fresh schema on compose PostgreSQL the probe generates 10,000,000 rows server-side and measures window reads at shallow, middle, and deep offsets and the exact count in the window's snapshot; the numbers decide whether count memoization is needed (invariant 5 leaves it to this probe) and feed the NFC-01 envelope the showcase measures end to end. Settles on acceptance: no upstream record on its own; it informs product/constraints.yaml#NFC-01, which settles with GA-Z003.
     acceptance:
       mode: benchmark
       constraints: [NFC-01]
@@ -208,7 +208,7 @@ tickets:
     stop_conditions:
       - "STOP if the hosted instance needs credentials persisted anywhere; credentials are values supplied at run time only (S1, NFC-32)."
     description: >-
-      R3 and R7b: before release, the same conformance suite runs against a publicly reachable hosted PostgreSQL instance of the same class, over TLS Require with hostname verification, which also completes GA-L003's verification against a TLS-serving host. Deferred with release: the demo-complete horizon stops before release (R5), and guidelines declare no recipe for the hosted run. Settles on acceptance: prd/capabilities.yaml#CAP-047 (hosted half).
+      R3 and R7b: before release, the same conformance suite runs against a publicly reachable hosted PostgreSQL instance of the same class, over TLS Require with hostname verification, which also completes GA-L003's verification against a TLS-serving host. Deferred with release: the demo-complete horizon stops before release (R5), and guidelines declare no recipe for the hosted run. Settles on acceptance: product/capabilities.yaml#CAP-047 (hosted half).
     acceptance:
       mode: contract_test
       evidence: |

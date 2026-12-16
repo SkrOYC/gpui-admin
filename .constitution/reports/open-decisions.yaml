@@ -2,8 +2,8 @@ decisions:
   - id: OD-01
     question: "Should audit log and record revisions, both rejected for v1, be adopted in a later version?"
     blocks:
-      - prd/out-of-scope/audit-log.md
-      - prd/out-of-scope/record-revisions.md
+      - product/out-of-scope/audit-log.md
+      - product/out-of-scope/record-revisions.md
     options:
       - name: Keep both rejected until a future judgment
         pros:
@@ -24,8 +24,8 @@ decisions:
     interim:
       assumption: Both audit log and record revisions stay rejected for v1. The out-of-scope records stand until the operator judges them again.
       applied_by:
-        - prd/out-of-scope/audit-log.md
-        - prd/out-of-scope/record-revisions.md
+        - product/out-of-scope/audit-log.md
+        - product/out-of-scope/record-revisions.md
     status: closed
     asked:
       date: 2026-08-21
@@ -41,7 +41,7 @@ decisions:
       - CAP-023
       - CAP-026
       - architecture/flows/flow-mutation-lifecycle.md
-      - prd/out-of-scope/record-locking.md
+      - product/out-of-scope/record-locking.md
     options:
       - name: Warning plus conditional updates only
         pros:
@@ -67,7 +67,7 @@ decisions:
     interim:
       assumption: v1 stays at the mid-edit drift warning plus ConditionalUpdate. Advisory locking stays rejected. Any later direction composes with that pair and does not replace it.
       applied_by:
-        - prd/out-of-scope/record-locking.md
+        - product/out-of-scope/record-locking.md
         - architecture/flows/flow-mutation-lifecycle.md
     status: closed
     asked:

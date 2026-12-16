@@ -15,7 +15,7 @@ There is no server-side component owned by this system. The Backend is external 
 
 ## Why This Pattern Fits
 
-Traceability to `.constitution/prd/`:
+Traceability to `.constitution/product/`:
 
 - **Native-UX identity (vision, NFC-01..04).** A single-process client with in-memory per-Resource Replicas makes every interaction a local read: windowed Lists render from memoized query views (O(1) at draw), Pending Changes appear within a frame because they are applied locally first, and multi-window Workspaces share one warm truth with zero synchronization protocol — the same process memory serves all windows.
 - **Build-time correctness (JTBD 2, CAP-104, NFC-12).** Correctness claims require a moment where declarations and truth *must* meet. Placing that meeting at build time — via the committed Snapshot and the Derivation & Verification Engine — makes drift structurally unshippable and keeps the check offline and air-gap-compatible (NFC-11).

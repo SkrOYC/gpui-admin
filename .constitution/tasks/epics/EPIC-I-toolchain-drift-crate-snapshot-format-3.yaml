@@ -157,7 +157,7 @@ tickets:
     stop_conditions:
       - "STOP if the scaffold would need a dependency beyond the gpui-admin facade to compile; X4 requires the facade alone."
     description: >-
-      X4. The Scaffolder emits inherit_undo_window() instead of an explicit five-second undo_window override on every Resource, so an application-wide default applies, and emitted declarations name every type through the facade. scaffold_compiles builds the emitted Scaffold in a crate whose only framework dependency is the gpui-admin facade. Settles on acceptance: tech-spec/contracts/cli.meta.yaml (scaffold verb, re-verified); prd/capabilities.yaml#CAP-003 (re-verified with X4 output).
+      X4. The Scaffolder emits inherit_undo_window() instead of an explicit five-second undo_window override on every Resource, so an application-wide default applies, and emitted declarations name every type through the facade. scaffold_compiles builds the emitted Scaffold in a crate whose only framework dependency is the gpui-admin facade. Settles on acceptance: tech-spec/contracts/cli.meta.yaml (scaffold verb, re-verified); product/capabilities.yaml#CAP-003 (re-verified with X4 output).
     acceptance:
       mode: contract_test
       evidence: |
