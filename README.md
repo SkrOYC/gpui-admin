@@ -61,7 +61,7 @@ build with `cargo build --workspace`.
 
 This project is governed by a four-stage constitution under
 [`.constitution/`](.constitution): product requirements
-([`prd/`](.constitution/prd)), architecture
+([`product/`](.constitution/product)), architecture
 ([`architecture/`](.constitution/architecture)), the technical implementation spec
 ([`tech-spec/`](.constitution/tech-spec)), and the ordered execution plan
 ([`tasks/`](.constitution/tasks)).
